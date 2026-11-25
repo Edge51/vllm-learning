@@ -11,6 +11,7 @@ Learning record / study project for [vLLM](https://github.com/vllm-project/vllm)
 ```
 third_party/   # upstream submodules for study (vllm, vllm-ascend, vllm-cloud-main)
 notes/         # study notes (LEARNING_ROADMAP.md = live progress)
+slides/        # HTML decks (interview prep, sharing)
 examples/      # example scripts using vLLM API
 experiments/   # deeper experiments
 ```
