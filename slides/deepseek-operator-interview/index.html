@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-themes="tokyo-night,dracula,catppuccin-mocha,nord,corporate-clean">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeepSeek 算子栈全景 · 海光算子岗面试准备</title>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" id="theme-link" href="assets/themes/tokyo-night.css">
+<link rel="stylesheet" href="assets/animations/animations.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="tpl-presenter-mode-reveal">
+<div class="deck">
+
+  <!-- ============ 01 COVER ============ -->
+  <section class="slide" data-title="Cover">
+    <p class="kicker">海光 DCU · 算子岗面试准备</p>
+    <h1 class="h1 anim-fade-up" data-anim="fade-up">从 <span class="gradient-text">576 个数</span> 开始<br>拆开 DeepSeek 的算子栈</h1>
+    <p class="lede mt-m">MHA → MLA → DSA → MoE → EP。每一层都落到一个真实仓库、一个真实 kernel、一个能当场算出来的数字。</p>
+    <div class="speaker">
+      <div class="av"></div>
+      <div><b>DeepSeek 算子栈全景 · v1</b><span>37 页 · 按 S 看逐字稿 · ← → 翻页</span></div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">#MLA #DSA #MoE #FP8 #EP</span>
+      <span class="slide-number" data-current="1" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这份 deck 只服务一个场景：<strong>你要去面算子岗，面试官会从模型结构一路问到 kernel 实现</strong>。所以我不按"论文综述"的方式讲，而是按一条主线走：从一个最朴素的问题开始——一个 token 的 KV cache 到底占多少字节——然后一路推到 DeepSeek 现在的整套算子库。</p>
+      <p>为什么选 576 这个数？因为它是 MLA 每个 token 每层真正存下来的元素个数。<em>这一个数字，直接决定了 FlashMLA 这个 kernel 长什么样</em>。你把这个数讲清楚，后面一半的问题都会顺着它出来。</p>
+      <p>整个 deck 分八段：MHA 基础、MLA、FlashMLA 的 kernel、DSA 稀疏注意力、MoE 与 grouped GEMM、EP 通信、V4 的新算子、最后是海光 DCU 的移植清单。每页右下角我都标了对应仓库的文件路径，那些是你的回家作业。</p>
+      <p>先说明一下：这份材料里的数字和结论，都来自 <code>third_party/</code> 里真实 checkout 的代码和 README，不是二手资料。你可以随时打断我，指着某一行问"这个数怎么来的"。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 02 面试地图 ============ -->
+  <section class="slide" data-title="面试地图">
+    <p class="kicker">// how to use this deck</p>
+    <h2 class="h2">这场面试，本质上只考<span class="accent">五个为什么</span></h2>
+    <div class="stack mt-m">
+      <div class="agenda-row"><span class="num">01</span><span class="t">为什么 decode 阶段是带宽问题，不是算力问题？</span><span class="d">roofline · AI ≈ 1</span></div>
+      <div class="agenda-row"><span class="num">02</span><span class="t">MLA 凭什么把一个 token 的 KV 压到 576 个数？</span><span class="d">低秩 + decoupled RoPE</span></div>
+      <div class="agenda-row"><span class="num">03</span><span class="t">稀疏注意力凭什么只读一遍输入就能选出 top-k？</span><span class="d">阈值扫描 + radix select</span></div>
+      <div class="agenda-row"><span class="num">04</span><span class="t">MoE 的 GEMM 到底特殊在哪？</span><span class="d">M 变长 · grouped · FP8</span></div>
+      <div class="agenda-row"><span class="num">05</span><span class="t">EP 通信凭什么不算在关键路径上？</span><span class="d">Mega MoE · 重叠</span></div>
+    </div>
+    <p class="small mt-l">每页右下角的 <span class="mono">file:line</span> 都是 <span class="mono">third_party/</span> 里的真实位置 —— 面试前必须自己读过一遍，能指着代码说话。</p>
+    <div class="deck-footer">
+      <span class="mono">#agenda</span>
+      <span class="slide-number" data-current="2" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>开场先说结论：算子岗的面试看起来会问很多零碎的东西，但真正区分人的就这五个问题。它们是一条链——<strong>第一个问题回答不好，后面四个都站不住</strong>。</p>
+      <p>第一个是 roofline。如果面试官问你"decode 为什么慢"，你答"因为 attention 是 O(n²)"，那其实答错了：decode 的 attention 是 O(n)，慢的原因是每生成一个 token 都要把全部权重和全部 KV 从显存搬一遍，<em>算力闲着，带宽满了</em>。</p>
+      <p>第二个是 MLA。它是 DeepSeek 整个技术栈的地基，FlashMLA 这个库存在的唯一理由就是它。</p>
+      <p>第三、四个是 V3.2 之后新增的两块：稀疏注意力和 MoE 的 GEMM。第五个是分布式——单卡讲完，一定要能讲多卡，否则面试官会认为你只会在一个 GPU 上写 kernel。</p>
+      <p>这五条我建议你每条都能讲两分钟，并且能主动给出一两个数字。数字是可信度的来源。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 03 MHA ============ -->
+  <section class="slide" data-title="MHA">
+    <p class="kicker">// part 01 · mha</p>
+    <h2 class="h2">一切从一次矩阵乘开始</h2>
+    <div class="code-block">
+<span class="comment"># prefill：一次算 L 个 query，L 可以等于 S</span>
+Q: [B, H, L, D]   K: [B, H, S, D]   V: [B, H, S, D]
+S = softmax(Q @ K.T / sqrt(D) + mask)     <span class="comment"># [B, H, L, S]</span>
+O = S @ V                                  <span class="comment"># [B, H, L, D]</span>
+
+<span class="comment"># decode：L = 1，每步只算一个 token，K/V 从 KV cache 读</span>
+Q: [B, H, 1, D]   K/V: [B, H, S, D]  <span class="comment">← 这一步决定了所有优化</span>
+    </div>
+    <div class="grid g3 mt-m">
+      <div class="card"><h4>两次 GEMM</h4><p class="dim">QK^T 和 SV。prefill 时两个都是大矩阵乘，Tensor Core 能吃满。</p></div>
+      <div class="card"><h4>一个中间矩阵 S</h4><p class="dim">形状 L×S。8K 上下文、单头，fp16 就是 128 MB —— 这是 FlashAttention 要消灭的东西。</p></div>
+      <div class="card"><h4>一个隐含成本</h4><p class="dim">decode 时 L=1，两次 GEMM 都退化成 GEMV，Tensor Core 利用率极低。</p></div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">third_party/vllm/vllm/model_executor/models/deepseek_v2.py:455</span>
+      <span class="slide-number" data-current="3" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>我们从最基础的地方开始，但请注意我强调的点：<strong>prefill 和 decode 是两种完全不同的算子形态</strong>，虽然数学公式一模一样。</p>
+      <p>prefill 的时候，L 和 S 都是几千，Q 乘 K 转置是一个大的 GEMM，Tensor Core 能跑到很高的利用率；S 乘 V 也是。所以 prefill 的优化目标是 <em>MFU，也就是算力利用率</em>。</p>
+      <p>decode 的时候 L 等于 1，Q 是一个向量，Q 乘 K 转置变成一个矩阵乘向量。这时候 Tensor Core 基本闲着，瓶颈变成了"把 K 和 V 从显存搬到片上"。</p>
+      <p>还有一个隐藏成本：中间那个 S 矩阵。prefill 8K 上下文、单头 fp16 就是 128 MB，而且它要写到 HBM 再读回来。这是下一节 FlashAttention 要解决的问题。记住这句话——<strong>FlashAttention 省的从来不是 FLOPs，是 HBM 往返</strong>。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 04 KV cache 数学 ============ -->
+  <section class="slide" data-title="KV cache 的大小">
+    <p class="kicker">// part 01 · kv cache</p>
+    <h2 class="h2">一个 token，一层，要存多少字节？</h2>
+    <div class="code-block">bytes_per_token_per_layer = 2 × H_kv × D × sizeof(dtype)
+                           <span class="comment">↑ K 和 V 各一份</span>
+total = bytes_per_token_per_layer × num_layers × context_len × batch</div>
+    <div class="grid g3 mt-m">
+      <div class="card kpi"><div class="n">320 KiB</div><div class="l">Llama-3-70B（GQA-8）每 token：4 KiB × 80 层</div></div>
+      <div class="card kpi"><div class="n">68.6 KiB</div><div class="l">DeepSeek-V3（MLA）每 token：1.125 KiB × 61 层</div></div>
+      <div class="card kpi"><div class="n">3.8 MiB</div><div class="l">同等层数的 MHA-128 每 token —— 57 倍差距</div></div>
+    </div>
+    <table class="tbl mt-m">
+      <tr><th>8K 上下文 · 单序列</th><th>KV 占用</th><th>batch = 32 时</th></tr>
+      <tr><td>Llama-3-70B (GQA-8)</td><td>2.5 GiB</td><td>80 GiB</td></tr>
+      <tr><td>DeepSeek-V3 (MLA)</td><td>549 MiB</td><td>17 GiB</td></tr>
+      <tr><td>假想 MHA-128（61 层）</td><td>31 GiB</td><td>放不下</td></tr>
+    </table>
+    <div class="deck-footer">
+      <span class="mono">#kvcache · 面试时说清你的基线</span>
+      <span class="slide-number" data-current="4" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这页是整份 deck 的地基，请一定把公式记牢：<strong>每 token 每层等于 2 乘 KV 头数乘 head_dim 乘字节数</strong>。这个 2 是 K 和 V 各一份，很多人会漏掉。</p>
+      <p>看三个数。Llama-3-70B 是 GQA-8，每层 4 KiB，80 层就是 320 KiB 一个 token。8K 上下文单条序列 2.5 个 G，batch 开 32 就是 80 个 G——一张 80G 的卡，光 KV 就吃满了，模型权重还没算。</p>
+      <p>DeepSeek-V3 是 68.6 KiB，同样 8K 上下文只要 549 兆。</p>
+      <p>第三行是我特意放的一个反例：如果 DeepSeek 用 128 头 MHA，61 层，一个 token 就是 3.8 MiB，8K 上下文 31 个 G，batch 根本开不起来。</p>
+      <p>这里有个面试陷阱：<em>别张口就说"MLA 省了 90%"</em>。你要先说基线——对比 MHA-128 是 57 倍，对比 GQA-8 只有 3.6 倍。说清基线，面试官就知道你是自己算的，不是背的。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 05 MHA MQA GQA ============ -->
+  <section class="slide" data-title="MHA → MQA → GQA">
+    <p class="kicker">// part 01 · 三种共享方式</p>
+    <h2 class="h2">大家都在省 KV，但省的维度完全不同</h2>
+    <div class="grid g3 mt-m">
+      <div class="card card-accent">
+        <h4>MHA　H_kv = H</h4>
+        <p class="dim">每个 query head 独享一份 K/V。<br>表达力最强，KV 最贵。</p>
+        <p class="file mt-s">2 × 128 × 128 × 2 B = 64 KiB / 层</p>
+      </div>
+      <div class="card card-accent">
+        <h4>MQA　H_kv = 1</h4>
+        <p class="dim">所有 head 共享一份 K/V。<br>KV 最小，但质量掉得明显。</p>
+        <p class="file mt-s">2 × 1 × 128 × 2 B = 512 B / 层</p>
+      </div>
+      <div class="card card-accent">
+        <h4>GQA　H_kv = 8</h4>
+        <p class="dim">每 16 个 head 共享一组。<br>工程上最常用的折中。</p>
+        <p class="file mt-s">2 × 8 × 128 × 2 B = 4 KiB / 层</p>
+      </div>
+    </div>
+    <p class="lede mt-l">三者都只动了<span class="accent">「有几个头」</span>，没有动<span class="accent">「每个头存多少维」</span>。</p>
+    <div class="deck-footer">
+      <span class="mono">#gqa · 共享 ≠ 压缩</span>
+      <span class="slide-number" data-current="5" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>省 KV 的第一条路是<strong>共享</strong>。MHA 每个头一份，MQA 所有头共用一份，GQA 折中，每 16 个头共用一组。</p>
+      <p>这三个方案的共同点，也是它们的局限：<em>它们动的都是"头数"，不是"每个头存多少维"</em>。head_dim 一直是 128，一点没变。所以 GQA 最多帮你省到 16 分之一，再往下省质量就崩了——因为一个头要表达的东西被强行压到共享表示里。</p>
+      <p>第二条路是<strong>压缩</strong>：假设 K 和 V 本身落在一个低维子空间里，那我干脆不存 K 和 V，存那个低维的潜变量。这就是 MLA。</p>
+      <p>面试如果问"GQA 和 MLA 的区别"，标准答案不是"一个共享一个压缩"这么简单，你要能说出<strong>它们省的是不同维度的冗余</strong>：GQA 省的是头与头之间的冗余，MLA 省的是特征维度内部的冗余。这两件事是可以叠加的，只不过 DeepSeek 选了另一条路。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 06 低秩假设 ============ -->
+  <section class="slide" data-title="低秩假设">
+    <p class="kicker">// part 01 · 为什么还能更省</p>
+    <h2 class="h2">如果 K/V 本来就住在低维子空间里呢？</h2>
+    <div class="flow mt-m">
+      <span class="box">x　7168</span><span class="op">→ W_DKV →</span>
+      <span class="box">c_KV　512</span><span class="op">→ W_UK / W_UV →</span>
+      <span class="box">K, V　128 头 × 128 维</span>
+    </div>
+    <div class="grid g2 mt-l">
+      <div class="card">
+        <h4 class="blue">共享（GQA）</h4>
+        <p class="dim">多个 query head 看<strong>同一份</strong> K/V。<br>牺牲的是 head 之间的独立性。<br>省到 1/16 左右就开始掉点。</p>
+      </div>
+      <div class="card">
+        <h4 class="purple">压缩（MLA）</h4>
+        <p class="dim">K/V 由 512 维潜变量<strong>生成</strong>。<br>牺牲的是 K/V 的秩。<br>理论上可以省两个数量级。</p>
+      </div>
+    </div>
+    <p class="small mt-l">关键差别：共享是<span class="accent">推理时</span>的取巧，压缩是<span class="accent">结构上</span>的改造 —— 后者必须在训练时就把权重训成低秩的。</p>
+    <div class="deck-footer">
+      <span class="mono">#low-rank · 这是 MLA 的全部前提</span>
+      <span class="slide-number" data-current="6" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这页是 MLA 的动机，也是很多人讲不清楚的地方。我想强调一个区分：<strong>共享是推理时的取巧，压缩是结构上的改造</strong>。</p>
+      <p>GQA 不需要重新训练模型结构，你只是让多个头共用同一份 K/V，权重还是那些权重。</p>
+      <p>MLA 不一样，它在训练时就把 KV 的生成路径改成了"先降到 512 维，再升上去"。这意味着模型学到的 K/V 天然就落在一个 512 维的子空间里，推理时你存这个潜变量就够了，质量损失很小。</p>
+      <p>所以面试官如果问"我能不能把已经训好的 LLaMA 直接改成 MLA"，答案是<em>不能，只能重新训或者做蒸馏</em>。这个回答能立刻区分出你是真读过论文还是只看了博客。</p>
+      <p>下一节我们就把这 512 维拆开看。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 07 prefill vs decode / roofline ============ -->
+  <section class="slide" data-title="Prefill vs Decode">
+    <p class="kicker">// part 01 · roofline</p>
+    <h2 class="h2">同一个公式，两种完全不同的机器状态</h2>
+    <table class="tbl mt-m">
+      <tr><th></th><th>Prefill</th><th>Decode</th></tr>
+      <tr><td>形状</td><td>L ≈ S，几千</td><td>L = 1，每步一个 token</td></tr>
+      <tr><td>瓶颈</td><td>算力（compute-bound）</td><td>显存带宽（memory-bound）</td></tr>
+      <tr><td>算子形态</td><td>大 GEMM + FlashAttention</td><td>GEMV + 长 KV 读 + split-KV</td></tr>
+      <tr><td>优化目标</td><td>MFU / Tensor Core 占用</td><td>有效带宽 / 延迟</td></tr>
+      <tr><td>DeepSeek 的答案</td><td>dense / sparse prefill kernel</td><td>sparse decode + FP8 KV</td></tr>
+    </table>
+    <div class="grid g2 mt-l">
+      <div class="card kpi"><div class="n">≈ 1</div><div class="l">decode 的算术强度：每读 1 字节只做约 1 次浮点运算</div></div>
+      <div class="card kpi"><div class="n">295</div><div class="l">H800 的 roofline 拐点：算力 989 TFLOPS ÷ 带宽 3.35 TB/s</div></div>
+    </div>
+    <p class="small mt-s">相差 300 倍 —— 这就是为什么 decode 阶段"多算一点"通常是免费的。</p>
+    <div class="deck-footer">
+      <span class="mono">#roofline · 记住 1 和 295 这两个数</span>
+      <span class="slide-number" data-current="7" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这页是我认为<strong>最值得背下来的一页</strong>。面试官问"为什么 decode 慢"，你把这页讲出来，基本就过关了。</p>
+      <p>看算术强度：decode 每生成一个 token，要读全部权重、全部 KV，大约是 2P 字节；同时做大约 2P 次浮点运算。所以算术强度约等于 <em>1 FLOP 每字节</em>。</p>
+      <p>H800 的 roofline 拐点在哪？989 TFLOPS 除以 3.35 TB/s，约 295。也就是说，只有算术强度超过 295，你才在算力区；我们只有 1，差了 300 倍——<strong>永远趴在带宽那条斜坡上</strong>。</p>
+      <p>这个结论有一个非常实用的推论：<em>在 decode 阶段，用更多的计算换更少的显存读取，几乎总是赚的</em>。MLA 的矩阵吸收、FP8 量化、算子融合，全都是这个逻辑的不同实现。</p>
+      <p>顺便说，如果你在 4060 Ti 上做实验，拐点大约是 76，同样远大于 1，结论不变。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 08 FlashAttention ============ -->
+  <section class="slide" data-title="FlashAttention">
+    <p class="kicker">// part 01 · io-aware</p>
+    <h2 class="h2">FlashAttention 快，不是因为算得少</h2>
+    <div class="grid g3 mt-m">
+      <div class="card"><h4 class="blue">① Tiling</h4><p class="dim">把 K/V 切成能塞进 SMEM 的块，一次只处理一块，S 矩阵只在片上存在。</p></div>
+      <div class="card"><h4 class="green">② Online softmax</h4><p class="dim">边走边维护 running max 和 running sum，新块进来就重标定旧结果。</p></div>
+      <div class="card"><h4 class="orange">③ 不物化 S</h4><p class="dim">HBM 往返从 O(S²) 降到 O(S)，峰值显存也降。</p></div>
+    </div>
+    <div class="code-block mt-m">
+m_new = max(m_old, rowmax(S_block))
+l_new = l_old * exp(m_old - m_new) + rowsum(exp(S_block - m_new))
+O     = O * exp(m_old - m_new) + exp(S_block - m_new) @ V_block
+<span class="comment"># 三个量一起重标定，顺序错了结果就错</span>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">#flashattention · 反问：FLOPs 变多了还是变少了？</span>
+      <span class="slide-number" data-current="8" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>FlashAttention 是被问烂的题，但大部分人答得不对。标准错误答案是"它减少了计算量"。<strong>错，它的 FLOPs 反而变多了</strong>，因为要反复做重标定和 rescale。</p>
+      <p>它快的原因是 <em>IO-aware</em>：原来 S 矩阵要写到 HBM 再读回来，8K 上下文单头 fp16 就是 128 兆的写加读。现在把 K/V 切块搬进 SMEM，S 只在片上活着，HBM 往返从 O(S²) 降到 O(S)。</p>
+      <p>代价是 online softmax 那三行——每来一个新块，旧的 O 和 l 都要乘一个 exp(m_old 减 m_new) 的修正因子。这三行的顺序是死的，写错就是数值 bug，而且因为误差累积，测试用随机输入还发现不了，得用真实数据。</p>
+      <p>面试官如果追问"那 prefill 和 decode 的 FlashAttention 是一回事吗"，你要答：<strong>不是</strong>。prefill 是分块算大 GEMM；decode 是 query 只有一个，要沿 KV 方向切分，也就是 split-KV，这是后面 FlashMLA 那节的重点。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 09 四个赌注 ============ -->
+  <section class="slide" data-title="DeepSeek 的四个赌注">
+    <p class="kicker">// part 02 · deepseek 全景</p>
+    <h2 class="h2">DeepSeek 押了四个赌注，每个都配一个算子库</h2>
+    <div class="grid g2 mt-m">
+      <div class="card card-accent">
+        <h4>2024.05 · V2　MLA + DeepSeekMoE</h4>
+        <p class="dim">KV 压成低秩潜变量；专家拆细、加共享专家。两个结构改造，直接把推理成本打下来。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>2024.12 · V3　FP8 + MTP</h4>
+        <p class="dim">FP8 混合精度训练，KV cache 也能 FP8；多 token 预测做投机解码的草稿头。671B 总参 / 37B 激活。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>2025.09 · V3.2-Exp　DSA</h4>
+        <p class="dim">稀疏注意力：每层先用一个廉价 indexer 打分，再只对 top-k 个 token 做完整 attention。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>2026 · V4 / V4.1　Engram + mHC + NVFP4</h4>
+        <p class="dim">KV cache 再压到 352 字节 / token；新增 Engram 与流形超连接两类算子；DSpark 投机解码。</p>
+      </div>
+    </div>
+    <p class="small mt-l">四个赌注对应六个仓库：<span class="mono">FlashMLA</span> <span class="mono">DeepSelect</span> <span class="mono">DeepGEMM</span> <span class="mono">DeepEP</span> <span class="mono">TileKernels</span> <span class="mono">DeepJIT</span></p>
+    <div class="deck-footer">
+      <span class="mono">#timeline · 版本号要背准</span>
+      <span class="slide-number" data-current="9" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>先给一张时间线，因为面试里经常出现"你说的这个是哪一版的能力"。<strong>MLA 是 V2 就有的，不是 V3 的新东西</strong>；DSA 是 V3.2 才加的；Engram 和 mHC 是 V4 之后的。</p>
+      <p>V3 的关键数字要背：671B 总参数，37B 激活，61 层，128 个 attention head，KV 潜变量 512 维，RoPE 那部分 64 维，256 个路由专家加 1 个共享专家，每个 token 选 8 个。</p>
+      <p>V3.2 加 DSA，代价是多了一个 indexer 的算子，收益是长上下文下 attention 的复杂度从和序列长度平方相关变成线性相关。</p>
+      <p>V4 之后 KV cache 布局变了，从"一个 page 里先放数据再放 scale"改成"每个 token 自己的数据后面跟自己的 scale"。这是个不兼容变更，<em>老布局写进去不会被拒绝，而是被误读</em>——这句话在 FlashMLA 的 README 里写得很明确，是个非常好的细节。</p>
+      <p>下面我们按这条时间线，一个一个拆。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 10 仓库地图 ============ -->
+  <section class="slide" data-title="仓库地图">
+    <p class="kicker">// part 02 · 一个赌注一个库</p>
+    <h2 class="h2">六个仓库，对应六个不同的优化战场</h2>
+    <table class="tbl mt-m">
+      <tr><th>仓库</th><th>解决什么</th><th>关键算子</th></tr>
+      <tr><td>FlashMLA</td><td>MLA 的 prefill / decode attention</td><td>dense/sparse × prefill/decode、fused norm+rope+cast</td></tr>
+      <tr><td>DeepSelect</td><td>DSA 与采样里的 TopK</td><td>RadixSelectTopK</td></tr>
+      <tr><td>DeepGEMM</td><td>FP8/FP4/BF16 GEMM 与 MoE</td><td>grouped GEMM、Mega MoE、indexer scoring</td></tr>
+      <tr><td>DeepEP</td><td>专家并行的 all-to-all</td><td>dispatch / combine、FP8 dispatch</td></tr>
+      <tr><td>TileKernels</td><td>零碎但高频的融合算子</td><td>MoE routing、Engram、mHC、量化</td></tr>
+      <tr><td>DeepJIT</td><td>运行时编译与缓存</td><td>CUDA / Ascend 双后端 JIT</td></tr>
+    </table>
+    <p class="small mt-l">共同点：<span class="accent">全部是"为某个具体 shape 定制"的 kernel</span>，没有一个是通用库思路 —— 这是算子岗最重要的思维方式。</p>
+    <div class="deck-footer">
+      <span class="mono">third_party/ 下全部已 checkout</span>
+      <span class="slide-number" data-current="10" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这张表是整份 deck 的目录，也是你面试时"我知道你们在做什么"的证据。</p>
+      <p>我想让你注意最后一句话：<strong>这六个库没有一个是"通用高性能算子库"的思路</strong>，全都是为某个具体 shape、具体精度、具体硬件定制的。FlashMLA 只为 MLA 服务，DeepSelect 只为 top-k 服务，DeepGEMM 的 MoE 部分只为 grouped GEMM 服务。</p>
+      <p>为什么？因为通用库为了覆盖所有 shape，必须做大量的分支和启发式，最后每个 shape 都不是最优。而现在推理的 shape 是高度可预测的——batch 多少、上下文多长、专家多少个——<em>完全可以为它写一个专用 kernel</em>。</p>
+      <p>这句话如果你能在面试里主动说出来，会让面试官觉得你理解的是"为什么这么设计"，而不只是"它用了什么技术"。</p>
+      <p>下面进入 MLA，也就是 576 这个数的来源。</p>
+    </aside>
+  </section>
+  <!-- ============ 11 MLA 结构 ============ -->
+  <section class="slide" data-title="MLA 结构">
+    <p class="kicker">// part 02 · mla</p>
+    <h2 class="h2">MLA：先压成 512 维，再按需展开</h2>
+    <div class="code-block">
+c_KV = x @ W_DKV          <span class="comment"># 512 维 —— 只缓存这一个</span>
+k_R  = x @ W_KR           <span class="comment"># 64 维 —— 带位置的，单独存</span>
+
+k_C = c_KV @ W_UK         <span class="comment"># 每头 128 维，推理时才算</span>
+v_C = c_KV @ W_UV
+
+score = (q_C @ k_C.T + q_R @ k_R.T) / sqrt(128 + 64)
+o     = softmax(score) @ v_C
+    </div>
+    <div class="grid g3 mt-m">
+      <div class="card"><h4 class="blue">下行</h4><p class="dim">W_DKV 把 7168 压到 512。这一步把 KV 的信息瓶颈定死了。</p></div>
+      <div class="card"><h4 class="green">上行</h4><p class="dim">W_UK / W_UV 把 512 还原成每头 128 维。只有真正要用的时候才展开。</p></div>
+      <div class="card"><h4 class="orange">旁路</h4><p class="dim">W_KR 单独产出 64 维 RoPE key，不参与压缩，所有头共享。</p></div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">third_party/vllm/vllm/model_executor/models/deepseek_v2.py:597</span>
+      <span class="slide-number" data-current="11" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>MLA 的结构可以概括成一句话：<strong>把 KV 压成一个 512 维的潜变量，再在需要的时候按头展开</strong>。</p>
+      <p>看这三行代码。第一行，输入 x 乘 W_DKV，得到 512 维的 c_KV。<em>推理时我们只缓存 c_KV，不缓存 K 和 V</em>。第二行是旁路，乘 W_KR 得到 64 维的 k_R，这个带位置信息，必须单独存。</p>
+      <p>第三、四行是"展开"：c_KV 乘 W_UK 得到每头 128 维的 k_C，乘 W_UV 得到 v_C。但注意，展开是<strong>推理时才算</strong>的，它不占 cache。</p>
+      <p>所以一个 token 一层，缓存里只有 512 加 64，等于 576 个数。这就是标题里那个 576。</p>
+      <p>面试官可能会问"那 512 够不够表达"。答案是这是训练出来的——W_DKV 和 W_UK 是一起训的，模型自然会把 KV 的信息塞进这个 512 维子空间。这也是为什么不能事后把别人训好的模型改成 MLA。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 12 decoupled RoPE ============ -->
+  <section class="slide" data-title="decoupled RoPE">
+    <p class="kicker">// part 02 · 为什么必须拆出来</p>
+    <h2 class="h2">RoPE 和低秩压缩，天生不相容</h2>
+    <div class="grid g2 mt-m">
+      <div class="card">
+        <h4 class="red">如果 K 全程带 RoPE</h4>
+        <p class="dim">k = R<sub>m</sub> · (c_KV @ W_UK)<br>位置 m 的旋转矩阵夹在中间，<strong>W_UK 无法被吸收进 W_Q</strong> —— 每个位置都要重新算一遍展开。</p>
+      </div>
+      <div class="card">
+        <h4 class="green">所以：拆成两段</h4>
+        <p class="dim">不带位置的部分走压缩（512 维）；<br>带位置的部分单独算、不压缩（64 维），所有头共享。<br>两者在算分数时相加。</p>
+      </div>
+    </div>
+    <div class="code-block mt-m">
+score = q_C @ (c_KV @ W_UK).T  +  q_R @ k_R.T
+      <span class="comment">↑ 可以吸收：q_C @ W_UK.T 先算好</span>   <span class="comment">↑ 必须逐 token 算</span>
+    </div>
+    <p class="small mt-l">代价：这 64 维是 MLA 唯一<span class="accent">没有压缩</span>的部分，而且所有 128 个头共享同一份 —— 它其实是 MQA。</p>
+    <div class="deck-footer">
+      <span class="mono">#decoupled-rope · 面试高频追问</span>
+      <span class="slide-number" data-current="12" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这页讲的是 MLA 里最精妙的一个设计，也是最能区分"读过论文"和"看过博客"的地方。</p>
+      <p>问题是这样：如果 K 从头到尾都带 RoPE，那么 k 等于旋转矩阵乘上 W_UK 展开的结果。<strong>旋转矩阵是位置相关的，夹在中间，你就没法把 W_UK 提前吸收到 query 那边去</strong>——每来一个位置都要重算一遍展开，cache 小了这个优势就没了。</p>
+      <p>所以 DeepSeek 的处理是：把 KV 拆成两段。不带位置的那 512 维走压缩；带位置的那 64 维单独乘一个 W_KR 出来，<em>不压缩，所有头共享</em>。</p>
+      <p>算分数的时候两部分相加。第一部分可以吸收，第二部分不行，必须逐 token 算——但它只有 64 维，还很便宜。</p>
+      <p>代价是什么？这 64 维成了 MLA 唯一没压缩的部分，而且它是所有头共享的，本质上就是个 MQA。面试可以追问："为什么不也给这 64 维做低秩？"答案是位置编码必须保持满秩的旋转结构，压了就破坏相对位置性质。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 13 576 ============ -->
+  <section class="slide" data-title="576">
+    <p class="kicker">// part 02 · 一个必须会算的数</p>
+    <h2 class="h2">576 vs 32768：省的不是 2 倍，是 57 倍</h2>
+    <table class="tbl mt-m">
+      <tr><th>方案</th><th>每 token 每层存的元素</th><th>bf16 字节</th><th>相对 MHA</th></tr>
+      <tr><td>MHA　128 头 × 128 维 × 2</td><td>32768</td><td>64 KiB</td><td>1×</td></tr>
+      <tr><td>GQA　8 组 × 128 维 × 2</td><td>2048</td><td>4 KiB</td><td>1/16</td></tr>
+      <tr><td>MLA　512 + 64</td><td>576</td><td>1.125 KiB</td><td>1/56.9</td></tr>
+    </table>
+    <div class="grid g2 mt-l">
+      <div class="card kpi"><div class="n">与头数无关</div><div class="l">head 数从 128 加到 256，KV 一个字节都不多 —— 这是 MLA 最狠的地方</div></div>
+      <div class="card kpi"><div class="n">61 层 → 68.6 KiB</div><div class="l">DeepSeek-V3 每 token 总量，8K 上下文单序列 549 MiB</div></div>
+    </div>
+    <p class="small mt-l">面试提醒：说"省 57 倍"时一定要带基线（MHA-128）。对 GQA-8 只有 4.7 倍。</p>
+    <div class="deck-footer">
+      <span class="mono">#576 · 这页要求能白板推出来</span>
+      <span class="slide-number" data-current="13" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这页要求你能在白板上直接推出来，不用查资料。三行：MHA 是 128 乘 128 乘 2 等于 32768；GQA-8 是 8 乘 128 乘 2 等于 2048；MLA 是 512 加 64 等于 576。</p>
+      <p>然后除一下：32768 除以 576 约等于 56.9；2048 除以 576 约等于 3.6。所以对 GQA-8 只有三点六倍，<em>这两个数你一定要分清楚</em> —— 面试里说"省 57 倍"却不说基线，是最容易被追击的地方。</p>
+      <p>更重要的是右边那个结论：<strong>MLA 的 cache 大小与 head 数完全解耦</strong>。这意味着什么？意味着你想加头就加头，显存不变。V3 用 128 个头，如果 V4 想用 256 个头来提升表达力，KV cache 一字节都不涨。GQA 做不到这一点——加头就得加组。</p>
+      <p>这也是为什么 DeepSeek 敢在 V4 上继续把 KV 从 656 字节压到 528 字节：压缩空间还在。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 14 吸收与取舍 ============ -->
+  <section class="slide" data-title="矩阵吸收">
+    <p class="kicker">// part 02 · 同一份权重，两种切法</p>
+    <h2 class="h2">「吸收」把带宽问题换成了算力问题</h2>
+    <div class="grid g2 mt-m">
+      <div class="card card-accent">
+        <h4>形态 A · 展开（不吸收）</h4>
+        <p class="dim">c_KV 先展开成每头的 k_C / v_C，再做 128+64 维的 attention。<br><br><strong>计算少</strong>：QK 192 维、PV 128 维。<br><strong>显存多</strong>：展开结果要落 HBM。</p>
+        <p class="file mt-s">适合 prefill：L 很大，展开一次摊薄到 L 个 query</p>
+      </div>
+      <div class="card card-accent">
+        <h4>形态 B · 吸收</h4>
+        <p class="dim">把 W_UK 乘进 query、W_UV 乘进输出，直接对 512 维 c_KV 做 attention。<br><br><strong>计算多</strong>：QK 576 维、PV 512 维，约 3 倍。<br><strong>显存少</strong>：完全不展开。</p>
+        <p class="file mt-s">适合 decode：L = 1，算力免费、带宽要命</p>
+      </div>
+    </div>
+    <p class="lede mt-l">同一个模型，prefill 用 A、decode 用 B —— <span class="accent">这不是两个算法，是两个 kernel</span>。</p>
+    <div class="deck-footer">
+      <span class="mono">#absorb · roofline 的直接推论</span>
+      <span class="slide-number" data-current="14" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>MLA 有一个非常漂亮的技巧叫矩阵吸收。原理是：k_C 等于 c_KV 乘 W_UK，那么 query 点乘 k_C 就等于 query 乘 W_UK 转置，再点乘 c_KV。<strong>W_UK 可以提前乘到 query 上</strong>，于是你根本不需要把 c_KV 展开成每头的 K。</p>
+      <p>吸收之后，attention 变成了一个"大头、576 维"的 MQA：所有 128 个头共享同一份 512 维的 c_KV，只是每个头有自己的 512 维 query 投影。</p>
+      <p>但代价是计算量。不吸收的时候 QK 是 192 维，吸收之后变成 576 维，三倍；PV 也是三倍。这就是我上一页说的"把带宽问题换成算力问题"。</p>
+      <p>所以关键洞察是：<em>prefill 和 decode 应该用不同的形态</em>。prefill 的时候 query 多，展开一次能摊薄到几千个 query 上，算得少更重要；decode 的时候只有一个 query，展开的中间结果只有你自己用，纯粹是浪费带宽，所以宁可多算三倍。</p>
+      <p>这也解释了 FlashMLA 为什么同时有 prefill 和 decode 两套 kernel——<strong>它们算的根本不是同一种 attention</strong>。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 15 FlashMLA 全景 ============ -->
+  <section class="slide" data-title="FlashMLA 全景">
+    <p class="kicker">// part 03 · flashmla</p>
+    <h2 class="h2">FlashMLA：2 × 2 的 kernel 矩阵，外加一个融合怪</h2>
+    <table class="tbl mt-m">
+      <tr><th></th><th>Prefill（多 query）</th><th>Decode（单 query）</th></tr>
+      <tr><td>Dense</td><td>大块 FlashAttention</td><td>split-KV + 两阶段 reduce</td></tr>
+      <tr><td>Sparse（DSA）</td><td>按 top-k 索引 gather 后算</td><td>FP8 KV cache + 索引寻址</td></tr>
+    </table>
+    <div class="grid g3 mt-l">
+      <div class="card"><h4 class="blue">两代架构</h4><p class="dim"><span class="mono">sm100/</span> 是当前实现；<span class="mono">legacy/</span> 保留 H100 与 V3/V4.0 的 kernel，按 arch + head_dim + cache 格式分派。</p></div>
+      <div class="card"><h4 class="green">一个融合 kernel</h4><p class="dim">norm → rope → attn → rope → cast(fp8) 五件事一次做完，直接把新 token 写进 FP8 cache。</p></div>
+      <div class="card"><h4 class="orange">工程细节</h4><p class="dim">stable ABI / abi3 单轮子、可传 <span class="mono">out=</span> 复用输出缓冲、每请求按需选 kernel。</p></div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">third_party/FlashMLA/csrc/api/api.cpp</span>
+      <span class="slide-number" data-current="15" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>FlashMLA 的结构其实很整齐：<strong>稠密 / 稀疏，乘上 prefill / decode，四个格子</strong>，再加一个融合 kernel。</p>
+      <p>注意仓库里有两棵树：<span class="mono">csrc/cuda_kernels/sm100</span> 是当前实现，<span class="mono">legacy</span> 里放的是 H100 时代的 kernel 和 V3、V4.0 的版本。为什么要留？因为生产环境里还有 H100 在跑，而且新版本把 Hopper 的 kernel 删了——这个 fork 又给加回来了。</p>
+      <p>分派逻辑是按架构、head_dim、KV cache 格式三个维度选 kernel，一个请求一个请求地选。这一点很值得学：<em>算子库的 API 层不是薄薄一层壳，它承担的是一张决策表</em>。</p>
+      <p>最后那个融合 kernel 我单独用一页讲，因为它是"算子岗日常"最典型的产物。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 16 split-KV ============ -->
+  <section class="slide" data-title="split-KV">
+    <p class="kicker">// part 03 · decode 的核心技巧</p>
+    <h2 class="h2">一个 query，152 个 SM 在等着干活</h2>
+    <div class="grid g2 mt-m">
+      <div class="card">
+        <h4 class="red">朴素做法</h4>
+        <p class="dim">batch = 1 时只有 1 个 token 要算，128 个头 → 最多几十个 block 有活干。<br>其余 SM 空转，<strong>带宽根本喂不满</strong>。</p>
+      </div>
+      <div class="card">
+        <h4 class="green">split-KV</h4>
+        <p class="dim">把 KV 序列切成 <span class="mono">num_sm_parts</span> 段，每段独立算 partial output，再合并。<br>切完，每个 SM 都有活。</p>
+      </div>
+    </div>
+    <div class="code-block mt-m">
+<span class="comment"># 第一阶段：每段各自维护 (O_i, m_i, l_i)</span>
+<span class="comment"># 第二阶段：combine，用 log-sum-exp 合并</span>
+m   = max(m_i)
+O   = sum(O_i * exp(m_i - m)) / sum(l_i * exp(m_i - m))
+    </div>
+    <p class="small mt-l">桶阶梯 <span class="mono">192 / 224 / 256</span> 个 split —— 因为 <span class="mono">num_sm_parts = num_sms / k</span>，取整成桶比每卡一个值更好维护。</p>
+    <div class="deck-footer">
+      <span class="mono">csrc/cuda_kernels/smxx/decode/combine/combine.cu</span>
+      <span class="slide-number" data-current="16" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这是 decode kernel 最重要的一个技巧，也是最容易被问到的。</p>
+      <p>问题：batch 等于 1 的 decode，只有一个 token 要算，128 个头，你最多能凑出几十个 block，但卡上有 152 个 SM。<strong>大部分 SM 在空转，而这时候瓶颈恰恰是带宽</strong>——你想读满显存，但没有足够的请求在飞。</p>
+      <p>解法是把 KV 方向切段。假设 KV 有 128K，切成 32 段，每段 4K，每个 SM 算一段的 partial attention，各自维护自己的最大值 m、归一化和 l 和输出 O。最后再来一个很小的 combine kernel，用 log-sum-exp 把它们合起来。</p>
+      <p>注意 combine 的公式：<em>先求全局最大值，再对每一段乘上 exp(m_i 减 m) 做重标定</em>。这和 online softmax 是同一套数学。</p>
+      <p>那个 192、224、256 的桶阶梯是个很有意思的工程细节：切分数不能随便取，因为 num_sm_parts 通常等于 SM 数除以某个整数，取整之后会落在一堆离散值上，<strong>做成阶梯就能少编译几十个特化版本</strong>。面试里讲到这一层，说明你真读过 kernel 源码。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 17 KV cache 布局 ============ -->
+  <section class="slide" data-title="KV cache 布局">
+    <p class="kicker">// part 03 · 字节级的战场</p>
+    <h2 class="h2">576 个数，落到显存里到底几个字节？</h2>
+    <table class="tbl mt-m">
+      <tr><th>版本</th><th>每 token 字节</th><th>构成</th></tr>
+      <tr><td>V3 / V3.2（bf16）</td><td>1152</td><td>512 NoPE + 64 RoPE，各 2 字节</td></tr>
+      <tr><td>V3.2（FP8 cache）</td><td>656</td><td>512 fp8 + 16 scale + 128（64 维 RoPE 仍 bf16）</td></tr>
+      <tr><td>V4.1（FP8）</td><td>528</td><td>数据与 scale 交错存放，每 token 自带</td></tr>
+      <tr><td>V4.1（NVFP4 cache）</td><td>352</td><td>256 B e2m1 + 64 B e4m3 RoPE + 32 B scale</td></tr>
+    </table>
+    <div class="card mt-l">
+      <h4 class="red">V4.1 布局不兼容：写错不会报错，会被误读</h4>
+      <p class="dim">V4.1 改成「每个 token 的数据后面紧跟它自己的 scale」，而旧布局是「一个 page 里所有数据行在前、所有 scale 行在后」。字节数没变，但<strong>用旧布局写进新 kernel，结果是错的而不是崩的</strong>。</p>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">csrc/cuda_kernels/kv_cache_format.h · IS_INTERLEAVED</span>
+      <span class="slide-number" data-current="17" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这页是"算子岗"的味道最重的一页：<strong>同样 576 个数，落到显存里怎么摆，决定了 kernel 能跑多快</strong>。</p>
+      <p>先是 bf16 时代，576 乘 2 等于 1152 字节。然后 V3.2 把 NoPE 那 512 维换成 FP8，加了 scale，但 RoPE 那 64 维还是 bf16——因为位置信息对精度敏感，压不得，于是变成 656 字节。</p>
+      <p>V4.1 又压到 528 字节，并且把布局改成了"每个 token 自己的数据后面紧跟自己的 scale"。为什么？因为这样一次 512 字节的读事务就能把一个 token 要用的东西全拿全，不会出现跨 cache line 的拆分裂。</p>
+      <p>这里有个非常值得讲给面试官的细节：<em>这个改动是不兼容的，但不会报错</em>。字节数一样，旧代码写进去，新 kernel 读出来的 scale 是错位的，结果就是数值错但程序不崩。作者在 README 里专门用粗体写了这件事——这说明他们真的被这个坑咬过。</p>
+      <p>如果你在面试里能讲出"不兼容但不报错"这种级别的细节，可信度会非常高。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 18 融合 kernel ============ -->
+  <section class="slide" data-title="融合 kernel">
+    <p class="kicker">// part 03 · 算子融合的判据</p>
+    <h2 class="h2">五件事一个 kernel：norm → rope → attn → rope → cast</h2>
+    <div class="flow mt-m">
+      <span class="box">RMSNorm(q)</span><span class="op">→</span>
+      <span class="box">RoPE(q)</span><span class="op">→</span>
+      <span class="box">Attention</span><span class="op">→</span>
+      <span class="box">RoPE(k)</span><span class="op">→</span>
+      <span class="box">cast fp8 → 写入 cache</span>
+    </div>
+    <div class="grid g3 mt-l">
+      <div class="card"><h4 class="blue">省 HBM 往返</h4><p class="dim">q、k、v 的每个中间结果都是 [B, H, D]，落下再读回就多两次全量搬移。</p></div>
+      <div class="card"><h4 class="green">省 launch / tail</h4><p class="dim">decode 一步只有微秒级计算，5 个 kernel 的固定开销和尾部空闲开始变得可见。</p></div>
+      <div class="card"><h4 class="orange">省格式转换</h4><p class="dim">直接按目标 KV cache 布局写出，不需要先产出 bf16 再单独做一次量化 kernel。</p></div>
+    </div>
+    <p class="small mt-l">判据不是「能融就融」，而是：<span class="accent">中间张量字节数 × 往返次数</span> 是否大于融合带来的寄存器压力和 occupancy 损失。</p>
+    <div class="deck-footer">
+      <span class="mono">flash_mla/fused_norm_rope_attn_rope_cast.py</span>
+      <span class="slide-number" data-current="18" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这个 kernel 名字很长，但它做的事情很朴素：把 decode 路径上五件小事合成一件。</p>
+      <p>顺序是：对 query 做 RMSNorm，对 query 做 RoPE，算 attention，对新的 key 做 RoPE，最后转成 FP8 写进 KV cache。</p>
+      <p>为什么要融？三个理由。第一，<em>省 HBM 往返</em>：每个中间张量都是 batch 乘 128 头乘 head_dim，写完再读回来，在 decode 这种带宽吃紧的场景里很浪费。第二，省 launch 和尾部：五条小 kernel，每条都可能跑不满 SM，尾部空闲累加起来不可忽略。第三，省格式转换：直接按目标布局写出，不用先生成 bf16 再做一次量化。</p>
+      <p>但请注意我在下面写的那句判据：<strong>融合不是免费的</strong>。融合之后寄存器压力变大，occupancy 可能掉，而且一个 kernel 里五个阶段必须串行，反而损失了并行度。</p>
+      <p>所以正确的判断方式是：中间张量的字节数乘以往返次数，和融合带来的资源损失比一比。这个思维框架比记住"融合能加速"重要得多。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 19 DSA 动机 ============ -->
+  <section class="slide" data-title="DSA 动机">
+    <p class="kicker">// part 04 · dsa</p>
+    <h2 class="h2">上下文到 128K，attention 就不能再全看了</h2>
+    <div class="grid g2 mt-m">
+      <div class="card">
+        <h4 class="red">全量 attention</h4>
+        <p class="dim">prefill 计算量 ∝ L²，decode 每步要读全部 L 个 KV。<br>128K 上下文，单条序列 KV 就是几十个 G，decode 每步都在搬它。</p>
+      </div>
+      <div class="card">
+        <h4 class="green">DSA：两段式</h4>
+        <p class="dim">先用一个<strong>极廉价的 indexer</strong> 给所有 token 打分，选出 top-k（默认 2048），再只对这 k 个做完整 attention。<br>复杂度从 O(L²) 变成 O(L·k)。</p>
+      </div>
+    </div>
+    <div class="code-block mt-m">
+idx_score = ReLU(q_idx @ k_idx.T) * w        <span class="comment"># 小头数 MQA，fp8</span>
+topk_idx  = TopK(idx_score, k=2048)          <span class="comment"># ← DeepSelect 干的活</span>
+out       = FlashAttention(q, kv[topk_idx])  <span class="comment"># 只 gather k 个</span>
+    </div>
+    <p class="small mt-l">关键约束：<span class="accent">indexer 的成本必须远小于主 attention</span>，否则省下来的还不够花出去的。所以它用更少的头、更低的精度、更粗的粒度。</p>
+    <div class="deck-footer">
+      <span class="mono">third_party/DeepSelect/README.md · Lightning Indexer</span>
+      <span class="slide-number" data-current="19" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>DSA 是 V3.2 引入的，解决的问题很直接：<strong>128K 上下文下，全量 attention 的代价已经不可接受了</strong>。</p>
+      <p>prefill 是平方复杂度，这个大家都懂。但 decode 的问题更隐蔽——它每生成一个 token，都要把整个 128K 的 KV cache 从显存读一遍。就算你用了 MLA 把每 token 压到 656 字节，128K 也有 84 兆，每步读 84 兆，纯带宽就是几十微秒。</p>
+      <p>所以 DSA 的思路是两段式：先用一个很便宜的 indexer 给每个 token 打一个相关性分数，选出前 2048 个，然后只对这 2048 个算完整的 attention。</p>
+      <p>注意这三行里三个不同仓库的分工：第一行是 indexer，DeepGEMM 里专门有 MQA scoring 的 kernel；第二行是 top-k，DeepSelect 干的；第三行才是 FlashMLA 的稀疏 attention。</p>
+      <p><em>这就是为什么 DeepSeek 要为 top-k 单独开一个仓库</em>——在这个架构里，top-k 已经变成了一个每层都要调用的核心算子了。</p>
+    </aside>
+  </section>
+  <!-- ============ 20 lightning indexer ============ -->
+  <section class="slide" data-title="lightning indexer">
+    <p class="kicker">// part 04 · dsa</p>
+    <h2 class="h2">用一次「廉价 attention」决定谁值得被看</h2>
+    <div class="grid g3 mt-m">
+      <div class="card"><h4 class="blue">更少的头</h4><p class="dim">主 attention 128 个头，indexer 只有几十个。打分不需要那么细。</p></div>
+      <div class="card"><h4 class="green">更低的精度</h4><p class="dim">FP8 打分。反正只用来排序，误差不影响 top-k 的选择。</p></div>
+      <div class="card"><h4 class="orange">更简单的非线性</h4><p class="dim">ReLU 而不是 softmax —— 只要相对大小，不需要归一化，还省掉 exp。</p></div>
+    </div>
+    <div class="code-block mt-m">
+score[i] = Σ_h w_h · ReLU(q_idx[i, h] · k_idx[h])   <span class="comment"># 每个 head 一个标量权重 w_h</span>
+<span class="comment"># 输出是一整行 [L] 的分数，交给 DeepSelect 选 top-k</span>
+    </div>
+    <div class="card mt-l">
+      <h4>DeepGEMM 里专门有一类 kernel 干这个</h4>
+      <p class="dim">README 里叫「MQA scoring for the lightning indexer」，2025.09 加入。它是 GEMM 的变体：没有 softmax，输出直接喂给 top-k，所以 epilogue 完全不同。</p>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">third_party/DeepGEMM/README.md · scoring kernels</span>
+      <span class="slide-number" data-current="20" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>indexer 的设计哲学就一句话：<strong>它必须便宜到可以忽略不计</strong>。因为它要在每个 token 上跑一遍全序列。</p>
+      <p>所以三个"更少"：更少的头、更低的精度、更简单的非线性。注意 ReLU 这个选择——softmax 是为了得到一组加起来等于 1 的权重，但这里我们只要相对排序，谁分高谁进 top-k，<em>归一化毫无意义</em>，还白白多算一次 exp。</p>
+      <p>还有一个很值得注意的工程事实：DeepGEMM 里专门为它写了一类 kernel。这说明在 DeepSeek 的体系里，indexer 不是"顺手拼几个算子"，而是一个有独立 epilogue 的专用 kernel——因为它不需要 softmax，输出直接就是分数。</p>
+      <p>面试如果问"为什么 indexer 不做 softmax"，你可以从两个角度答：数学上不需要（只要排序）；性能上做不起（exp 是 SFU 指令，吞吐只有 FMA 的几十分之一）。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 21 DeepSelect 算法 ============ -->
+  <section class="slide" data-title="DeepSelect 算法">
+    <p class="kicker">// part 04 · top-k</p>
+    <h2 class="h2">从 128K 里挑 2048 个，怎么只读一遍</h2>
+    <div class="code-block">
+T = -inf                                   <span class="comment"># 当前 top-k 的阈值，只会变大</span>
+for block in random_permutation(N / B):
+    for x in block:                        <span class="comment"># 只读一次，连续访问</span>
+        if x &gt; T: candidate.append(x)
+    if len(candidate) &gt;= k + B2:
+        candidate = RadixSelectTopK(candidate, k)   <span class="comment"># 在 SMEM 里做</span>
+        T = min(candidate)
+return RadixSelectTopK(candidate, k)
+    </div>
+    <div class="grid g3 mt-m">
+      <div class="card"><h4>阈值单调</h4><p class="dim">T 只增不减，越往后通过筛选的元素越少 —— 后期几乎不写 SMEM。</p></div>
+      <div class="card"><h4>随机块序</h4><p class="dim">防止"大值全在最后"导致候选缓冲区一直膨胀。期望分析需要这个随机性。</p></div>
+      <div class="card"><h4>O(k log(N/k))</h4><p class="dim">当 B = B2 = Θ(k) 时，TopK 的额外开销远小于输入规模 N。</p></div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">third_party/DeepSelect/docs/DeepSelect-deep-dive.zh.md</span>
+      <span class="slide-number" data-current="21" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>DeepSelect 的算法非常漂亮，而且它有一个完整的中文深潜文档，我强烈建议你原原本本读一遍。</p>
+      <p>核心思想是：<strong>不要为了排序而把数据读第二遍</strong>。它维护一个阈值 T，表示"目前第 k 大的值"。扫描时，只有大于 T 的元素才进候选缓冲区；缓冲区满了就在共享内存里做一次 radix select，把 T 抬高。</p>
+      <p>因为 T 单调上升，所以越往后通过筛选的元素越少，候选缓冲区的增长速度越来越慢。最终期望处理的元素总数是 k 乘以 log(N/k) 量级，远小于 N。</p>
+      <p>两个容易被忽略的设计。第一，<em>T 单调</em>是整个算法能收敛的原因，如果 T 会下降，候选区就会反复膨胀。第二，<em>块的处理顺序必须随机</em>——如果是顺序扫，遇到"最大值全集中在最后一块"的输入，前面所有元素都会通过筛选，候选区直接爆炸。随机化保证了期望意义下的界。</p>
+      <p>面试里能讲出"为什么要随机块顺序"，就说明你不只是背了复杂度。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 22 DeepSelect 实现 ============ -->
+  <section class="slide" data-title="DeepSelect 实现">
+    <p class="kicker">// part 04 · 微观架构优化</p>
+    <h2 class="h2">省掉第二遍扫描：用 1 个 bit 记住每个元素</h2>
+    <div class="grid g2 mt-m">
+      <div class="card">
+        <h4 class="red">朴素两遍法</h4>
+        <p class="dim">第一遍数出有多少元素大于阈值 → 算出每个线程该往哪写；<br>第二遍再扫一遍，把元素搬到正确位置。<br><strong>即使数据在 SMEM，两遍 CUDA Core 操作也会成为瓶颈。</strong></p>
+      </div>
+      <div class="card">
+        <h4 class="green">Bitmask 法</h4>
+        <p class="dim">第一遍就生成一个 uint32 mask，第 i 位表示第 i 个元素是否大于阈值；<br>放置时用 <span class="mono">__ffs(mask)</span> 找最低的 1，再用 <span class="mono">mask &amp;= mask - 1</span> 消掉它。</p>
+      </div>
+    </div>
+    <div class="card mt-l">
+      <h4 class="orange">最狠的一招：用浮点加法替代整数加法</h4>
+      <p class="dim">比较和位运算指令极多，会和整数加法抢同一类硬件资源。而 <span class="mono">0 ≤ x, y ≤ 2²²</span> 时，<span class="mono">x + y</span> 与把二者当 float32 做加法结果一致 —— 于是用 FADD 走浮点管线，绕开冲突。</p>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">csrc/cuda_kernels/common_parts.cuh · __ffs / prmt.b32 / dp4a</span>
+      <span class="slide-number" data-current="22" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这页是我个人最喜欢的一页，因为它展示的是一种「知道硬件在干什么」的优化，而不是调参。</p>
+      <p>第一个技巧：原本筛选用两遍扫描，第一遍数个数、第二遍搬数据。他们改成第一遍就生成一个 32 位的掩码，每一位表示这个元素有没有过阈值。<em>然后用 __ffs 找最低位、用 mask 减一清掉最低位，逐个处理</em>。这样第二遍扫描完全省掉了。</p>
+      <p>第二个技巧更黑：这个 kernel 里比较和位运算已经多到成为瓶颈，而且它们和整数加法抢同一类执行单元。作者观察到，在两个不超过 2 的 22 次方的正整数上，整数加法的结果和把它们当成 float 做浮点加法<strong>二进制完全一致</strong>——因为在这个范围内它们是 denormal。于是他们用浮点加法替代整数加法，走另一条管线，把冲突绕开。</p>
+      <p>这种优化在教科书里没有，只能靠看 profiler 和 ISA 手册挖出来。面试里讲这个，面试官基本会认定你写过真 kernel。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 23 MoE 基础 ============ -->
+  <section class="slide" data-title="MoE 基础">
+    <p class="kicker">// part 05 · moe</p>
+    <h2 class="h2">MoE 把一个 GEMM 拆成了 256 个不等长的 GEMM</h2>
+    <div class="code-block">
+y = Σ<sub>i ∈ TopK(g)</sub>  g_i · E_i(x)        <span class="comment"># g = softmax(topk(logits))</span>
+    </div>
+    <div class="grid g3 mt-m">
+      <div class="card"><h4 class="blue">好处</h4><p class="dim">总参数量可以做得极大，但每个 token 只激活一小部分 —— 算力不变，容量变大。</p></div>
+      <div class="card"><h4 class="orange">麻烦 1</h4><p class="dim">负载不均。热门专家被挤爆，冷门专家闲着。传统解法是 capacity factor + 丢 token，会掉精度。</p></div>
+      <div class="card"><h4 class="red">麻烦 2</h4><p class="dim"><strong>每个专家收到的 token 数是运行时才知道的</strong>，GEMM 的 M 维度是 data-dependent。</p></div>
+    </div>
+    <p class="lede mt-l">麻烦 2 是整个 MoE 推理优化的起点：<span class="accent">shape 不固定，就没法用普通 GEMM</span>。</p>
+    <div class="deck-footer">
+      <span class="mono">#moe · 记住"data-dependent M"这个词</span>
+      <span class="slide-number" data-current="23" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>MoE 的基本形式很简单：每个 token 选 k 个专家，各自的输出加权求和。</p>
+      <p>它的价值在于<strong>解耦了参数量和计算量</strong>：总参数可以做到 671B，但每个 token 只激活 37B，算力只按 37B 付。</p>
+      <p>但对算子工程师来说，MoE 带来两个新麻烦。第一个是负载不均，这个更多是算法和调度层面的事，DeepSeek 用无辅助损失的 bias 调整来解决。第二个才是我们的核心问题：<em>每个专家收到多少 token，是运行时才知道的</em>。</p>
+      <p>这句话意味着什么？意味着你没法预先分配好输出张量的大小，没法用固定 shape 的 GEMM，也没法简单地套 CUDA graph。<strong>整个 MoE 算子栈的复杂度，都是从这一个事实长出来的</strong>。</p>
+      <p>下面两页我们看 DeepSeek 怎么用"细粒度专家 + 共享专家"把这个 shape 问题变得可控，再看 grouped GEMM 怎么处理它。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 24 DeepSeekMoE ============ -->
+  <section class="slide" data-title="DeepSeekMoE">
+    <p class="kicker">// part 05 · 结构改造</p>
+    <h2 class="h2">细粒度专家 + 共享专家：把路由的选择题变简单</h2>
+    <div class="grid g2 mt-m">
+      <div class="card card-accent">
+        <h4>① 专家拆细</h4>
+        <p class="dim">不用 8 个大专家，而是 256 个小专家（每个中间维 2048），每个 token 选 8 个。<br>组合数从 C(8,2) 级涨到 C(256,8) 级 —— 表达力靠<strong>组合</strong>而不是靠单个专家变大。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>② 一个共享专家</h4>
+        <p class="dim">永远激活，专门吸收"所有 token 都要用的通用知识"。<br>这样路由专家就不必再重复学通用模式，可以专注特化 —— 减少冗余参数。</p>
+      </div>
+    </div>
+    <div class="grid g3 mt-l">
+      <div class="card kpi"><div class="n">671B</div><div class="l">V3 总参数</div></div>
+      <div class="card kpi"><div class="n">37B</div><div class="l">每 token 激活（5.5%）</div></div>
+      <div class="card kpi"><div class="n">top-8 / 256</div><div class="l">通信量只与 8 有关，与 256 无关</div></div>
+    </div>
+    <p class="small mt-s">第三个数字是算子岗的关键：<span class="accent">专家再多，一个 token 也只往 8 个专家那里跑</span>。</p>
+    <div class="deck-footer">
+      <span class="mono">#deepseekmoe · 无辅助损失负载均衡</span>
+      <span class="slide-number" data-current="24" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>DeepSeekMoE 的两个改造，动机都是"让路由更好学"，但它们的工程后果完全不同。</p>
+      <p>第一个是<strong>细粒度</strong>：把专家拆成 256 个小的，每个只选 8 个。为什么这有用？因为组合空间爆炸了——原来 8 选 2 只有 28 种组合，现在 256 选 8 是天文数字，模型可以用组合来表达更细的知识。</p>
+      <p>第二个是<strong>共享专家</strong>：留一个永远激活的，专门装通用知识。这样路由专家就不用每个都重复学一遍"什么是语言"，参数不浪费。</p>
+      <p>然后是右下角那个数字，这是算子岗必须记住的：<em>671B 总参数，37B 激活，top-8 选 256</em>。一个 token 只往 8 个专家那里跑，所以 EP 的通信量和专家总数无关，只和 top-k 有关。</p>
+      <p>另外提一句负载均衡：DeepSeek 用的是"无辅助损失"方案，不改 loss，而是给每个专家一个 bias，根据负载动态调。这样不会因为辅助损失污染主任务，也不需要丢弃 token。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 25 EP 旅程 ============ -->
+  <section class="slide" data-title="一个 token 的旅程">
+    <p class="kicker">// part 05 · expert parallel</p>
+    <h2 class="h2">EP：token 去找专家，而不是专家来找 token</h2>
+    <div class="flow mt-m">
+      <span class="box">本地 token</span><span class="op">→ dispatch（all-to-all）</span>
+      <span class="box">专家所在的卡</span><span class="op">→</span>
+      <span class="box">grouped GEMM</span><span class="op">→ combine（all-to-all）</span>
+      <span class="box">回到原卡，加权求和</span>
+    </div>
+    <div class="grid g2 mt-l">
+      <div class="card">
+        <h4 class="blue">和 TP 的区别</h4>
+        <p class="dim">TP 每层都要 all-reduce 全部激活，通信量随 hidden 线性增长；<br>EP 只传"被选中专家处理的那部分"，而且天然按专家分组，<strong>可以攒批</strong>。</p>
+      </div>
+      <div class="card">
+        <h4 class="green">通信量怎么算</h4>
+        <p class="dim">每 token 每 MoE 层：top_k × hidden × dtype 字节，往返两次。<br>FP8 dispatch 直接把这一项减半 —— 这是 DeepEP 支持 FP8 的真正动机。</p>
+      </div>
+    </div>
+    <p class="small mt-l">DeepEP 的两种模式：<span class="mono">高吞吐</span>（训练 / prefill，攒大批次）和 <span class="mono">低延迟</span>（decode，每步都发）。</p>
+    <div class="deck-footer">
+      <span class="mono">third_party/DeepEP/deep_ep/buffers</span>
+      <span class="slide-number" data-current="25" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>EP 的直觉是：<strong>让 token 去找专家，而不是让专家去找 token</strong>。因为专家是权重，很重；token 是激活，相对轻。</p>
+      <p>所以一个 token 的旅程是：先在本地算出它要去的 8 个专家在哪些卡上，然后 dispatch 发过去；对方卡上做 grouped GEMM；再把结果 combine 回来，最后在本地加权求和。</p>
+      <p>和 TP 比，EP 的通信有本质区别。TP 是每层 all-reduce 整个激活，通信量和 hidden 成正比，而且所有 token 都要参与。<em>EP 只传被选中的那 8 份，且天然按目标卡分组</em>，可以攒成一个大批次再发，效率高得多。</p>
+      <p>通信量你可以当场算：每 token 每 MoE 层，top_k 乘 hidden 乘字节数，往返两次。V3 是 8 乘 7168 乘 1 字节（FP8），大约 57 KB 单程。这个数字乘以每步的 token 数，就是 decode 时每层的通信负担。</p>
+      <p>所以 DeepEP 支持 FP8 dispatch，理由很直接：<strong>通信量直接减半</strong>。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 26 grouped GEMM ============ -->
+  <section class="slide" data-title="grouped GEMM">
+    <p class="kicker">// part 05 · shape 问题</p>
+    <h2 class="h2">256 个不等长的 GEMM，怎么合成一次 launch</h2>
+    <div class="grid g2 mt-m">
+      <div class="card card-accent">
+        <h4>contiguous layout</h4>
+        <p class="dim">先把 token 按目标专家排序、拼接，每个专家得到一段<strong>连续的 M</strong>；用一个 <span class="mono">grouped_layout</span> 数组告诉 kernel 每段多长。<br><br>一次 launch 处理所有专家，tile 在段间连续推进。</p>
+        <p class="file mt-s">m_grouped_fp8_fp4_gemm_nt_contiguous(...)</p>
+      </div>
+      <div class="card card-accent">
+        <h4>masked layout</h4>
+        <p class="dim">每个专家固定占 <span class="mono">M_max</span> 行，用 <span class="mono">masked_m</span> 指明前多少行有效，其余算垃圾但不算错。<br><br>shape 固定 → 可以上 CUDA graph，代价是浪费算力。</p>
+        <p class="file mt-s">m_grouped_fp8_fp4_gemm_nt_masked(...)</p>
+      </div>
+    </div>
+    <p class="small mt-l">为什么不循环 256 次小 GEMM？因为每个专家的 M 可能只有几十行，<span class="accent">tile 装不满，launch 和尾部开销占大头</span>。</p>
+    <div class="deck-footer">
+      <span class="mono">third_party/DeepGEMM/deep_gemm/_C.py:129</span>
+      <span class="slide-number" data-current="26" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这一页回答的是"MoE 的 GEMM 到底特殊在哪"。答案就是这两个 layout。</p>
+      <p>第一种，contiguous：先把 token 按目标专家排好序拼起来，这样每个专家对应一段连续的 M。kernel 拿到一个数组，里面记着每段多长，然后一个 launch 把所有段都算完。<strong>好处是没有浪费，坏处是 shape 每次都变</strong>。</p>
+      <p>第二种，masked：每个专家固定分 M_max 行，不够就用垃圾数据填，再用 masked_m 告诉 kernel 前多少行是真的。好处是 shape 固定，可以上 CUDA graph；坏处是填充的部分白算。</p>
+      <p>为什么不干脆循环 256 次，每个专家一个小 GEMM？因为 M 太小了。假设 1024 个 token 分给 256 个专家，平均每个专家 4 行，一个 tile 是 128 行——<em>你花了整块 tile 的算力，只算了 4 行</em>。而且 256 次 launch，每次几微秒，加起来就是几百微秒。</p>
+      <p>所以 grouped GEMM 的本质是：<strong>把大量很小的 GEMM 合并成一次调度</strong>。这是 MoE 推理里最大的一个 kernel 优化点。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 27 DeepGEMM FP8 ============ -->
+  <section class="slide" data-title="DeepGEMM">
+    <p class="kicker">// part 05 · fp8 gemm</p>
+    <h2 class="h2">FP8 的精度，是靠「细粒度缩放」保住的</h2>
+    <table class="tbl mt-m">
+      <tr><th>机制</th><th>做法</th><th>解决什么</th></tr>
+      <tr><td>e4m3 + 分块 scale</td><td>每 128 个元素一个 scale，而不是整个张量一个</td><td>离群值不再毁掉整层的动态范围</td></tr>
+      <tr><td>1D1D / 1D2D</td><td>激活动态量化，权重按 128×128 tile 静态量化</td><td>在精度和反量化开销之间取平衡</td></tr>
+      <tr><td>TMA + warp specialization</td><td>producer warp 搬数据，consumer warp 算 MMA</td><td>把访存延迟藏进计算里</td></tr>
+      <tr><td>persistent kernel</td><td>一个 block 连续处理多个 tile</td><td>减少 launch 与尾部空闲</td></tr>
+      <tr><td>FP32 累加</td><td>MMA 累加器始终 fp32</td><td>FP8 只承担乘法，累加不掉精度</td></tr>
+    </table>
+    <div class="grid g3 mt-l">
+      <div class="card kpi"><div class="n">1550</div><div class="l">TFLOPS · H800（2025.04 的公开数字）</div></div>
+      <div class="card kpi"><div class="n">0</div><div class="l">安装期编译 —— 全部走 DeepJIT 运行时编译</div></div>
+      <div class="card kpi"><div class="n">FP8/FP4/BF16</div><div class="l">同一套代码，再加上 Mega MoE 与 indexer scoring</div></div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">deep_gemm/include/deep_gemm/mma · scheduler</span>
+      <span class="slide-number" data-current="27" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>FP8 是 DeepGEMM 的看家本领，但面试里最常被问的不是"FP8 是什么"，而是<strong>"精度怎么保住的"</strong>。</p>
+      <p>答案的核心是分块缩放。如果整个张量共用一个 scale，只要出现一个离群值，其他所有值都被压到很小的动态范围里，精度就没了。所以改成每 128 个元素一个 scale，<em>把离群值隔离在它自己的小块里</em>。</p>
+      <p>第二行那个 1D1D 和 1D2D 是 DeepGEMM 的术语：激活是动态量化，每个 token 每 128 个通道一个 scale；权重可以按 128 乘 128 的 tile 静态量化，反量化时更省。</p>
+      <p>后面三条是 Hopper 时代的标配：TMA 异步搬运、warp specialization 把搬运和计算分开、persistent kernel 减少尾部。这些技术本身不新鲜，<strong>新鲜的是它们被组织进一个只为 MoE 和 attention 服务的库</strong>。</p>
+      <p>最后那个 0 很有意思：装的时候不编译，全部运行时 JIT。为什么要这样？因为要针对具体 shape 和具体架构做特化，而特化组合是指数级的。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 28 Mega MoE ============ -->
+  <section class="slide" data-title="Mega MoE">
+    <p class="kicker">// part 05 · 通信隐藏的极致</p>
+    <h2 class="h2">Mega MoE：把 dispatch 和 GEMM 塞进同一个 kernel</h2>
+    <div class="grid g2 mt-m">
+      <div class="card">
+        <h4 class="red">传统三段式</h4>
+        <p class="dim">dispatch kernel → grouped GEMM kernel → combine kernel<br><br>三段之间是<strong>硬同步点</strong>：通信时必须等计算结束，计算时必须等通信结束。<br>即使放到不同 stream，也要靠 event 卡住。</p>
+      </div>
+      <div class="card">
+        <h4 class="green">Mega MoE</h4>
+        <p class="dim">一个 kernel 内，通信 warp 和计算 warp 分工，按层、按专家分阶段流水。<br><br>专家 A 在算的时候，专家 B 的数据正在飞过来 —— <strong>通信被 GEMM 掩盖</strong>。</p>
+      </div>
+    </div>
+    <div class="code-block mt-m">
+<span class="comment"># 传统：通信与计算的时间线是交替的</span>
+[dispatch][   GEMM   ][combine]        ← 两个气泡
+<span class="comment"># Mega：同一条时间线上重叠</span>
+[dispatch A][dispatch B      ]
+[           ][  GEMM A  ][ GEMM B ]
+    </div>
+    <div class="deck-footer">
+      <span class="mono">third_party/DeepGEMM/README.md · Mega MoE</span>
+      <span class="slide-number" data-current="28" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>Mega MoE 是 DeepGEMM 里最"重"的一个东西，也是最能体现 DeepSeek 工程能力的一页。</p>
+      <p>传统做法是三段：dispatch、GEMM、combine，三个 kernel。问题在于<strong>它们是硬同步的</strong>——通信没完成，GEMM 不能开始；GEMM 没完成，combine 不能开始。即使你把它们放在不同 stream 上，也得用 event 串起来，中间那两个气泡跑不掉。</p>
+      <p>Mega MoE 的做法是把它们融进一个 kernel：通信由专门的 warp 负责，计算由另外的 warp 负责，按专家分阶段推进。专家 A 在算的时候，专家 B 的数据已经在飞了。</p>
+      <p>这样做的代价是什么？<em>kernel 复杂度爆炸</em>，而且它强依赖拓扑——NVLink 的带宽、SM 的划分、每张卡放几个专家，全都写死在调度里。所以它不是一个通用优化，而是"为这个集群定制"的优化。</p>
+      <p>面试里如果被问"你会怎么优化 EP 通信"，先答重叠，再答 Mega MoE，最后主动说出它的代价，这个回答就很完整了。</p>
+    </aside>
+  </section>
+  <!-- ============ 29 DeepEP ============ -->
+  <section class="slide" data-title="DeepEP">
+    <p class="kicker">// part 06 · 通信库</p>
+    <h2 class="h2">DeepEP：把 EP 的通信做成一个可复用的 buffer</h2>
+    <div class="grid g3 mt-m">
+      <div class="card"><h4 class="blue">两种模式</h4><p class="dim">高吞吐模式攒大批次（训练 / prefill）；低延迟模式每步都发（decode）。同一个 <span class="mono">EPBuffer</span> 接口。</p></div>
+      <div class="card"><h4 class="green">两级网络</h4><p class="dim">机内走 NVLink（scale-up），机间走 RDMA（scale-out）。调度要同时考虑两跳。</p></div>
+      <div class="card"><h4 class="orange">不用自动调参</h4><p class="dim">SM 数和 QP 数按公式算出来，不再 autotune —— 生产环境里调参本身就是风险。</p></div>
+    </div>
+    <div class="grid g2 mt-l">
+      <div class="card">
+        <h4>冗余专家</h4>
+        <p class="dim"><span class="mono">lb_prefetch_weights</span> 在计算前用 NVLink 预取热门专家的权重，<span class="mono">lb_reduce_grads</span> 在反向时把副本的梯度累加回原专家。这是 EPLB 的通信底座。</p>
+      </div>
+      <div class="card">
+        <h4>一条硬约束</h4>
+        <p class="dim">dispatch / combine <strong>必须占用 SM</strong>，不支持 zero-SM 的纯 RDMA EP。<br>所以任何"通信不占算力"的说法，在这里都是错的。</p>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">third_party/DeepEP/README.md · V2.5 / NCCL Gin</span>
+      <span class="slide-number" data-current="29" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>DeepEP 是通信库，但它解决的问题很具体：<strong>MoE 的 all-to-all 和普通的 all-to-all 不一样</strong>。它的目标不是"把数据传过去"，而是"按专家分组、可攒批、可重叠地传过去"。</p>
+      <p>三种设计值得记。第一，两种模式：高吞吐模式用于训练和 prefill，可以攒很大的批次；低延迟模式用于 decode，每步都要发，追求的是延迟而不是带宽。</p>
+      <p>第二，两级网络：机内 NVLink、机间 RDMA，调度要同时考虑这两跳，不能只优化一半。</p>
+      <p>第三，右下角这条硬约束：<em>dispatch 和 combine 是要占 SM 的</em>。它本质上是一个 device-side kernel，不是纯粹的 DMA。所以"通信不占算力"这种说法在生产里是站不住的——你只能让它占用得更少、藏得更好。</p>
+      <p>还有一个细节：SM 数和 QP 数是按公式算出来的，不做 autotune。为什么？因为生产环境里，"同一份配置在另一个集群上突然变慢"是很难排查的故障，宁可牺牲一点峰值性能换确定性。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 30 重叠 ============ -->
+  <section class="slide" data-title="计算通信重叠">
+    <p class="kicker">// part 06 · 把气泡填掉</p>
+    <h2 class="h2">重叠不是「开两个 stream」这么简单</h2>
+    <table class="tbl mt-m">
+      <tr><th>重叠的对象</th><th>怎么叠</th><th>DeepSeek 的做法</th></tr>
+      <tr><td>通信 ↔ 计算</td><td>不同 SM 分工，分专家、分层流水</td><td>Mega MoE（同一个 kernel 内）</td></tr>
+      <tr><td>调度 ↔ 执行</td><td>CPU 提前算下一批，GPU 不等</td><td>DeepInfer 的零开销异步调度</td></tr>
+      <tr><td>两种并行度</td><td>attention 用 DP，MoE 用 EP</td><td>Attention DP / balanced CP</td></tr>
+      <tr><td>两个微批</td><td>一个在算 attention，一个在发 MoE</td><td>多 microbatch 交替</td></tr>
+    </table>
+    <div class="card mt-l">
+      <h4 class="orange">判断重叠有没有效，只看一个指标</h4>
+      <p class="dim">把时间线摊开，量出<strong>通信时间中与计算真正并发的那部分占比</strong>（overlap ratio）。不要看"我开了几个 stream"，也不要看"通信 kernel 和 GEMM kernel 时间上有没有交叠"——要看关键路径缩短了多少。</p>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">third_party/DeepInfer/README.md · 异步调度 / Attention DP</span>
+      <span class="slide-number" data-current="30" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这页想说一个反直觉的点：<strong>重叠不是"开两个 stream"</strong>。你开两个 stream，两个 kernel 时间上确实交叠了，但关键路径可能一点没短——因为它们在抢同一批 SM、同一条显存带宽。</p>
+      <p>真正的重叠有四种形态。第一种是通信和计算用不同 SM，这需要 kernel 级别的融合，也就是 Mega MoE。第二种是调度和执行重叠，CPU 提前把下一批算好，GPU 不用等——DeepInfer 里叫零开销异步调度。第三种是混用并行度：attention 阶段按数据并行切，MoE 阶段按专家并行切。第四种是两个微批交替。</p>
+      <p>怎么判断有效？<em>摊开时间线，量关键路径缩短了多少</em>。如果通信本来 100 微秒、计算 300 微秒，重叠之后总时间还是 400 微秒，那就是假重叠。</p>
+      <p>面试里如果能主动说"开 stream 不等于重叠"，会显得你有实测经验，而不是只读过文档。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 31 Engram ============ -->
+  <section class="slide" data-title="Engram">
+    <p class="kicker">// part 07 · v4 新算子</p>
+    <h2 class="h2">Engram：一个还没公开论文的新结构</h2>
+    <div class="grid g2 mt-m">
+      <div class="card card-accent">
+        <h4>从 DeepEP 看到的</h4>
+        <p class="dim">独立的 <span class="mono">EngramBuffer</span>；基于 <strong>RDMA 的远端内存访问</strong>；支持 GPU / CPU 多层存储；每一层一个 wait hook。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>从 TileKernels 看到的</h4>
+        <p class="dim"><span class="mono">engram_hash</span>、<span class="mono">engram_gate</span>（融合 RMSNorm）、<span class="mono">engram_sinkhorn</span>、<span class="mono">engram_grad_w_reduce</span>。</p>
+      </div>
+    </div>
+    <div class="card mt-l">
+      <h4 class="red">面试纪律</h4>
+      <p class="dim">官方论文还没公开。能说的是：<strong>它像一个按哈希寻址的外部记忆，用 gate 控制读写的强度，并且被拆到了多层、多机</strong>。再往下推就是猜。<br><br>正确姿势：<span class="mono">「我看到的是 A，我推测是 B，但官方没公开细节。」</span> —— 这比编一套听起来很完整的解释安全得多。</p>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">third_party/TileKernels/tile_kernels/engram/ · third_party/DeepEP</span>
+      <span class="slide-number" data-current="31" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>Engram 是 V4 之后出现的东西，我特意放一页，因为面试里很可能被问到，而<strong>网上几乎没有可查的资料</strong>。</p>
+      <p>我们能从代码里看到什么？DeepEP 里有一个独立的 EngramBuffer，走 RDMA 做远端内存访问，支持把内容存在 GPU 或者 CPU 上，每一层有一个等待点。TileKernels 里有哈希、有 gate（还融合了 RMSNorm）、有 Sinkhorn 归一化、有权重梯度的归约。</p>
+      <p>把这些拼起来，最合理的推测是：<em>它是一个按哈希寻址的外部记忆结构</em>，模型在每一层去查一些"记住的东西"，用 gate 控制写回强度，Sinkhorn 用来保持某种归一性。但注意，这是我推测的，官方没有论文。</p>
+      <p>所以我特别想强调左下角这条纪律：<strong>看到什么说什么，推测要标出来</strong>。面试官如果是内部人，你编细节一秒钟就被识破；如果你诚实地说"这个我没查到官方文档，但从 kernel 名字看是……"，反而加分。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 32 mHC ============ -->
+  <section class="slide" data-title="mHC">
+    <p class="kicker">// part 07 · v4 新算子</p>
+    <h2 class="h2">mHC：残差流不再是一条，而是一束</h2>
+    <div class="grid g2 mt-m">
+      <div class="card">
+        <h4>Hyper-Connection 的直觉</h4>
+        <p class="dim">把残差流从 1 条扩成 n 条，层与层之间用一个学出来的矩阵混合。<br>好处：梯度有多条路可走，深层网络更好训。<br>代价：混合矩阵如果不受约束，范数会漂。</p>
+      </div>
+      <div class="card">
+        <h4>mHC 的约束：Sinkhorn</h4>
+        <p class="dim">把混合矩阵反复做行归一化和列归一化，收敛到<strong>双随机矩阵</strong>——行和列都等于 1。<br>这样混合既不放大也不缩小总能量。</p>
+      </div>
+    </div>
+    <div class="code-block mt-m">
+<span class="comment"># TileKernels 里 mHC 被切成了这么多段 —— 说明融合很重</span>
+pre_split_mixes → pre_apply_mix → pre_big_fuse → norm_fn → post
+head_compute_mix · multilayer_recompute（省显存的重计算）
+    </div>
+    <p class="small mt-s">为什么不是 softmax？softmax 只归一化行，列不受约束 —— 能量会在通道之间悄悄漂移。</p>
+    <div class="deck-footer">
+      <span class="mono">third_party/TileKernels/tile_kernels/mhc/</span>
+      <span class="slide-number" data-current="32" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>mHC 是"流形超连接"的缩写，也是 V4 的新东西。它替换的是残差连接。</p>
+      <p>直觉是这样：普通残差是 x 加上 f(x)，一条路。Hyper-Connection 把 x 变成 n 份，层与层之间用一个矩阵去混合这 n 份。<em>好处是梯度有多条路径可走</em>，深层网络更好训；坏处是如果混合矩阵随便学，数值会漂。</p>
+      <p>所以 mHC 用 Sinkhorn 归一化：反复对矩阵做行归一化、列归一化，最后收敛到一个双随机矩阵，行和列都等于 1。这样混合操作<strong>既不放大也不缩小总能量</strong>。</p>
+      <p>为什么不用 softmax？因为 softmax 只保证行归一化，列完全自由，能量会在不同通道之间漂移。这个区别很小但很关键，是面试里能加分的一句话。</p>
+      <p>另外注意下面那行 kernel 切分：pre_split、pre_apply、pre_big_fuse、post，还有 multilayer_recompute——<strong>一个"新结构"落地成算子，往往是七八个高度融合的 kernel</strong>，而不是一个。这就是算子岗的日常。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 33 TileKernels / TileLang ============ -->
+  <section class="slide" data-title="TileKernels">
+    <p class="kicker">// part 07 · 多后端</p>
+    <h2 class="h2">一份算法，两个后端：这就是「移植」的样子</h2>
+    <div class="code-block">
+tile_kernels/moe/
+├── topk_gate_kernel.py    <span class="comment"># TileLang 写的算法本体（与硬件无关）</span>
+├── topk_gate_cuda.py      <span class="comment"># NVIDIA 后端：编译、launch、dtype 适配</span>
+└── topk_gate_asc.py       <span class="comment"># 昇腾后端：同上，换一套 intrinsic</span>
+    </div>
+    <div class="grid g3 mt-l">
+      <div class="card"><h4 class="blue">TileLang 负责什么</h4><p class="dim">分块、并行、片上内存的<strong>声明式描述</strong>。同一份描述能 lowering 到不同后端。</p></div>
+      <div class="card"><h4 class="green">后端负责什么</h4><p class="dim">编译选项、stream、dtype/向量宽度、以及那些 TileLang 表达不了的手写 intrinsic。</p></div>
+      <div class="card"><h4 class="orange">给 DCU 加第三个后端</h4><p class="dim">① 后端选择与注册 ② intrinsic 映射 ③ 分块约束（wavefront / LDS 大小）④ 数值一致性测试。</p></div>
+    </div>
+    <p class="small mt-l">这套结构对海光的意义：<span class="accent">移植不是逐行翻译 CUDA，而是「算法层能不能复用」</span>。能复用，工作量就从 O(n) 降到 O(1)。</p>
+    <div class="deck-footer">
+      <span class="mono">third_party/TileKernels/tile_kernels/moe/topk_gate_*.py</span>
+      <span class="slide-number" data-current="33" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这页是我认为对你面试最有用的一页，因为<strong>它把"移植"这件事的结构讲清楚了</strong>。</p>
+      <p>看左边这个目录：同一个算子有三个文件。一个是 TileLang 写的算法本体，跟硬件无关；一个是 NVIDIA 后端，负责编译、launch、dtype 适配；一个是昇腾后端，做同样的事，只是换了一套 intrinsic。</p>
+      <p>这就是"一份算法两个后端"的标准形态。<em>它和"把 CUDA 代码逐行翻译成 HIP"是完全不同的工作量级</em>——前者你只需要维护算法的一份实现，后者你要维护两份会持续分叉的代码。</p>
+      <p>如果要给海光 DCU 加第三个后端，需要动四个地方：第一是后端的选择和注册；第二是 intrinsic 的映射，比如 shuffle、warp 内归约；第三是分块约束，因为 wavefront 是 64 而不是 32，LDS 大小也不同；第四是数值一致性测试。</p>
+      <p>面试里如果被问"你怎么做移植"，答这个结构，比答"我会看 CUDA 代码然后改"高一个维度。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 34 DeepJIT ============ -->
+  <section class="slide" data-title="DeepJIT">
+    <p class="kicker">// part 07 · 工程底座</p>
+    <h2 class="h2">为什么这些库都不在安装时编译</h2>
+    <div class="grid g2 mt-m">
+      <div class="card">
+        <h4>DeepJIT 做什么</h4>
+        <p class="dim">header-only 的 C++20 运行时：编译、缓存、加载、launch。<br>CUDA 和昇腾两个后端的<strong>同一套接口</strong>。</p>
+      </div>
+      <div class="card">
+        <h4>Cache key 里有什么</h4>
+        <p class="dim">源码 + 被 include 的文件 + 编译器版本 + 生效的编译选项 + 调用方给的依赖签名。<br>少一项，就会拿到<strong>过期的二进制</strong>。</p>
+      </div>
+    </div>
+    <div class="grid g3 mt-l">
+      <div class="card"><h4 class="blue">好处</h4><p class="dim">按 shape / 架构特化，组合是指数级的，只能运行时决定。</p></div>
+      <div class="card"><h4 class="orange">代价</h4><p class="dim">首次运行有编译延迟；缓存失效难排查；ABI 必须稳。</p></div>
+      <div class="card"><h4 class="green">应对</h4><p class="dim">FlashMLA 用 stable ABI + abi3 单轮子；DeepGEMM 安装期零编译。</p></div>
+    </div>
+    <p class="small mt-l">面试可讲：为什么算子库最终都会走向 JIT —— <span class="accent">因为特化组合的爆炸，只能靠运行时解决</span>。</p>
+    <div class="deck-footer">
+      <span class="mono">third_party/DeepJIT/include/deep_jit/cache</span>
+      <span class="slide-number" data-current="34" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>DeepJIT 是个不起眼但很关键的库：DeepGEMM、DeepEP 的 kernel 都是它运行时编译的。</p>
+      <p>为什么不在安装的时候编译好？因为<strong>特化组合是指数级的</strong>：不同的 head_dim、不同的 dtype、不同的 SM 数、不同的分块策略，全排列之后你可能要编译几千个 kernel。装一次要几个小时，还挑不出哪个真的会被用到。</p>
+      <p>JIT 的思路是：用到哪个编哪个，编完缓存起来。</p>
+      <p>难点在 cache key。它必须包含源码、被 include 的每一个文件、编译器版本、真正生效的编译选项，还有调用方提供的依赖签名。<em>少包含任何一项，就会出现"我明明改了代码，跑的却是旧 kernel"</em>，这种 bug 极难查。</p>
+      <p>FlashMLA 那边还有个相关的工程问题：ABI。它用 PyTorch 的 stable ABI 加 abi3 打包，一个轮子通吃所有 Python 版本。这些看起来是打包细节，但在生产环境里，<strong>它们决定了一次升级要不要重编全部依赖</strong>。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 35 DCU 移植 ============ -->
+  <section class="slide" data-title="DCU 移植清单">
+    <p class="kicker">// part 08 · 海光视角</p>
+    <h2 class="h2">把 CUDA kernel 搬到 DCU：先算账，再动手</h2>
+    <table class="tbl mt-m">
+      <tr><th>CUDA 里的东西</th><th>DCU / ROCm 侧的对应物</th><th>要重新想什么</th></tr>
+      <tr><td>warp = 32 线程</td><td>wavefront = 64 线程</td><td>归约、shuffle、mask 的位宽全部要重算</td></tr>
+      <tr><td>Shared Memory</td><td>LDS</td><td>bank 数与冲突规则不同，padding 策略要重做</td></tr>
+      <tr><td>Tensor Core（HMMA）</td><td>Matrix Core（MFMA 类）</td><td>分块形状与累加器布局不同，tile 大小要重选</td></tr>
+      <tr><td>cp.async / TMA</td><td>异步拷贝指令</td><td>流水深度与同步原语的语义差异</td></tr>
+      <tr><td>__shfl_sync</td><td>ds_bpermute / permute</td><td>不能逐行替换，要按 wavefront 重写</td></tr>
+      <tr><td>nvcc</td><td>hipcc / DTK</td><td>编译选项、寄存器报告、内联汇编写法</td></tr>
+    </table>
+    <p class="small mt-l"><span class="accent">动手之前先算三件事</span>：这个 kernel 是带宽瓶颈还是算力瓶颈？移植后理论上限是多少？哪些部分其实根本不需要搬（可以用别的算法替代）？</p>
+    <div class="deck-footer">
+      <span class="mono">#dcu · 具体代际规格面试前自行核对</span>
+      <span class="slide-number" data-current="35" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>前面都是 DeepSeek 的代码，这一页转到你的战场。</p>
+      <p>我要强调的是<strong>方法论：先算账，再动手</strong>。很多人的第一反应是打开 CUDA 文件开始逐行翻译，这是最慢的路。</p>
+      <p>先问三个问题。第一，这个 kernel 是带宽瓶颈还是算力瓶颈？如果是带宽瓶颈，那移植的重点是访存模式，不是把 MMA 指令换掉。第二，移植后的理论上限是多少？如果原来的 kernel 已经跑到了 90% 带宽，那你在新硬件上最多也就这个水平，别期待奇迹。第三，有没有部分根本不需要搬？比如某些融合 kernel，在算力结构不同的硬件上拆开可能更快。</p>
+      <p>具体到技术差异，最容易被忽略的是 wavefront 是 64 而不是 32。<em>所有基于 32 位 mask、32 路 shuffle 的归约代码都要重写</em>，而不是改个常量就行。</p>
+      <p>最后提醒一句：这张表里的具体代际规格，比如 LDS 多大、MFMA 支持哪些形状，面试前请自己核对一遍，我写的是概念映射，不是规格书。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 36 性能分析 ============ -->
+  <section class="slide" data-title="性能分析三步法">
+    <p class="kicker">// part 08 · profiling</p>
+    <h2 class="h2">拿到一个慢 kernel，先做这三步</h2>
+    <div class="grid g3 mt-m">
+      <div class="card card-accent"><h4 class="blue">① 算上限</h4><p class="dim">roofline：这个 shape 下，理论上带宽 / 算力各能到多少？<br>算不出来就别谈优化。</p></div>
+      <div class="card card-accent"><h4 class="green">② 测达成率</h4><p class="dim">实测有效带宽、MFU。<br>离上限差多少，决定这事值不值得做。</p></div>
+      <div class="card card-accent"><h4 class="orange">③ 定位瓶颈</h4><p class="dim">访存 / 计算 / 同步 / launch，四选一。<br>不要同时改三件事。</p></div>
+    </div>
+    <table class="tbl mt-l">
+      <tr><th>症状</th><th>常见原因</th><th>怎么验证</th></tr>
+      <tr><td>带宽只有 30%</td><td>访问不连续、bank conflict、事务被拆</td><td>看每轮事务数与 sector 利用率</td></tr>
+      <tr><td>SM 有空闲但总时间不降</td><td>tail effect、split 不均衡</td><td>看每个 block 的耗时分布</td></tr>
+      <tr><td>小 batch 时特别慢</td><td>launch 开销、occupancy 不足</td><td>加大 batch 看是否线性</td></tr>
+      <tr><td>数值对但很慢</td><td>scale / 元数据重复读取</td><td>看 L2 命中率与重复地址</td></tr>
+    </table>
+    <div class="deck-footer">
+      <span class="mono">nsys / ncu ↔ rocprof / rocprofiler</span>
+      <span class="slide-number" data-current="36" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>这页是方法论，面试里问"你怎么优化一个 kernel"时可以直接背。</p>
+      <p>第一步，<strong>算上限</strong>。这个 shape 下带宽理论上能到多少、算力能到多少？算不出来，你就不知道自己在追什么，很容易陷入"改了一版快了 5%，但其实还差 10 倍"的状态。</p>
+      <p>第二步，<strong>测达成率</strong>。实测多少，离上限差多少。这一步决定要不要继续投入。</p>
+      <p>第三步，<strong>定位瓶颈</strong>，四选一：访存、计算、同步、launch。关键纪律是<em>一次只改一件事</em>，否则你不知道是哪个改动起的作用。</p>
+      <p>下面这张表是常见症状的对照。比如"带宽只有 30%"，八成是访问不连续或者事务被拆；"SM 有空闲但总时间不降"，是尾部效应或者 split 不均衡；"小 batch 特别慢"，是 launch 开销或者 occupancy 不足。</p>
+      <p>工具上，NVIDIA 是 nsys 和 ncu，海光那边是 rocprof 系列，概念是一一对应的。</p>
+    </aside>
+  </section>
+
+  <!-- ============ 37 收尾 ============ -->
+  <section class="slide" data-title="收尾">
+    <p class="kicker">// part 08 · 带走什么</p>
+    <h2 class="h2">五句话，七天路</h2>
+    <div class="grid g2 mt-m">
+      <div class="card">
+        <h4 class="blue">五句话的答案骨架</h4>
+        <p class="dim">
+          ① decode 慢是因为算术强度约 1，远低于拐点。<br>
+          ② MLA 存 512 + 64 = 576 个数，与 head 数解耦。<br>
+          ③ TopK 靠单调阈值 + 随机块序 + bitmask，只读一遍。<br>
+          ④ MoE 的 GEMM 是 grouped，因为 M 是 data-dependent。<br>
+          ⑤ 通信重叠要看关键路径，不是看开没开 stream。
+        </p>
+      </div>
+      <div class="card">
+        <h4 class="orange">反问面试官三个问题</h4>
+        <p class="dim">
+          ① 你们现在把哪个 kernel 当第一瓶颈？<br>
+          ② 这个算子是要移植，还是要在新架构上重新设计？<br>
+          ③ 团队能拿到 profiler 的哪一层数据？
+        </p>
+      </div>
+    </div>
+    <table class="tbl mt-l">
+      <tr><th>Day</th><th>读什么（third_party 下真实路径）</th><th>要能回答</th></tr>
+      <tr><td>1</td><td><span class="mono">vllm/.../deepseek_v2.py:455-620</span></td><td>576 怎么来的</td></tr>
+      <tr><td>2</td><td><span class="mono">FlashMLA/flash_mla/flash_mla_interface.py:59</span></td><td>入参为什么没有 K/V</td></tr>
+      <tr><td>3</td><td><span class="mono">FlashMLA/csrc/cuda_kernels/smxx/decode/</span></td><td>split-KV 怎么合并</td></tr>
+      <tr><td>4</td><td><span class="mono">DeepSelect/docs/*.zh.md</span></td><td>为什么随机块序</td></tr>
+      <tr><td>5</td><td><span class="mono">DeepGEMM/deep_gemm/_C.py:129</span></td><td>contiguous vs masked</td></tr>
+      <tr><td>6</td><td><span class="mono">DeepEP/deep_ep/buffers/</span></td><td>dispatch 通信量怎么算</td></tr>
+      <tr><td>7</td><td><span class="mono">TileKernels/.../topk_gate_*.py</span></td><td>给 DCU 加后端要动哪</td></tr>
+    </table>
+    <div class="deck-footer">
+      <span class="mono">#thanks · 剩下的靠你自己读代码</span>
+      <span class="slide-number" data-current="37" data-total="37"></span>
+    </div>
+    <aside class="notes">
+      <p>最后收个尾。左边五句话是这场面试的骨架，每一句都对应前面一页，你要能各自展开两分钟。</p>
+      <p>右边三个反问，是我建议你面试最后问的。第一个问题能看出来团队有没有真正的性能意识；第二个问题能看出来这个岗位是"移植"还是"设计"，两者差别很大；第三个问题问 profiler，如果对方说"我们拿不到硬件计数器"，那你的优化手段会受限，这也是你要提前知道的信息。</p>
+      <p>下面这张七日表，是给你的回家作业。<strong>每天只读一个文件，但读完必须能回答右边那个问题</strong>。七天之后，你手上就有一套能指着代码说话的素材，而不是一堆听来的概念。</p>
+      <p>最后一句实话：这份 deck 只能帮你把地图画出来，真正让你在面试里站住的是<em>你自己读过那些 kernel，并且能复述出来</em>。我可以陪你读，但不能替你读。</p>
+      <p>好，我讲完了，开始提问吧。</p>
+    </aside>
+  </section>
+
+</div>
+
+
+<script src="assets/runtime.js"></script>
+<script src="../live-reload.js"></script>
+</body>
+</html>
