@@ -108,7 +108,7 @@ sgl-kernel-npu）+ 框架（SGLang/vLLM）；sgl-kernel-npu 服务 SGLang、vllm
 
 ## ✅ 参考答案（讲完再看）
 
-见 notes/33 速测卡 81-90 的 Answer Key（与上面「背景」一致，含行号）。
+见 notes/33 速测卡 81-100 的 Answer Key（与上面「背景」一致，含行号）。
 
 ---
 
