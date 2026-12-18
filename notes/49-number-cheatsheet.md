@@ -95,3 +95,7 @@
 8. GGUF 版本？（3）
 9. TRT-LLM 的 attention 后端有几个？（3：VANILLA/TRTLLM/FLASHINFER）
 10. lmdeploy 的双引擎是什么？（TurboMind C++ / PyTorch）
+11. DSpark 一次猜几个 token？锚点多少个？（7 / 512）
+12. YoCo 截断默认保留多少 token？（140）
+13. DeepInfer 的「零开销调度」两个机制？（DeferredRelease + ZOS）
+14. mxllm 的 PAQ 按什么分组？（prompt 前缀 block_hashes）
