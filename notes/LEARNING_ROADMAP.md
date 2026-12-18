@@ -26,7 +26,7 @@
 
 ## 📚 学习材料总览（2026-12-19 更新）
 
-**全部材料 = 27 份源码核验笔记 + 61 题面试清单 + 25 张图 + 6 篇复述范本 + 14 天计划**
+**全部材料 = 28 份源码核验笔记 + 61 题面试清单 + 25 张图 + 6 篇复述范本 + 14 天计划**
 
 ### 笔记索引（按学习顺序）
 
@@ -43,7 +43,8 @@
 | **P6 补全** | [36-fia-quant-flashmla](36-fia-quant-flashmla.md) | FIA/QuantFlashMLA |
 | **新线 SGLang** | [37-sglang-radix-cache](37-sglang-radix-cache.md) | RadixCache 基数树前缀复用 |
 | | [38-sglang-scheduling](38-sglang-scheduling.md) | 调度：RadixCache 如何参与批决策（get_next_batch_to_run/PrefillAdder） |
-| | [39-sglang-kv-writeback](39-sglang-kv-writeback.md) | **KV 写回树与页池（checkpoint/_insert_cache/TokenToKVPoolAllocator）** |
+| | [39-sglang-kv-writeback](39-sglang-kv-writeback.md) | KV 写回树与页池（checkpoint/_insert_cache/TokenToKVPoolAllocator） |
+| | [40-sglang-kv-release](40-sglang-kv-release.md) | **KV 生命周期收尾（release_kv_cache/claim_kv_row/evict_to_free_tokens）** |
 
 ### 配套工具
 
