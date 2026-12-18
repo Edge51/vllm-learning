@@ -571,7 +571,11 @@ third_party/vllm-cloud-main/
     - TMEM 几何 128DP×512COL×32bit；`tcgen05.alloc/dealloc` 按 32 列片分配，2x1SM 共享分配权
     - `InstrDescriptorBlockScaled` 32-bit：m_dim=M>>4 / n_dim=N>>3 / a,b_sf_id=TMEM 地址高 2 位 / a_format 枚举
     - UTCCP `tcgen05.cp.128x256b`：smem 描述符 → TMEM 列（SF 进 TMEM 的机制）
-  - 📝 笔记：`notes/12` ~ `notes/30`（P8 十八份 + P6 三份）
+  - **TMEM 读取 + epilogue**（2026-12-18 晚，SM100 收尾）：
+    - `tcgen05.ld` 族：32x32b.x4 / 16dp256b1x；TMEM 地址 = 列号(高16) | DP偏移(低16)，DP=1<<16
+    - Mega MoE epilogue：两次 16dp 调用（`|0x00100000` = 16 lane 偏移）凑 32 lane
+    - 寄存器环预取隐藏 TMEM 读延迟；`fence_view_async_tmem_load` 保证读可见；最后一块读完即释放
+  - 📝 笔记：`notes/12` ~ `notes/31`（P8 十九份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
