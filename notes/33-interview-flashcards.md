@@ -435,9 +435,16 @@ DeepJIT 运行时编译；ep 内核 = dispatch/combine/prefetch_weights/reduce_g
 **102. 移植范式**：API 不变、原语全换（CUDA→Ascend C、NVLink→HCOMM、手写→DeepJIT）；
 上层零改动、底层全重写 —— 算子库跨硬件移植的范式。notes/87 §3-4
 
+**103. SGLang-Omni 多阶段解码**：omni/语音/TTS 的 serving runtime，生成拆到**异构
+阶段**（ASR→LLM→TTS，计算模式/依赖/资源不同）；runtime 管拓扑/生命周期/传输/集成层/
+OpenAI 接口。notes/88 §1-2
+
+**104. Omni vs SGLang**：Omni 编排多模型协作、SGLang 执行单模型；支持 TTS/音乐/语音
+指令/全双工/端侧 MLX；统一 `/v1/audio/*`。notes/88 §2-3
+
 ---
 
-## 附图索引（102 题 → 30 图）
+## 附图索引（104 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -462,6 +469,7 @@ DeepJIT 运行时编译；ep 内核 = dispatch/combine/prefetch_weights/reduce_g
 | Q97→图27+31 · Q98→图31 |
 | Q99→图7 · Q100→图28 |
 | Q101→图9+24 · Q102→图24 |
+| Q103→图28+34 · Q104→图28 |
 
 
 ## 行号核验记录（第 101-102 轮）
