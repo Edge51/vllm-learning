@@ -1,0 +1,259 @@
+# 面试速测卡（61 题 Answer Key）
+
+> 用途：**复述后对照检查**。每题给 3-5 个「必须说出来」的要点 + 源码位置。
+> 用法：先自己讲（1 分钟版），再对照本卡；漏掉的要点记进 07-interview-prep.md 复述记录区。
+> ⚠️ 本卡是**检查清单**，不是学习材料 —— 没亲自读源码 = 没学（AGENTS.md 铁律）。
+
+---
+
+## 一、vLLM 核心（1-8）
+
+**1. 请求完整链路**：OpenAI API server → ChatCompletion → jinja 渲染 prompt → tokenize →
+AsyncLLM.add_request → EngineCore（scheduler → model_runner）→ 采样 → detokenize → 流式回传。
+`vllm/entrypoints/openai/api_server.py` → `v1/engine/core.py`
+
+**2. Prefill vs Decode**：prefill 一次算 L 个 token（compute-bound，GEMM 大）；
+decode 每次 1 个 token（memory-bound，靠 KV cache 复用历史 K/V，只算新 Q）。
+`vllm/v1/worker/gpu_model_runner.py`
+
+**3. PagedAttention**：逻辑 block（连续下标）→ block table → 物理 block（可不连续）；
+按需分配、引用计数共享（prefix cache）、preempt 时整块回收。
+`v1/core/block_pool.py` + `single_type_kv_cache_manager.py`
+
+**4. 连续批处理**：每步动态增删请求（不是等一批跑完）；token budget 在 running/waiting 间分配。
+`v1/core/sched/scheduler.py`
+
+**5. 调度策略**：v1 无 prefill/decode 分支，只有 `num_new_tokens = min(剩余, budget)`
+差值；running 优先，waiting 首分配 + prefix cache 匹配 + chunked prefill 截断。
+`scheduler.py:352`（schedule）
+
+**6. KV 满**：preempt（踢 running 里最晚的）→ 整块 free 回 pool → 放回 waiting 重算。
+（v1 无 swap，v0 有 swap/recompute）`scheduler.py:965`（_preempt_request）
+
+**7. Prefix caching**：block 按内容 hash 索引，命中即 ref_cnt++ 共享；释放时按 LRU 出池。
+`v1/core/kv_cache_utils.py`（KVCacheBlock/FreeKVCacheBlockQueue）
+
+**8. EngineCore.step()**：schedule → execute_model（model_runner）→ 处理输出（新 token、
+EOS、停止）→ 返回 EngineCoreOutputs。`core.py`
+
+---
+
+## 二、分布式（9-14）
+
+**9. TP 切分**：ColumnParallel（按输出维切，如 QKV/gate/up，输出拼接）vs RowParallel
+（按输入维切，如 o_proj/down_proj，输出 all-reduce）；attention 用列切 + 行切 + 一次 all-reduce。
+`vllm/model_executor/layers/linear.py`
+
+**10. 5D 拓扑**：TP × PP × DP × EP × CP 的组（`_TP`/`_PP`/`_DP`/`_EP` 等 ProcessGroup），
+`initialize_model_parallel` 建组；组内 rank 映射。`vllm/distributed/parallel_state.py`
+
+**11. PP**：按层切 stage（每 stage 若干 transformer 层），stage 间传 hidden_states +
+`AsyncIntermediateTensors`；用 isend/irecv（或 P2P）流水。`v1/executor/multiproc_executor.py`
+
+**12. EP all-to-all**：每个 rank 持部分专家；token 按 top-k 路由到目的 rank 的专家，
+dispatch（发）+ combine（收 + 加权）。`vllm/distributed/eplb/` + DeepEP（notes/15）
+
+**13. 多卡启动**：`collective_rpc` 把方法名 + 参数序列化，经 MQ 发给各 Worker 进程执行；
+Worker 里 `execute_model`。`v1/executor/multiproc_executor.py:306/339`
+
+**14. PD 分离**：prefill 实例算完 KV cache，经 RDMA（Mooncake/NIXL）传给 decode 实例；
+decode 只做自回归。`vllm/distributed/kv_transfer/kv_connector/v1/mooncake/`
+
+---
+
+## 三、function call / Ascend（15-18）
+
+**15. function call 链路**：jinja 模板渲染 messages+tools → tool_parser.adjust_request
+（设 structured_outputs）→ 模型输出 → 流式 `extract_tool_calls_streaming`（XML 状态机）/
+非流式 `_parse_tool_calls_from_content`（5 分支）→ 组装 tool_calls。
+`vllm/entrypoints/openai/chat_completion/serving.py`（本版本）+ `vllm/parser/`（Parser/DelegatingParser）
+
+**16. guided decoding**：JSON Schema → 每步计算合法 token 集合（FSM/grammar）→ logits
+掩码；结构化输出保证格式合法。`vllm/model_executor/guided_decoding/`
+
+**17. Ascend 架构**：硬件插件（`entry_points` → `NPUPlatform`），vLLM 不 fork；
+platform 接口 + 继承（NPUWorker）+ 最小 patch。notes/20
+
+**18. vllm-ascend 关系**：`vllm.platform_plugins` 注册 `NPUPlatform`（`PlatformEnum.OOT`、
+`dispatch_key=PrivateUse1`）；`register()` 返回类 qualname。notes/20 §1
+
+---
+
+## 四、进阶开放（19-21）
+
+**19. 加新模型**：`vllm/model_executor/models/` 实现 `__init__`/`forward`/`load_weights`，
+注册到 `registry.py`；配置进 `config.py`；测 `tests/models/`。
+
+**20. QPS 暴涨瓶颈**：先看 GPU 利用率（<100% = 调度/CPU 瓶颈）、KV 占用、batch 大小；
+调 `max_num_seqs`/`max_num_batched_tokens`、开 prefix cache、TP 扩卡、量化。
+
+**21. vLLM 优势**：PagedAttention + 连续批处理 + 前缀缓存 + 多后端（CUDA/ROCm/TPU/NPU）
++ 生态（OpenAI 兼容、量化、结构化输出）。
+
+---
+
+## 五、DeepSeek 算子栈（22-40）
+
+**22. MLA 省 57 倍**：MHA-128 = 128×128×2B = 32768B/token/layer；MLA = 512+64 个数
+= 576×2 = 1152B（bf16）→ 56.9×；对 GQA-8 只有 3.6×（2048/576）。576 = 512 latent + 64 RoPE。
+notes/12 开头、`deepseek_v2.py:597`
+
+**23. decoupled RoPE**：RoPE 是位置相关旋转矩阵，夹在 `c_KV @ W_UK` 中间无法吸收进 W_Q；
+所以拆成「不带位置的 512 维压缩 + 带位置的 64 维单独算」，64 维所有头共享（MQA 形态）。
+notes/12 §11-12
+
+**24. 矩阵吸收**：`q·(c_KV@W_UK)^T = (q@W_UK^T)·c_KV^T` —— W_UK 吸收进 query。
+展开形态（prefill，L 大、算力摊薄）vs 吸收形态（decode，L=1、省带宽优先）。notes/12 §14
+
+**25. split-KV**：decode 并行度不在 batch 在 KV 长度；按 SM 切 KV 段，每段算 partial
+(O_i, m_i, l_i)，combine 用 log-sum-exp：`m=max(m_i), O=Σ O_i·exp(m_i-m) / Σ l_i·exp(m_i-m)`。
+`combine.cu:110-148`、notes/12 §5
+
+**26. V4.1 vs V4 布局**：V4.1 每 token 数据后紧跟自己的 scale（528B = 512 fp8 + 16B ue8m0）；
+V4 是「page 数据行在前、scale 行在后」（584B）。字节数没变 → 旧布局写新 kernel 不报错只误读。
+`kv_cache_format.h:24,40`
+
+**27. 融合 kernel 五件事**：Q RMSNorm → Q RoPE → Core Attn → O RoPE → O cast FP8；
+省的是中间结果 HBM 往返（不是 FLOPs）。`fused_norm_rope_attn_rope_cast.py`
+
+**28. split-KV 主 kernel**：3D 网格 `(num_m_block, h_k, num_sm_parts)`；REUSE_ROPE 把 Q 的
+RoPE 64 维预取进寄存器 rQ8，sP1 别名 sQ 第 8 tile，省 8KB smem。`splitkv_mla.cuh:1365,990-996`
+
+**29. top-k 索引→TMA 坐标**：索引 = `block_idx * block_size + offset`；warp7 用
+`cur_idx/block_size`、`%block_size` 拆出 block 和块内偏移，乘 `stride_kv_block/BYTES_PER_TOKEN`
+得 TMA 行坐标；无效索引（-1/超 topk_length）填 -1 防 NaN，2bit valid mask 归约。
+`kernel.cuh:570-584`
+
+**30. 并行度来源**：sm90 dense = split-KV 切 KV 长度（batch 1 时靠 split 喂满 SM）；
+sm100 sparse = split-KV + top-k 稀疏（只算选中的 64 个 KV）。notes/12 §B6
+
+**31. DeepSelect 流式 TopK**：维护阈值 T（第 k 大），流式扫块、只留 > T；T 单调不降；
+随机块序避免降序输入退化（期望 `O((1+k/B2)(k+B+B2)log(N/B))`）。
+`DeepSelect-deep-dive.md`、notes/13 §1
+
+**32. distort**：IEEE 全序 → 无符号整数序：正数（符号 0）翻符号位 → [0x80,0xFF]；
+负数（符号 1）全取反 → 越负越小；批量版 `distort_x2` 用 prmt/or。`bit_utils.cuh:53-90`
+
+**33. hit_mask + eq_quota**：`set.gtu.s32.bf16x2`（2 元素比较，NaN 算 hit）+ `prmt`（取位）
++ `dp4a`（4 位打包）+ `mad`（拼 16bit）；append 用 `__ffs` + `mask&=mask-1` 只遍历 set bit。
+eq_quota = 大于 pivot 全选、等于 pivot 按剩余配额选（防超 k）。`common_parts.cuh:1413-1428,482-504`
+
+**34. DSA 第一段**：只对候选块算 QK^T（稀疏 logits），32 头 → ReLU → 加权 → 单值 bf16；
+输出列 `(q_slot_base+q_slot_offset)*SPARSE_BLOCK_KV + token_in_kv_block` = DeepSelect 输入列。
+`sm100_sparse_mqa_logits.cuh:617-632`
+
+**35. DeepEP 双 warp**：notify（全 grid 归约每 rank/专家 token 数 + `gin.put_value` 通知对端）
++ dispatch（TMA load + top-k 去重 + slot 分配 + NVLink tma_store / RDMA gin.put）。
+去重：同一 token 多个 top-k 命中同 rank 只算一次。`dispatch.cuh:78-232`
+
+**36. defer_epilogue**：dispatch 立即返回 EventOverlap；计算流不阻塞；`event.current_stream_wait()`
+时才等通信 + 跑 copy epilogue；`previous_event` 做 ubatch 流水；PDL 尾首重叠。
+`ep.py:623-636`、notes/15 §4
+
+**37. grouped_layout 两语义**：contiguous `[M]` 每行专家 id（-1 padding）；psum
+`[num_experts]` 累计终点。取 `grouped_layout[m_block*BLOCK_M]`（块首）就够 —— contiguous
+保证块内同专家。`scheduler/gemm.cuh:167-195`
+
+**38. DeepJIT cache key 5 部分**：extra_signature + 编译器版本 + 编译器选项 + post hook
++ 代码（含 include 递归哈希）；磁盘缓存「临时目录 → 写 .committed → fsync → 原子 rename」。
+`runtime.hpp:97-103`、`disk.hpp:47-74`
+
+**39. TileKernels 三文件**：`*_kernel.py`（算法 + `is_ascend()` 选后端）/ `*_cuda.py`（T.* 抽象）/
+`*_asc.py`（S.* SIMD intrinsic）；给 DCU 加后端 = 改 is_ascend 分支 + intrinsic 映射 + 编译配置。
+`topk_gate_{kernel,cuda,asc}.py`
+
+**40. mHC Sinkhorn**：softmax 只归一行、列不受约束 → 能量在通道间漂移；Sinkhorn 反复
+行/列归一化收敛到双随机矩阵（行和=列和=1），不放大不缩小能量。`tile_kernels/mhc/`
+
+---
+
+## 六、Ascend 与 CANN（41-46）
+
+**41. CANN 算子结构**：host 侧 tiling（算核数/块数/尾块 + SetBlockDim）+ device 侧
+AscendC kernel；TilingData 8 字段：totalElements/blockSize/perCoreElem/blockFactor/
+tailBlockFactor/perCoreTailElem/tailCoreTailElem/usedCoreNums。
+`engram_fused_weight_tiling_arch35.h:56-65`
+
+**42. UB 预算 16B/元素**：x1/x2 双缓冲 bf16（2×2×2B）+ y 双缓冲 f32（2×4B）= 16B；
+`blockSize=(ubSize-256)/16`。持久核头核/尾核循环次数不同（尾核分剩余元素）。
+`tiling_arch35.cpp:151-198`
+
+**43. vllm-ascend 加载**：`entry_points` 的 `vllm.platform_plugins` → `register()`
+返回 `"vllm_ascend.platform.NPUPlatform"`；`_ensure_global_patch()` 让全局 patch 走 plugin
+入口（engine-core 子进程无 conftest）；`PrivateUse1` = torch 私有后端 dispatch key。
+`__init__.py:72-75`、`platform.py:240`
+
+**44. attention backend 查表**：按 `(use_mla, use_sparse, use_compress)` 三元组：
+MLA→`mla_v1.AscendMLABackend`、普通→`attention_v1`、SFA→`sfa_v1`、DSA→`dsa_v1`；
+FA3/FA/PCP/310P 各有前置校验。`platform.py:492-542`
+
+**45. NPU MLA 四路**：FlashMLA（外部 wheel）/ QuantFlashMLA / A3 MLA sink / FIA；
+group 内必须统一。「移植」= 定义稳定算子接口（同名 `fused_norm_rope_attn_rope_cast_*`）
++ 换后端实现，vLLM 侧调度零改动。`mla_v1.py:534-567`、notes/21 §5
+
+**46. TND/NTD 差异**：NPU 用 TND（token×heads×dim，varlen，`max_seqlen=-1`）输入、
+NTD 输出；GPU 用 `[b,s,h,d]` + block_table 分页。`flashmla.py:339-358`
+
+---
+
+## 七、Mega MoE 与 MMA 底层（47-61）
+
+**47. Mega MoE 融合**：EP 环形通信 + L1/L2 GEMM + 激活 + combine 一个 kernel；对称缓冲
+12 视图（x/x_sf/topk_idx/topk_weights/L1 激活/SF/L2 激活/SF）。`mega_moe.hpp:306-425`
+
+**48. 权重变换**：`_interleave_weights`（gate/up 按 8 行交错）+ `_transpose_sf_for_utccp`
+（SF 转 UTCCP 序）；必做（kernel 直接消费）。`mega/__init__.py:120-303`
+
+**49. L1 warmup 波**：防「L2 先拿任务但 L1 没发」死锁；最后 M 块是瓶颈（前面欠账在
+warmup 补）；环形池容量 = warmup 后 live + 前沿增长 + 余量。`scheduler/mega_moe.cuh:20-90`
+
+**50. L2KBlockDependency**：64-bit mask，`red_xor_rel` 翻转 L1 N 块的 bit；L2 的 K 块
+自旋等自己那段 bit 全翻；parity（generation 奇偶）翻转 expected 免清零。
+`scheduler/mega_moe.cuh:152-176`
+
+**51. 五类 warp**：dispatch / TMA-A（激活）/ TMA-B（权重）/ MMA（utcmma）/ epilogue；
+环形槽双计数 `l1_full_count`（到达）+ `l1_empty_count`（复用）。`sm100_fp8_fp4_mega_moe.cuh:700-952`
+
+**52. L2 远程写回**：`src_metadata (rank, token, topk)` 指路 → `sym_buffer.map` 写对端
+combine 缓冲；combine 段 top-k 归约 + shared ≤ 32。`sm100_fp8_fp4_mega_moe.cuh:1300-1370`
+
+**53. 拉模式 + min-peeling**：rank 轮转按「最少 rank 剩余量」剥轮，`__fns` 找第 n 个活跃
+rank；拉模式省 permute、天然负载均衡。`sm100_fp8_fp4_mega_moe.cuh:486-534`
+
+**54. SymBuffer.map**：`offsets[dst_rank] + ptr` —— 所有 rank 布局相同（对称内存），
+地址差翻译直接写对端。`layout/sym_buffer.cuh:20-38`
+
+**55. grid_sync 标签位**：SM0 加 `kFinishSumTag-(kNumSMs-1)`、其他加 1，总和翻转最高位
+= 全到齐；nvlink_barrier 的 counter 低 2 位编码 `(phase, sign)`，信号槽 +1/-1 到达目标，
+免清零。`comm/barrier.cuh:35-94`
+
+**56. SM90 swap A/B**：FP4 权重反量化进寄存器当 A（RS-WGMMA），FP8 权重共享内存当 A
+（SS-WGMMA），token 当 B；`kTokensOnM` 特例（FP8 + BLOCK_M=128 不 swap）。
+`sm90_fp8_fp4_mega_moe.cuh:200-226`
+
+**57. GMMA 描述符**：start 14bit / LBO 14bit / SBO 14bit / base_offset 3bit / layout 2bit
+（均右移 4）；K-major 时 K 上只有 1 个原子 → LBO=0；16B 时 LBO/SBO 互换。
+`mma/sm90.cuh:231-316`
+
+**58. tcgen05 `cta_group::2`**：2x1SM 集群共享 TMEM 累加器；scale 也住 TMEM（UTCCP 拷入），
+MMA 按 SF id 读。`ptx/tcgen05.cuh:67-86`
+
+**59. TMEM 几何**：128 DP × 512 COL × 32bit（256KB）；`tcgen05.alloc` 按 32 列片；
+`m_dim_=M>>4`（5bit）、`n_dim_=N>>3`（6bit）；SF id 从 TMEM 地址高 2 位。
+`tmem_allocator_sm100.hpp:45-53`
+
+**60. 16dp 两次调用**：TMEM 地址 = 列号（高 16）\| DP 偏移（低 16），DP=1<<16；
+16 lane 偏移 = `0x00100000`；两次调用凑 32 lane。`copy_sm100.hpp:618-636`
+
+**61. 三架构 MMA**：WGMMA（Hopper 64×N×32，寄存器累加）→ tcgen05（数据中心 Blackwell，
+TMEM + 2x1SM）→ mma.sync（消费级 Blackwell 16×8，寄存器 + scale_vec）；DeepGEMM 用模板
++ arch_major 分派统一。`mma/sm{90,100,120}.cuh`
+
+---
+
+## 使用建议
+
+1. **先自己讲**（1 分钟），再对照本卡；漏 2 个以上要点 = 该题重读源码
+2. 每题讲完，把「一句话回答 + 卡点」写进 [07-interview-prep.md](07-interview-prep.md) 复述记录区
+3. 状态推进：`未学` → `已学(能讲1分钟)` → `已学(能讲2分钟)` → `实战过`
+4. 47-61 是区分度最高的部分 —— 优先拿下
