@@ -1,0 +1,8 @@
+flowchart TD
+    V["vLLM 本体"] -->|"entry_points\nvllm.platform_plugins"| REG["register() → NPUPlatform"]
+    V -->|"vllm.general_plugins"| G1["connector / loader / profiling / model"]
+    REG --> PL["NPUPlatform（PlatformEnum.OOT, PrivateUse1）"]
+    PL --> KV["AscendKVCacheConfigBuilder（布局优先级链）"]
+    PL --> AT["attention backend 查表 (MLA, sparse, compress)"]
+    PL --> WK["NPUWorker(GPUWorker)（torch.npu 流/950 KEEP_DTYPE/sleep）"]
+    G1 --> P["最小 patch（patch/platform + patch/worker）"]

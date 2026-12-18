@@ -1,0 +1,16 @@
+flowchart LR
+    subgraph PUSH["DeepEP（推）"]
+        P1["notify warp 统计每 rank/专家 token 数"]
+        P1 --> P2["gin.put_value 通知对端"]
+        P2 --> P3["dispatch warp 写对端 recv 缓冲"]
+        P3 --> P4["对端读自己缓冲 → permute"]
+    end
+    subgraph PULL["Mega MoE（拉）"]
+        L1["计数打包广播 (1<<32)|count"]
+        L1 --> L2["rank 轮转 min-peeling 分配槽"]
+        L2 --> L3["TMA 从远端 input 拉到本地 L1 环槽"]
+        L3 --> L4["本地缓冲直接当 GEMM 输入（省 permute）"]
+    end
+
+    P4 -.->|"两段式：通信 + permute 分开"| X["取舍"]
+    L4 -.->|"一段式：拉取即 permute"| X

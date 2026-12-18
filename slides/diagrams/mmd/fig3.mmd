@@ -1,0 +1,14 @@
+flowchart LR
+    subgraph 第一段["① 候选打分（DeepGEMM sparse MQA logits）"]
+        L1["Q(fp8) × KV 候选块"] --> L2["32 头 QKᵀ → ReLU → 加权"]
+        L2 --> L3["bf16 稀疏 logits [rows, 候选列]"]
+    end
+    subgraph 第二段["② top-k 选择（DeepSelect）"]
+        T1["流式阈值 + radix-select"] --> T2["top-k 索引 [rows, topk]"]
+    end
+    subgraph 第三段["③ 稀疏 decode（FlashMLA）"]
+        D1["top-k 索引 → TMA 坐标 (div/mod)"] --> D2["tma_gather4 按坐标取 KV"]
+        D2 --> D3["dequant → dual-GEMM 只算选中的 KV"]
+    end
+    L3 --> T1
+    T2 --> D1

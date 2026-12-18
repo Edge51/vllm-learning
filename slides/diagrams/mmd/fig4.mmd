@@ -1,0 +1,20 @@
+flowchart TD
+    subgraph EP["dispatch warps（拉模式）"]
+        P1["计数打包 (1<<32)|count 广播"] --> P2["rank 轮转 min-peeling"]
+        P2 --> P3["TMA 从远端 input 拉到本地 L1 环槽"]
+    end
+    P3 --> A["TMA-A: 激活 → smem"]
+    W["TMA-B: 专家权重 → smem"] --> B["utcmma（TMEM 累加）"]
+    A --> B
+    B --> E1["L1 epilogue: SwiGLU + FP8 cast"]
+    E1 --> E2["L2 输入（l2_acts + UE8M0 scale）"]
+    E2 --> B2["L2 utcmma（等 l2_full_mask）"]
+    B2 --> E3["L2 epilogue: src_metadata 指路"]
+    E3 --> E4["NVLink 写回原 rank combine 缓冲"]
+    E4 --> C["combine: top-k 加权归约 → y"]
+
+    subgraph 同步["通信原语（notes/26）"]
+        SY["grid_sync 标签归约 + nvlink_barrier 相位信号"]
+    end
+    P1 -.-> SY
+    E4 -.-> SY

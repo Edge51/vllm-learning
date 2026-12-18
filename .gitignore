@@ -26,3 +26,5 @@ target
 
 # Draw.io drafts (not ready for version control)
 _drafts/
+# npm tool install for mermaid rendering (not part of project)
+.tools/

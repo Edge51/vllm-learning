@@ -1,0 +1,25 @@
+flowchart LR
+    subgraph SM90["GmmaDescriptor (SM90, 64-bit)"]
+        A1["start_address: 14bit<br>(smem地址>>4)"]
+        A2["layout_type: 2bit<br>(swizzle模式)"]
+        A3["LBO: 14bit<br>(原子内偏移)"]
+        A4["SBO: 14bit<br>(原子间步长)"]
+        A5["base_offset: 3bit"]
+        A1 --- A2 --- A3 --- A4 --- A5
+    end
+    subgraph SM100["UMMA::SmemDescriptor (SM100)"]
+        B1["start_address: 16bit"]
+        B2["layout_type: 8bit"]
+        B3["LBO / SBO: 各14bit"]
+        B4["version=1 + lbo_mode=0"]
+        B1 --- B2 --- B3 --- B4
+    end
+
+    subgraph Instr["InstrDescriptorBlockScaled (32-bit)"]
+        C1["a_format: 3bit (E4M3/E5M2/E2M3/E3M2/E2M1)"]
+        C2["m_dim: 5bit (M>>4)"]
+        C3["n_dim: 6bit (N>>3)"]
+        C4["a/b_sf_id: 各2bit (TMEM地址高2位)"]
+        C5["scale_format: 1bit + k_size: 1bit"]
+        C1 --- C2 --- C3 --- C4 --- C5
+    end

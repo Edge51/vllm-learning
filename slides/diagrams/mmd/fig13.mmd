@@ -1,0 +1,19 @@
+flowchart LR
+    subgraph 逻辑["逻辑视角（每个请求）"]
+        L["seq 逻辑块 0,1,2,3（连续下标）"]
+    end
+    subgraph 映射["block table（逻辑→物理）"]
+        T["req_blocks: [物理块号列表]"]
+    end
+    subgraph 物理["物理 KV 池（共享）"]
+        P0["物理块 5"]
+        P1["物理块 2"]
+        P2["物理块 7"]
+        P3["物理块 9"]
+    end
+    L --> T
+    T --> P0
+    T --> P1
+    T --> P2
+    T --> P3
+    R1["请求 A 和 B 共享同一物理块<br>（prefix cache：ref_cnt++）"] -.-> P2

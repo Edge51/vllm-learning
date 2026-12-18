@@ -1,0 +1,16 @@
+flowchart LR
+    subgraph SMEM["Shared Memory"]
+        SM_A["A + SFA (smem)"]
+        SM_B["B + SFB (smem)"]
+    end
+    subgraph TMEM["Tensor Memory（128 DP × 512 COL × 32bit）"]
+        TC["累加器列 tmem_c"]
+        TS["SFA 列 (UTCCP 拷入)"]
+        TS2["SFB 列 (UTCCP 拷入)"]
+    end
+    SM_A -->|"desc_a (64-bit smem 描述符)"| MMA["tcgen05.mma.cta_group::2"]
+    SM_B -->|"desc_b"| MMA
+    MMA -->|"写累加器"| TC
+    TS -->|"a_sf_id (TMEM 高2位)"| MMA
+    TS2 -->|"b_sf_id"| MMA
+    TC -->|"tcgen05.ld 16dp256b1x"| EPI["epilogue 读回寄存器"]

@@ -1,0 +1,20 @@
+flowchart LR
+    subgraph CUDA["NVIDIA（GPU）"]
+        A1["SM / warpgroup"]
+        A2["寄存器 / smem"]
+        A3["TMEM（SM100）"]
+        A4["CUDA stream / PDL"]
+        A5["FlashMLA / DeepGEMM"]
+    end
+    subgraph NPU["昇腾（NPU）"]
+        B1["AIC（cube）/ AIV（向量）核"]
+        B2["UB（统一缓冲）/ vreg"]
+        B3["L0C / 向量寄存器"]
+        B4["torch.npu stream / ACL graph"]
+        B5["ATB 扩展 / TileLang / CANN 算子"]
+    end
+    A1 <--> B1
+    A2 <--> B2
+    A3 <--> B3
+    A4 <--> B4
+    A5 <--> B5

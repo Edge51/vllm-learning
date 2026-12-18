@@ -1,0 +1,18 @@
+flowchart LR
+    subgraph 扫描["流式扫描（块按伪随机序）"]
+        B1["块 1 全部进候选<br>(T=-inf)"] --> B2["块 2: 只留 > T"]
+        B2 --> B3["候选 ≥ k+B2 → compact"]
+        B3 --> T["T = 第 k 大（单调上升）"]
+        T --> B4["块 3: 更少元素过阈值"]
+        B4 --> B5["候选增长越来越慢"]
+    end
+
+    T -.->|"阈值只升不降"| B4
+
+    subgraph compact["compact：两段式 radix-select"]
+        C1["distort: IEEE序→无符号整数序"] --> C2["MSB 直方图(256桶)"]
+        C2 --> C3["找 pivot 桶 → LSB 精化"]
+        C3 --> C4["eq_quota 处理并列"]
+    end
+    B3 --> C1
+    B5 --> C6["最终 radix-select → top-k"]

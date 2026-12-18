@@ -8,6 +8,8 @@
 
 ## 图 1：MLA 结构与矩阵吸收（对应 notes/12，deck §11-14）
 
+> 🖼 渲染图：![图 1](</slides/diagrams/fig1.svg>)
+
 ```mermaid
 flowchart TD
     X["x (hidden, 7168)"] --> WDKV["W_DKV 压缩到 512 维"]
@@ -31,6 +33,8 @@ flowchart TD
 ---
 
 ## 图 2：split-KV decode 流水（对应 notes/12 §A-§5）
+
+> 🖼 渲染图：![图 2](</slides/diagrams/fig2.svg>)
 
 ```mermaid
 flowchart LR
@@ -60,6 +64,8 @@ flowchart LR
 
 ## 图 3：DSA 两段式稀疏全链路（对应 notes/13+14+12§B）
 
+> 🖼 渲染图：![图 3](</slides/diagrams/fig3.svg>)
+
 ```mermaid
 flowchart LR
     subgraph 第一段["① 候选打分（DeepGEMM sparse MQA logits）"]
@@ -80,6 +86,8 @@ flowchart LR
 ---
 
 ## 图 4：Mega MoE 数据流（对应 notes/22-26）
+
+> 🖼 渲染图：![图 4](</slides/diagrams/fig4.svg>)
 
 ```mermaid
 flowchart TD
@@ -108,6 +116,8 @@ flowchart TD
 
 ## 图 5：TMEM / tcgen05 存储与拷贝（对应 notes/29-31）
 
+> 🖼 渲染图：![图 5](</slides/diagrams/fig5.svg>)
+
 ```mermaid
 flowchart LR
     subgraph SMEM["Shared Memory"]
@@ -130,6 +140,8 @@ flowchart LR
 ---
 
 ## 图 6：三架构 MMA 对照（对应 notes/28-32）
+
+> 🖼 渲染图：![图 6](</slides/diagrams/fig6.svg>)
 
 ```mermaid
 flowchart LR
@@ -157,6 +169,8 @@ flowchart LR
 
 ## 图 7：vLLM-Ascend 插件架构（对应 notes/20）
 
+> 🖼 渲染图：![图 7](</slides/diagrams/fig7.svg>)
+
 ```mermaid
 flowchart TD
     V["vLLM 本体"] -->|"entry_points\nvllm.platform_plugins"| REG["register() → NPUPlatform"]
@@ -171,6 +185,8 @@ flowchart TD
 ---
 
 ## 图 8：DeepSelect 流式 TopK（阈值演进，对应 notes/13）
+
+> 🖼 渲染图：![图 8](</slides/diagrams/fig8.svg>)
 
 ```mermaid
 flowchart LR
@@ -197,6 +213,8 @@ flowchart LR
 
 ## 图 9：DeepEP 推模式 vs Mega MoE 拉模式（对应 notes/15 vs 25）
 
+> 🖼 渲染图：![图 9](</slides/diagrams/fig9.svg>)
+
 ```mermaid
 flowchart LR
     subgraph PUSH["DeepEP（推）"]
@@ -219,6 +237,8 @@ flowchart LR
 ---
 
 ## 图 10：64-bit 描述符位域（GMMA vs UMMA，对应 notes/28/30）
+
+> 🖼 渲染图：![图 10](</slides/diagrams/fig10.svg>)
 
 ```mermaid
 flowchart LR
@@ -252,6 +272,8 @@ flowchart LR
 
 ## 图 11：CUDA → Ascend 概念映射（对应 notes/19-21）
 
+> 🖼 渲染图：![图 11](</slides/diagrams/fig11.svg>)
+
 ```mermaid
 flowchart LR
     subgraph CUDA["NVIDIA（GPU）"]
@@ -279,6 +301,8 @@ flowchart LR
 
 ## 图 12：KV cache 字节布局（对应 notes/12 §6，kv_cache_format.h:5-44）
 
+> 🖼 渲染图：![图 12](</slides/diagrams/fig12.svg>)
+
 ```mermaid
 flowchart LR
     subgraph V41["V4.1 fp8：528 B/token（交错 interleaved）"]
@@ -305,6 +329,8 @@ flowchart LR
 
 ## 图 13：PagedAttention 逻辑块 → 物理块映射（对应 P2）
 
+> 🖼 渲染图：![图 13](</slides/diagrams/fig13.svg>)
+
 ```mermaid
 flowchart LR
     subgraph 逻辑["逻辑视角（每个请求）"]
@@ -330,6 +356,8 @@ flowchart LR
 ---
 
 ## 图 14：EP 分布式组关系（对应 Q10 / notes/05）
+
+> 🖼 渲染图：![图 14](</slides/diagrams/fig14.svg>)
 
 ```mermaid
 flowchart TD

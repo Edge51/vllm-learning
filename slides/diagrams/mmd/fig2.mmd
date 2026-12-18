@@ -1,0 +1,21 @@
+flowchart LR
+    subgraph 调度["get_decoding_sched_meta（1 warp 贪心）"]
+        S1["每 request 算 num_blocks"] --> S2["按比例分到 num_sm_parts 段"]
+        S2 --> S3["DecodingSchedMeta (32B)"]
+    end
+    S3 --> G["3D 网格 (m_block, h_k, num_sm_parts)"]
+
+    subgraph 主kernel["splitkv_mla.cuh"]
+        G --> K1["每个 partition 串行处理一段 request"]
+        K1 --> K2["WG0: QKᵀ + softmax → sP"]
+        K1 --> K3["WG1: PV GEMM"]
+        K2 --> K4["online softmax（log2 域 LSE）"]
+        K3 --> K4
+        K4 --> K5{"is_no_split?"}
+        K5 -->|是| OUT["直写 out/lse"]
+        K5 -->|否| ACC["写 oaccum/lseaccum（split 槽）"]
+    end
+
+    ACC --> CB["combine kernel: log-sum-exp 合并"]
+    OUT --> FIN["最终 out, lse"]
+    CB --> FIN

@@ -1,0 +1,17 @@
+flowchart TD
+    X["x (hidden, 7168)"] --> WDKV["W_DKV 压缩到 512 维"]
+    X --> WKR["W_KR 旁路 → 64 维 RoPE"]
+    WDKV --> CKV["c_KV (512 维 latent) ← 只缓存这个"]
+    WKR --> KR["k_R (64 维, 带位置, 不压缩)"]
+    CKV --> WUK["W_UK 展开 → 每头 k_C (128)"]
+    CKV --> WUV["W_UV 展开 → 每头 v_C (128)"]
+    Q["q"] --> QC["q_C (128 维/头)"]
+    QC --> SCORE["score = q_C·k_Cᵀ + q_R·k_Rᵀ"]
+    Q --> QR["q_R (64 维 RoPE)"]
+    KR --> SCORE
+    SCORE --> SM["softmax"] --> O["o = softmax·v_C"]
+
+    subgraph 吸收形态["decode 用（吸收 W_UK 进 query）"]
+        A1["q' = q_C @ W_UKᵀ 预计算"] --> A2["score 直接对 512 维 c_KV 算"]
+        A3["不展开 c_KV → 省带宽（L=1 时算力免费）"]
+    end

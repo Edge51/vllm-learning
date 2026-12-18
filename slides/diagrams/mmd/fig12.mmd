@@ -1,0 +1,15 @@
+flowchart LR
+    subgraph V41["V4.1 fp8：528 B/token（交错 interleaved）"]
+        A1["512 B fp8 e4m3<br>（NoPE 448 + RoPE 64，全量化）"] --> A2["16 B scale ue8m0<br>（每 32 维一个）"]
+        A1 -.->|"每 token 自带 scale → 相邻 token 相距 528B"| A2
+    end
+    subgraph V4["V4 fp8：584 B/token（非交错）"]
+        B1["448 B fp8 NoPE"] --> B2["64 B bf16 RoPE（不量化）"]
+        B2 --> B3["8 B scale（7+1 pad）"]
+    end
+    subgraph V32["V3.2 fp8：656 B/token"]
+        C1["512 B fp8 NoPE"] --> C2["16 B fp32 scale ×4"] --> C3["128 B bf16 RoPE"]
+    end
+    subgraph V41F4["V4.1 fp4（extra cache）：288 B/token"]
+        D1["256 B e2m1 fp4"] --> D2["32 B e4m3 scale"]
+    end
