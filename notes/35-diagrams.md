@@ -1,14 +1,16 @@
 # 学习图解集（Mermaid Diagrams）
 
 > 目的：给最不直观的概念配图（目标 2026-12-19 更新要求）。
-> 渲染：GitHub / GitLab / VS Code（Markdown Preview Mermaid）直接渲染 ```mermaid 块。
+> 渲染：每张图同时提供两种形态 —— **🖼 渲染 PNG（任何查看器可见，`slides/diagrams/figN.png`）**
+> 和 **Mermaid 源码块**（GitHub/VS Code 可交互渲染，可编辑）。
 > 每张图对应笔记 + 源码位置，先看图建立直觉，再回读笔记/源码核对细节。
+> 改图：编辑 `slides/diagrams/mmd/figN.mmd` 后用 mermaid-cli 重渲染（见文末「如何重新渲染」）。
 
 ---
 
 ## 图 1：MLA 结构与矩阵吸收（对应 notes/12，deck §11-14）
 
-> 🖼 渲染图：![图 1](</slides/diagrams/fig1.svg>)
+> 🖼 渲染图：![图 1](</slides/diagrams/fig1.png>)
 
 ```mermaid
 flowchart TD
@@ -34,7 +36,7 @@ flowchart TD
 
 ## 图 2：split-KV decode 流水（对应 notes/12 §A-§5）
 
-> 🖼 渲染图：![图 2](</slides/diagrams/fig2.svg>)
+> 🖼 渲染图：![图 2](</slides/diagrams/fig2.png>)
 
 ```mermaid
 flowchart LR
@@ -64,7 +66,7 @@ flowchart LR
 
 ## 图 3：DSA 两段式稀疏全链路（对应 notes/13+14+12§B）
 
-> 🖼 渲染图：![图 3](</slides/diagrams/fig3.svg>)
+> 🖼 渲染图：![图 3](</slides/diagrams/fig3.png>)
 
 ```mermaid
 flowchart LR
@@ -87,7 +89,7 @@ flowchart LR
 
 ## 图 4：Mega MoE 数据流（对应 notes/22-26）
 
-> 🖼 渲染图：![图 4](</slides/diagrams/fig4.svg>)
+> 🖼 渲染图：![图 4](</slides/diagrams/fig4.png>)
 
 ```mermaid
 flowchart TD
@@ -116,7 +118,7 @@ flowchart TD
 
 ## 图 5：TMEM / tcgen05 存储与拷贝（对应 notes/29-31）
 
-> 🖼 渲染图：![图 5](</slides/diagrams/fig5.svg>)
+> 🖼 渲染图：![图 5](</slides/diagrams/fig5.png>)
 
 ```mermaid
 flowchart LR
@@ -141,7 +143,7 @@ flowchart LR
 
 ## 图 6：三架构 MMA 对照（对应 notes/28-32）
 
-> 🖼 渲染图：![图 6](</slides/diagrams/fig6.svg>)
+> 🖼 渲染图：![图 6](</slides/diagrams/fig6.png>)
 
 ```mermaid
 flowchart LR
@@ -169,7 +171,7 @@ flowchart LR
 
 ## 图 7：vLLM-Ascend 插件架构（对应 notes/20）
 
-> 🖼 渲染图：![图 7](</slides/diagrams/fig7.svg>)
+> 🖼 渲染图：![图 7](</slides/diagrams/fig7.png>)
 
 ```mermaid
 flowchart TD
@@ -186,7 +188,7 @@ flowchart TD
 
 ## 图 8：DeepSelect 流式 TopK（阈值演进，对应 notes/13）
 
-> 🖼 渲染图：![图 8](</slides/diagrams/fig8.svg>)
+> 🖼 渲染图：![图 8](</slides/diagrams/fig8.png>)
 
 ```mermaid
 flowchart LR
@@ -213,7 +215,7 @@ flowchart LR
 
 ## 图 9：DeepEP 推模式 vs Mega MoE 拉模式（对应 notes/15 vs 25）
 
-> 🖼 渲染图：![图 9](</slides/diagrams/fig9.svg>)
+> 🖼 渲染图：![图 9](</slides/diagrams/fig9.png>)
 
 ```mermaid
 flowchart LR
@@ -238,7 +240,7 @@ flowchart LR
 
 ## 图 10：64-bit 描述符位域（GMMA vs UMMA，对应 notes/28/30）
 
-> 🖼 渲染图：![图 10](</slides/diagrams/fig10.svg>)
+> 🖼 渲染图：![图 10](</slides/diagrams/fig10.png>)
 
 ```mermaid
 flowchart LR
@@ -272,7 +274,7 @@ flowchart LR
 
 ## 图 11：CUDA → Ascend 概念映射（对应 notes/19-21）
 
-> 🖼 渲染图：![图 11](</slides/diagrams/fig11.svg>)
+> 🖼 渲染图：![图 11](</slides/diagrams/fig11.png>)
 
 ```mermaid
 flowchart LR
@@ -301,7 +303,7 @@ flowchart LR
 
 ## 图 12：KV cache 字节布局（对应 notes/12 §6，kv_cache_format.h:5-44）
 
-> 🖼 渲染图：![图 12](</slides/diagrams/fig12.svg>)
+> 🖼 渲染图：![图 12](</slides/diagrams/fig12.png>)
 
 ```mermaid
 flowchart LR
@@ -329,7 +331,7 @@ flowchart LR
 
 ## 图 13：PagedAttention 逻辑块 → 物理块映射（对应 P2）
 
-> 🖼 渲染图：![图 13](</slides/diagrams/fig13.svg>)
+> 🖼 渲染图：![图 13](</slides/diagrams/fig13.png>)
 
 ```mermaid
 flowchart LR
@@ -357,7 +359,7 @@ flowchart LR
 
 ## 图 14：EP 分布式组关系（对应 Q10 / notes/05）
 
-> 🖼 渲染图：![图 14](</slides/diagrams/fig14.svg>)
+> 🖼 渲染图：![图 14](</slides/diagrams/fig14.png>)
 
 ```mermaid
 flowchart TD
@@ -387,3 +389,19 @@ flowchart TD
 2. 再回对应笔记读**为什么**（行号在笔记里）
 3. 复述时能**白板画出**这些图 = 该主题真懂
 4. 图有偏差以源码为准 —— 发现图与源码不符请告诉我修正
+
+---
+
+## 如何重新渲染（改图后）
+
+```bash
+# mermaid-cli 已装在 .tools/mmdc/（git 忽略，重装方法见下）
+.tools/mmdc/node_modules/.bin/mmdc \
+  -i slides/diagrams/mmd/figN.mmd \
+  -o slides/diagrams/figN.png \
+  -p slides/diagrams/puppeteer.json -b white -s 2
+
+# 重装 mermaid-cli（如 .tools 丢失）：
+#   npm install --prefix .tools/mmdc --cache .tools/.npm-cache @mermaid-js/mermaid-cli
+# 依赖系统 chromium（/usr/bin/chromium），配置在 slides/diagrams/puppeteer.json
+```
