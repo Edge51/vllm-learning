@@ -551,7 +551,13 @@ third_party/vllm-cloud-main/
     - `grid_sync`：SM0 加 `kFinishSumTag-(kNumSMs-1)` 标签归约，非 cooperative launch 的全网格同步
     - `nvlink_barrier`：相位/符号编码（counter 低 2 位）信号槽 +1/-1，免清零 + 300s 超时
     - 对照 DeepEP（NCCL Gin）：单机 NVLink 特化极简 vs 通用多机（RDMA）
-  - 📝 笔记：`notes/12` ~ `notes/26`（P8 十四份 + P6 三份）
+  - **Mega MoE SM90 版**（2026-12-18 晚，两代架构对照）：
+    - SM90 无 TMEM，用 WGMMA（`MMA_64xNx32_F32E4M3E4M3_{SS,RS}_TN`），累加器在寄存器
+    - **swap A/B**：FP4 权重反量化进寄存器当 A（RS），FP8 权重共享内存当 A（SS）；token 当 B
+    - `kTokensOnM` 特例：FP8 路由权重 + BLOCK_M=128 时不 swap，token 当 A
+    - SM90 FP32 128x128 block scale（非 UE8M0）；FP4 需 clamp 指数 + 重排
+    - 算法（调度/环/依赖）两代共享，DeepJIT arch_major 分派换计算内核
+  - 📝 笔记：`notes/12` ~ `notes/27`（P8 十五份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
