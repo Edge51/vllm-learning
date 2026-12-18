@@ -268,7 +268,7 @@ TMEM + 2x1SM）→ mma.sync（消费级 Blackwell 16×8，寄存器 + scale_vec�
 
 **64. 调度准入 + lock_node**：`match_kv_cache` 把 `prefix_len/last_node` 写进 req；
 `add_one_req` 用 **total_tokens + state_slots 双预算**；`_lock_node` 准入期间临时锁
-命中节点防驱逐。`prefill_admission.py:1131-1145, 1291-1312` / notes/38
+命中节点防驱逐。`scheduler_components/prefill_admission.py:1131-1145, 1291-1312` / notes/38
 
 **65. in-batch prefix caching**：一批里共享前缀的请求只跑一个（leader），其余
 `temporary_deprioritized` 下轮跑 —— 用**临时树** `_in_batch_prefix_tree` 记录本批

@@ -105,7 +105,7 @@
 
 ### Day 13：SGLang（Q62-70）+ lmdeploy（Q79-80）
 - 读：notes/37（RadixCache）→ 38（调度）→ 39（写回）→ 40（释放）→ 41（对照）→ 42-45（DeepGEMM/MoE 后端/计算对照/Token Dispatcher）→ 52（lmdeploy）
-- 源码：`radix_cache.py:450-513,741-790`、`prefill_admission.py:1131-1145`、`planner.py:420-465`、`token.py:28-75`、`moe_runner/deep_gemm.py:435-660`、`deep_gemm_sm120.py:34-140`、`fused_moe/runner/moe_runner.py:844-990`、`token_dispatcher/standard.py:188-318`、`lmdeploy/turbomind/turbomind.py:107,572`、`block_trie/trie.py:128-261`
+- 源码：`radix_cache.py:450-513,741-790`、`scheduler_components/prefill_admission.py:1131-1145`、`planner.py:420-465`、`token.py:28-75`、`moe_runner/deep_gemm.py:435-660`、`deep_gemm_sm120.py:34-140`、`fused_moe/runner/moe_runner.py:844-990`、`token_dispatcher/standard.py:188-318`、`lmdeploy/turbomind/turbomind.py:107,572`、`block_trie/trie.py:128-261`
 - 复述：Q62 RadixCache / Q63 match+split / Q64 准入+lock / Q65 in-batch 去重 / Q66 checkpoint+页池 / Q67 release+evict / Q68 DeepGEMM 集成 / Q69 SM120 路径 / Q70 MoE 架构哲学 / Q79 lmdeploy 双引擎 / Q80 BlockTrie
 
 ### Day 14：开放题 + 复盘（Q19-21 + 全量抽查）

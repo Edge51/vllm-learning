@@ -176,7 +176,7 @@
 |---|------|---------|------|
 | 62 | SGLang 的 RadixCache 是什么？和 vLLM prefix cache 本质区别？ | `radix_cache.py:361-765` / notes/37 | 未学 |
 | 63 | `match_prefix` 的遍历逻辑？`_split_node` 什么时候触发、做了什么？ | `radix_cache.py:450-513, 741-790` / notes/37 §3-4 | 未学 |
-| 64 | SGLang 调度怎么用前缀命中做准入？`lock_node` 为什么必须？ | `prefill_admission.py:1131-1145, 1291-1312` / notes/38 §3 | 未学 |
+| 64 | SGLang 调度怎么用前缀命中做准入？`lock_node` 为什么必须？ | `scheduler_components/prefill_admission.py:1131-1145, 1291-1312` / notes/38 §3 | 未学 |
 | 65 | in-batch prefix caching 解决什么问题？为什么用临时树而不是真实树？ | `planner.py:420-465` / notes/38 §4 | 未学 |
 | 66 | checkpoint 和最终 insert 的分界？`TokenToKVPoolAllocator` 为什么 page_size=1？ | `common.py:286-301` + `allocator/token.py:28-75` / notes/39 | 未学 |
 | 67 | `release_kv_cache` 的两条出路？驱逐为什么永远安全？ | `common.py:443-520` / notes/40 | 未学 |
