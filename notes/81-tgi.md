@@ -5,7 +5,7 @@
 > 学习方式：只走一条线：**TGI 定位（Rust router + 后端矩阵）→ v3 后端
 > （BackendV3 + radix.rs）→ radix 前缀缓存的实现 → 与 SGLang RadixCache 对照**。
 > 行号全部对照 `backends/v3/src/backend.rs` + `backends/v3/src/radix.rs` 核验。
-> 🖼 配图：[图 27](35-diagrams.md)（Radix 树，对照用）、[图 31](35-diagrams.md)（七框架总览）
+> 🖼 配图：[图 27](35-diagrams.md)（Radix 树，对照用）、[图 31](35-diagrams.md)（八框架总览）
 
 ---
 
