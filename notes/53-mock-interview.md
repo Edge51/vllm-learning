@@ -37,11 +37,11 @@
 |---|---|---|
 | Q20 | QPS 瓶颈分析 | 带宽 vs 算力、roofline、给出一个具体数字 |
 | Q62 | RadixCache vs vLLM prefix cache | 块哈希 vs 树、分裂、驱逐、`radix_cache.py:450` |
-| Q74 | 三框架 KV cache | 预分配/分块/树、**场景决定复杂度** |
-| Q76 | 三框架调度 | 无相位/forward_mode/ubatch |
-| Q78 | 三框架量化 | FP8/MXFP8/q4_0、4.5 bit |
+| Q83 | 前缀缓存谱系（八框架） | 预分配池→块哈希→块树→block radix→token 树 |
+| Q85 | 投机解码 | draft 猜 → target 验证 → 拒绝采样（无损） |
+| Q90 | DeepInfer 定位 | 算子全家桶 + DSpark + 异步调度组装 |
 
-**评分**：能讲清 3/5 = 视野盘过；被追问「为什么不用 X」能接住 = 加分。
+**评分**：能讲清 3/5 = 视野盘过；被追问「为什么不用 X」能接住 = 加分；能画执行模型谱系 = 深度加分。
 
 ---
 
