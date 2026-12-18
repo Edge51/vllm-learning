@@ -49,7 +49,8 @@
 | | [42-sglang-deepgemm](42-sglang-deepgemm.md) | SGLang × DeepGEMM 集成（MoeRunner 四路分派） |
 | | [43-sglang-moe-backends](43-sglang-moe-backends.md) | MoE 后端矩阵（SM120 路径 + Triton 降级） |
 | | [44-vllm-vs-sglang-moe](44-vllm-vs-sglang-moe.md) | vLLM ↔ SGLang MoE 计算层完整对照 |
-| | [45-sglang-token-dispatcher](45-sglang-token-dispatcher.md) | **SGLang Token Dispatcher（通信层，DP all-gather + 本地专家映射）** |
+| | [45-sglang-token-dispatcher](45-sglang-token-dispatcher.md) | SGLang Token Dispatcher（通信层，DP all-gather + 本地专家映射） |
+| **新线 llama.cpp** | [46-llamacpp-ggml](46-llamacpp-ggml.md) | **GGML 计算图 + 量化优先（第三框架，CPU-first 对照）** |
 
 ### 配套工具
 
