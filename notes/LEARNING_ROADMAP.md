@@ -33,12 +33,15 @@ P2 [████████░░] ✅  PagedAttention、block table、block �
 P3 [████████░░] ✅  连续批处理与调度细节
 P4 [█████████░] 🔧  function call（主干+核心算法+共享状态已覆盖）
 P5 [█████████░] 🔧  分布式推理（通信层✅已闭环、TP/PP复述✅、配置链✅；剩: 1F1B/气泡率 + 其余复述验证）
-P6 [░░░░░░░░░░] ❌  Ascend 适配与 CANN
+P6 [██░░░░░░░░] 🔄  Ascend 适配与 CANN（插件架构+platform+KV builder+worker ✅ 2026-12-18；CANN 算子层 ✅；剩: NPU 版 MLA/FlashMLA 移植细节）
 P7 [░░░░░░░░░░] ❌  面试准备与实战
-P8 [██░░░░░░░░] 🔄  DeepSeek 算子栈（FlashMLA decode 路径✅源码核验；DeepEP/DeepGEMM/DSA 待学）
+P8 [██████░░░░] ✅  DeepSeek 算子栈（FlashMLA/DSA×3/MoE×2/DeepJIT/TileKernels/CANN 全部源码核验）
 ```
 
-下一站：**P8 DeepSeek 算子栈 —— 从 FlashMLA decode 路径（notes/12）继续：splitkv 主 kernel 内部 → 稀疏 top-k 寻址 → DeepGEMM fp8_einsum 衔接；或回 P5 收尾/面试验收**
+下一站：**P6 收尾（NPU 版 MLA/FlashMLA 移植对比）或 P7 面试复述（07-interview-prep.md 17 题待复述 + DeepSeek 栈新内容）**
+
+> 2026-12-18 更新：P8 已基本完成（8 份笔记）；P6 开荒完成（插件架构 + CANN 算子层）。
+> 剩余主线：P5 的 1F1B/气泡率公式 + P6 移植细节 + P7 面试复述。
 
 > 2026-12-18 注：third_party 已扩到 DeepSeek 全套（FlashMLA / DeepEP / DeepGEMM / DeepJIT / DeepInfer / DeepSpec / DeepSelect / DeepEp-Ascend / deepseek-recipe / ops-transformer / TileKernels），
 > 并产出了 `slides/deepseek-operator-interview/`（37 页，面试用）。本文 phase 表保持 vLLM 主线；DeepSeek 算子栈作为 P8 补充线推进。
@@ -503,7 +506,14 @@ third_party/vllm-cloud-main/
     - device：`__VEC_SCOPE__` 寄存器级 SIMD（RegTensor/MaskReg/DIST_UNPACK_B16），双缓冲队列流水
     - `KERNEL_TYPE_AIV_ONLY`：纯向量核；tiling key 分支 + binary.json dtype 实例化
     - 对照 TileKernels：DSL 屏蔽后端 vs 手写后端；host/device 分离是 vLLM-Ascend 适配基础
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md` + `notes/16-grouped-gemm-moe.md` + `notes/17-deepjit-runtime.md` + `notes/18-tilekernels-multibackend.md` + `notes/19-cann-engram-op.md`
+  - **vllm-ascend NPU 插件架构**（2026-12-18 晚，P6 开荒）：
+    - entry_points 注册：platform_plugins → `NPUPlatform`；general_plugins → connector/loader/profiling/model
+    - `_ensure_global_patch()`：engine-core 子进程无 conftest，全局 patch 走 plugin 入口
+    - NPUPlatform：`PlatformEnum.OOT`、`dispatch_key=PrivateUse1`、attention backend 按 (MLA,sparse,compress) 查表
+    - AscendKVCacheConfigBuilder：布局优先级链（Kimi/GLM/Qwen4/DSV4.1/SWA 双池）
+    - NPUWorker(GPUWorker)：torch.npu 流/device、950 KEEP_DTYPE、sleep/wakeup、ACL graph
+    - 三种适配方式：platform 接口 / 继承 / 最小 patch（patch 纪律：Why/How/性能/上游化计划）
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md` + `notes/16-grouped-gemm-moe.md` + `notes/17-deepjit-runtime.md` + `notes/18-tilekernels-multibackend.md` + `notes/19-cann-engram-op.md` + `notes/20-vllm-ascend-plugin.md`
 
 ### 待学（按 deck 顺序）
 
