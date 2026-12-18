@@ -46,7 +46,7 @@
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
 2. 再 22-30（FlashMLA/DSA/DeepSelect）→ 31-40（MoE/工程底座）→ 41-46（Ascend）
 3. 47-61（Mega MoE + MMA 底层）—— 最深，也最加分
-7. 62-67（SGLang）穿插在框架对照时看
+7. 62-100（SGLang/跨框架/投机解码/DeepInfer/Ascend）穿插在框架对照时看
 4. 19-21（开放题）穿插，作为综合检验
 5. **每题复述后对照 `notes/33-interview-flashcards.md`（Answer Key）检查漏点**
 6. **节奏参考 [`notes/34-rehearsal-plan.md`](34-rehearsal-plan.md)（15 天 × 90 题冲刺计划）**
