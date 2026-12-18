@@ -3,7 +3,7 @@
 > 定位：跨框架系列第三条线 —— **量化**。面试高频：「FP8 精度怎么保住」「为什么 llama.cpp 能 4-bit」。
 > 对照基于：vLLM v0.34.0（`quantization/fp8.py`）+ SGLang（DeepGemmMoeQuantInfo/MXFP8，
 > notes/42-43）+ llama.cpp（q4_0 块布局，notes/46）。
-> 🖼 配图：[图 31](35-diagrams.md)（五框架总览）、[图 12](35-diagrams.md)（KV 字节布局，量化相关）、[图 6](35-diagrams.md)（MMA 三架构）
+> 🖼 配图：[图 31](35-diagrams.md)（六框架总览）、[图 12](35-diagrams.md)（KV 字节布局，量化相关）、[图 6](35-diagrams.md)（MMA 三架构）
 
 ---
 

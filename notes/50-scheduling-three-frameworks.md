@@ -4,7 +4,7 @@
 > 面试价值：「vLLM 的调度和 SGLang 差在哪」「llama.cpp 也有批处理吗」。
 > 对照基于：vLLM v0.34.0（scheduler.py:716 无相位）+ SGLang（scheduler.py:5015 forward_mode）+
 > llama.cpp（llama.h llama_batch + llama-context ubatch）。
-> 🖼 配图：[图 31](35-diagrams.md)（五框架总览）、[图 17](35-diagrams.md)（EngineCore.step）、[图 29](35-diagrams.md)（SGLang 调度骨架）、[图 21](35-diagrams.md)（PP 1F1B）
+> 🖼 配图：[图 31](35-diagrams.md)（六框架总览）、[图 17](35-diagrams.md)（EngineCore.step）、[图 29](35-diagrams.md)（SGLang 调度骨架）、[图 21](35-diagrams.md)（PP 1F1B）
 
 ---
 
