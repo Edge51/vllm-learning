@@ -299,7 +299,29 @@ masked-standard 在 DSV4 失效 `D//8=64<256`）；`_eligible` 四条件 = SM120
 
 ---
 
-## 附图索引（70 题 → 30 图）
+## 九、跨框架与 llama.cpp（71-74）
+
+**71. llama.cpp / GGML 架构**：不写 kernel 写**计算图** —— `ggml_tensor`（type/buffer/
+ne/nb/op/src）+ `ggml_op` 组成 DAG；**量化类型是 tensor 的 type**（q4_0 直接存内存）；
+backend 抽象让同一张图跑 CPU/CUDA/Metal。`ggml.h:521-541` / notes/46
+
+**72. q4_0 量化块**：每 32 权重 = 1 fp16 scale（d）+ 16 字节 nibble = 18B/32 = **4.5
+bit/权重**；反量化 `dequantize_row_q4_0`。与 DeepSeek FP8 block scale 同源（块内
+共享 scale），但粒度更细（32 vs 128）、位宽更低（4 vs 8）。
+`ggml-common.h:213-217` / notes/46 §2
+
+**73. GGUF 格式**：4 段 = magic+version → n_tensors/n_kv → kv 元数据 → tensor_info →
+对齐权重 data；`gguf_context` 存 version/kv/info/alignment/offset/size，tensor_info
+内嵌 ggml_tensor（运行时同构）+ 对齐 offset。`gguf.cpp:219-230,447-540` / notes/47
+
+**74. 三框架 KV cache**：llama.cpp **预分配**（n_ctx×层，cell+slot_info）→ vLLM
+**按需分块**（16-token block + block table + ref_cnt）→ SGLang **token 级池 + 基数树**
+（任意前缀命中 + 叶子驱逐）；共享粒度从粗到细，复杂度随场景上升 —— **KV 设计是场景
+的函数**。notes/48
+
+---
+
+## 附图索引（74 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -310,6 +332,7 @@ masked-standard 在 DSV4 失效 `D//8=64<256`）；`_eligible` 四条件 = SM120
 | Q41→图20 · Q42→图20 · Q43→图7 · Q44→图7+26 · Q45→图26 · Q46→图26 · Q47→图4+25 · Q48→图4 · Q49→图25 · Q50→图25 |
 | Q51→图25+4 · Q52→图4 · Q53→图9 · Q54→图4 · Q55→图15+16 · Q56→图6 · Q57→图10 · Q58→图5 · Q59→图5 · Q60→图5 |
 | Q61→图6 · Q62→图27 · Q63→图27 · Q64→图29 · Q65→图29 · Q66→图29 · Q67→图29 · Q68→图23 · Q69→图6+23 · Q70→图28 |
+| Q71→图28+6 · Q72→图6 · Q73→图28 · Q74→图13+27+12 |
 
 
 ## 使用建议
@@ -317,4 +340,4 @@ masked-standard 在 DSV4 失效 `D//8=64<256`）；`_eligible` 四条件 = SM120
 1. **先自己讲**（1 分钟），再对照本卡；漏 2 个以上要点 = 该题重读源码
 2. 每题讲完，把「一句话回答 + 卡点」写进 [07-interview-prep.md](07-interview-prep.md) 复述记录区
 3. 状态推进：`未学` → `已学(能讲1分钟)` → `已学(能讲2分钟)` → `实战过`
-4. 47-61 是区分度最高的部分；62-70（SGLang/多框架）是「多框架视野」的加分项
+4. 47-61 是区分度最高的部分；62-74（SGLang/跨框架）是「多框架视野」的加分项

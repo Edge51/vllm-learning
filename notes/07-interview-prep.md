@@ -29,7 +29,8 @@
 | 六、Ascend 与 CANN | 41-46 | notes/19-21 | ⬜⬜⬜⬜⬜⬜ |
 | 七、Mega MoE 与 MMA | 47-61 | notes/22-32 | ⬜×15 |
 | 八、SGLang | 62-70 | notes/37-44 | ⬜×9 |
-| **合计** | 1-70 | 42 份笔记 + 速测卡 notes/33 | **70 题待复述** |
+| 九、跨框架与 llama.cpp | 71-74 | notes/46-48 | ⬜×4 |
+| **合计** | 1-74 | 46 份笔记 + 速测卡 notes/33 | **74 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
@@ -158,6 +159,10 @@
 | 68 | SGLang 怎么把 DeepGEMM 当 MoE 计算后端？四路分派是什么？SwiGLU 为什么在两次 GEMM 之间？ | `moe_runner/deep_gemm.py:435-660` / notes/42 | 未学 |
 | 69 | SM120 的 DeepGEMM 路径为什么特殊？`_eligible` 四条件是什么？scatter/gather 替代了什么？ | `moe_runner/deep_gemm_sm120.py:34-140` / notes/43 | 未学 |
 | 70 | vLLM 和 SGLang 的 MoE 计算层架构哲学差在哪？（runner 框架 vs 后端矩阵 / EP 在层内 vs dispatcher） | `fused_moe/runner/moe_runner.py:844-990` vs `moe_runner/` / notes/44 | 未学 |
+| 71 | llama.cpp / GGML 的架构核心是什么？`ggml_tensor` 的 `op+src[]` 怎么组成计算图？ | `ggml.h:521-541` / notes/46 | 未学 |
+| 72 | q4_0 量化块布局是什么？4.5 bit/权重怎么算？和 DeepSeek FP8 block scale 差在哪？ | `ggml-common.h:213-217` / notes/46 §2 | 未学 |
+| 73 | GGUF 文件的 4 段结构？`gguf_context` 与运行时 tensor 的关系？ | `gguf.cpp:219-230,447-540` / notes/47 | 未学 |
+| 74 | 三框架 KV cache 各怎么设计？（llama.cpp 预分配 / vLLM 分块 / SGLang 树）为什么场景决定复杂度？ | notes/48 | 未学 |
 
 ---
 
