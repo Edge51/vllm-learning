@@ -34,7 +34,8 @@
 | 十一、TensorRT-LLM | 81-82 | notes/69 | ⬜⬜ |
 | 十二、五框架收口 | 83-84 | notes/70 | ⬜⬜ |
 | 十三、投机解码 | 85-86 | notes/71 | ⬜⬜ |
-| **合计** | 1-86 | 55 份笔记 + 速测卡 notes/33 | **86 题待复述** |
+| 十四、DeepInfer 生产框架 | 87-90 | notes/72-75 | ⬜×4 |
+| **合计** | 1-90 | 59 份笔记 + 速测卡 notes/33 | **90 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
@@ -202,6 +203,10 @@
 | 84 | 「比较过哪些推理框架？」面试怎么答？（选型三维度 + 应答模板） | notes/70 §3 | 未学 |
 | 85 | 投机解码为什么能无损加速？接受率怎么影响加速比？ | notes/71 §1 | 未学 |
 | 86 | DSpark 的 `block_size=7` + `num_anchors=512` 是什么机制？`target_layer_ids` 为什么省计算？ | `config/dspark/dspark_qwen3_4b.py:10-29` / notes/71 §3 | 未学 |
+| 87 | DeepInfer 的「零开销调度」怎么实现？ZOS 和 DeferredRelease 各做什么？ | `engine/llm_engine.py:71-102,855-935` / notes/73 | 未学 |
+| 88 | SWA 模型的 YoCo 截断只重放什么？为什么 `KEEP_TOKENS ≥ window + 回退余量`？ | `worker/model_runner.py:113-124` / notes/74 | 未学 |
+| 89 | 为什么同一请求在不同批里结果会不同？batch-invariant 怎么解决、代价是什么？ | `runtime_config.py:58-65` + `v41f_projections.py:40-70` / notes/75 | 未学 |
+| 90 | DeepInfer 在「算子 → 系统」里处于什么位置？它组装了哪些我们学过的组件？ | notes/72 §2 | 未学 |
 
 ---
 

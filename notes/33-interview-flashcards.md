@@ -371,9 +371,25 @@ notes/70 §3
 非自回归 7 步）；`target_layer_ids` 复用 target 中间层隐藏态（省重新编码）；
 Markov/confidence head 提升接受率。`config/dspark/dspark_qwen3_4b.py:10-29` / notes/71 §3
 
+**87. DeepInfer 异步调度**：DeferredRelease（collect 攒资源 → 下次 pre_sampler_sync
+release，与 GPU 计算 overlap）+ ZOS（调度处理**上一步**输出的 token，一步 pipeline）；
+MetadataZOS.remap = 当前批←上一步批匹配。`llm_engine.py:71-102,855-935` / notes/73
+
+**88. YoCo 截断**：SWA 只看窗口内 → 长 prefix 大部分白算；只重放
+`KEEP_TOKENS`（window + 回退余量，默认 140）；约束 `KEEP_TOKENS ≥ window_size +
+MAX_BACKTRACKING_TOKENS`。`model_runner.py:113-124` / notes/74
+
+**89. batch-invariant**：float 归约不满足结合律 → 批组成变 → 归约顺序变 → 结果微差；
+`DEEPINFER_BATCH_INVARIANT` 切 DeepGEMM/TileKernels 确定性算法，代价 = 关
+v41f_wv_o_proj/v41f_qkv_lora（依赖 num_sms 分派）。`runtime_config.py:58-65` / notes/75
+
+**90. DeepInfer 定位**：生产级推理框架 = FlashMLA/DeepGEMM/DeepEP/TileKernels/DeepSelect +
+DSpark 投机 + 异步调度 + SWA replay + batch-invariant 的组装；「从算子到系统」最后一跳。
+notes/72 §2
+
 ---
 
-## 附图索引（86 题 → 30 图）
+## 附图索引（90 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -391,6 +407,7 @@ Markov/confidence head 提升接受率。`config/dspark/dspark_qwen3_4b.py:10-29
 | Q81→图28 · Q82→图31 |
 | Q83→图31+27+13 · Q84→图31 |
 | Q85→图2 · Q86→图28 |
+| Q87→图17 · Q88→图13 · Q89→图23+2 · Q90→图28 |
 
 
 ## 行号核验记录（第 101-102 轮）
