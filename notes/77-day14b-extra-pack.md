@@ -1,6 +1,6 @@
-# Day 14b 学习包（自包含，100 分钟）
+# Day 14b 学习包（自包含，110 分钟）
 
-> 与 Day 1-14 同格式，覆盖**新增题 Q81-Q98**（TRT-LLM / 投机解码 / DeepInfer / vLLM spec_decode / mlx-lm / mlc-llm / TGI）。
+> 与 Day 1-14 同格式，覆盖**新增题 Q81-Q100**（TRT-LLM / 投机解码 / DeepInfer / vLLM spec_decode / mlx-lm / mlc-llm / TGI / sgl-kernel-npu）。
 > 这 10 题是「广度 + 系统视角」加分项 —— 面试官问「还了解什么」时的答案来源。
 
 ---
@@ -17,7 +17,8 @@
 | 60-70min | 讲 Q91-Q92 |
 | 70-80min | 讲 Q93-Q94 |
 | 80-90min | 讲 Q95-Q96 |
-| 90-100min | 讲 Q97-Q98 + 写进 notes/07 复述记录区 |
+| 90-100min | 讲 Q97-Q98 |
+| 100-110min | 讲 Q99-Q100 + 写进 notes/07 复述记录区 |
 
 ---
 
@@ -85,6 +86,13 @@ mlx-lm 统一内存单机 → 预分配+offset 就够 + 量化 KV（64 组 4-8bi
 **Q98 八框架执行模型**：vLLM/SGLang=运行时解释 → llama.cpp=图执行 → TRT-LLM=编译
 engine → mlx-lm=统一内存 → mlc-llm=TVM 编译 → **TGI=Rust 服务 + 多后端**。
 
+**Q99 sgl-kernel-npu**：SGLang 的 Ascend CANN 算子库（csrc/ 几十个算子）——
+`hardware_backend/npu/dsv4_*.py` 按需 import 黑盒；dsv4 系列 = DeepSeek V4 NPU 专用。
+`dsv4_memory_pool.py:23-28`。
+
+**Q100 Ascend 三层分工**：平台（vllm-ascend/mxllm）+ 算子（ops-transformer/
+sgl-kernel-npu）+ 框架（SGLang/vLLM）；sgl-kernel-npu 服务 SGLang、vllm-ascend 服务 vLLM。
+
 ---
 
 ## 🔍 必读源码位置
@@ -106,7 +114,7 @@ engine → mlx-lm=统一内存 → mlc-llm=TVM 编译 → **TGI=Rust 服务 + �
 
 ## 🚦 完成标准（新增 10 题）
 
-- [ ] 18 题都能各讲 1 分钟
+- [ ] 20 题都能各讲 1 分钟
 - [ ] Q81/Q82 能说出 TRT-LLM 的两个抽象（后端注册 + executor ABC）
 - [ ] Q85 能讲清拒绝采样为什么无损
 - [ ] Q87 能讲清 ZOS「处理上一步」的含义
@@ -114,4 +122,4 @@ engine → mlx-lm=统一内存 → mlc-llm=TVM 编译 → **TGI=Rust 服务 + �
 - [ ] Q90 能把 DeepInfer 组装的所有组件串起来
 - [ ] notes/07 复述记录区 新增记录
 
-> 这 18 题是「广度加分项」—— 不需要像 47-61 那样深，但每题要有 1 个行号/数字。
+> 这 20 题是「广度加分项」—— 不需要像 47-61 那样深，但每题要有 1 个行号/数字。
