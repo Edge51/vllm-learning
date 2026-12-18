@@ -45,7 +45,8 @@
 | | [38-sglang-scheduling](38-sglang-scheduling.md) | 调度：RadixCache 如何参与批决策（get_next_batch_to_run/PrefillAdder） |
 | | [39-sglang-kv-writeback](39-sglang-kv-writeback.md) | KV 写回树与页池（checkpoint/_insert_cache/TokenToKVPoolAllocator） |
 | | [40-sglang-kv-release](40-sglang-kv-release.md) | KV 生命周期收尾（release_kv_cache/claim_kv_row/evict_to_free_tokens） |
-| | [41-vllm-vs-sglang](41-vllm-vs-sglang.md) | **vLLM ↔ SGLang 完整对照（SGLang 线收口）** |
+| | [41-vllm-vs-sglang](41-vllm-vs-sglang.md) | vLLM ↔ SGLang 完整对照 |
+| | [42-sglang-deepgemm](42-sglang-deepgemm.md) | **SGLang × DeepGEMM 集成（MoeRunner 四路分派）** |
 
 ### 配套工具
 
