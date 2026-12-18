@@ -34,11 +34,15 @@ P3 [████████░░] ✅  连续批处理与调度细节
 P4 [█████████░] 🔧  function call（主干+核心算法+共享状态已覆盖）
 P5 [██████████] ✅  分布式推理（通信层✅已闭环、TP/PP复述✅、配置链✅、气泡率推导✅ 08-12；剩: 仅个人复述验证）
 P6 [██████░░░░] ✅  Ascend 适配与 CANN（插件架构+platform+KV builder+worker ✅；CANN 算子层 ✅；NPU MLA/FlashMLA ✅ 2026-12-18；剩: FIA prefill/QuantFlashMLA 细节）
-P7 [░░░░░░░░░░] ❌  面试准备与实战
-P8 [██████░░░░] ✅  DeepSeek 算子栈（FlashMLA/DSA×3/MoE×2/DeepJIT/TileKernels/CANN 全部源码核验）
+P7 [░░░░░░░░░░] 🔄  面试准备与实战（材料齐备：61 题清单 + 速测卡 + 复述范本 + 14 天计划；复述待用户执行）
+P8 [████████░░] ✅  DeepSeek 算子栈（FlashMLA/DSA×3/MoE×2/DeepJIT/TileKernels/CANN 全部源码核验）
 ```
 
-下一站：**P7 面试复述（07-interview-prep.md 17 题 + 笔记 12-21 费曼检查点）或 P5 1F1B/气泡率收尾**
+下一站：**P7 复述执行（07-interview-prep.md 61 题 + 34-rehearsal-plan.md 14 天计划）**
+
+> 2026-12-19 更新：**图解集完成** —— `notes/35-diagrams.md` 25 张 Mermaid 图（PNG + 源码双形态，
+> 21 篇笔记头部均已嵌入配图指引）；材料面收官：23 份源码核验笔记 + 61 题清单 + Answer Key 速测卡
+> （notes/33）+ 复述范本（07 复述记录区）+ 14 天计划（notes/34）。剩余主线：P7 复述（唯一未闭环）。
 
 > 2026-12-18 更新：P8 已基本完成（8 份笔记）；P6 开荒完成（插件架构 + CANN 算子层）。
 > 剩余主线：P5 的 1F1B/气泡率公式 + P6 移植细节 + P7 面试复述。
@@ -403,8 +407,9 @@ third_party/vllm-cloud-main/
 
 ## Phase 7：面试准备与实战（贯穿全程）
 
-> 📍 状态: 2026-12-18 问题清单扩到 46 题（原 21 题 + P8 算子栈 22-40 + P6 Ascend 41-46），
-> 每题带源码位置（notes/07-interview-prep.md）。**剩余工作：逐题复述**（铁律：没复述 = 没学）。
+> 📍 状态: 2026-12-19 问题清单扩到 **61 题**（原 21 题 + P8 算子栈 22-40 + P6 Ascend 41-46 + Mega MoE/MMA 47-61），
+> 每题带源码位置（notes/07-interview-prep.md），配套 Answer Key 速测卡（notes/33）+ 复述范本（07 复述记录区）+ 14 天计划（notes/34）。
+> **剩余工作：逐题复述**（铁律：没复述 = 没学）。
 
 ### 常见面试题分类
 
