@@ -5,6 +5,11 @@
 > 学习日期: 2026-07-14 (Session 1: 主链路 + 流式分支)
 >          2026-07-15 (Session 2: streaming required 算法 + 非流式分支 + delta filter + prev_tool_call_arr)
 > 状态: 主线全链路已覆盖，核心算法（streaming required、非流式5分支、delta filter、共享状态）已完成
+> ⚠️ 版本说明（2026-12-19）：本笔记基于 **vLLM v0.20.2**，当时的 `ascend_vllm/`（vllm-cloud-main）
+> 与 `vllm/entrypoints/openai/serving_chat.py`、`tool_parsers/` 目录在当前 v0.34.0 已重构
+> （function call 移到 `vllm/entrypoints/openai/chat_completion/` + `vllm/parser/`）。
+> **算法原理（XML 状态机、非流式 5 分支）仍有效**，但文件路径以 v0.34.0 为准
+> （对照见 notes/33 速测卡 Q15-16）。
 
 ---
 
