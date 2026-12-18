@@ -82,7 +82,8 @@
 | [64-day11-pack](64-day11-pack.md) | Day 11 自包含学习包（Q51-55 Mega MoE kernel） |
 | [65-day12-pack](65-day12-pack.md) | Day 12 自包含学习包（Q56-61 MMA 三架构） |
 | [66-day13-pack](66-day13-pack.md) | Day 13 自包含学习包（Q62-70 SGLang + Q79-80 lmdeploy） |
-| [67-day14-pack](67-day14-pack.md) | **Day 14 自包含学习包（Q19-21 开放 + Q71-78 跨框架 + 复盘收口）** |
+| [67-day14-pack](67-day14-pack.md) | Day 14 自包含学习包（Q19-21 开放 + Q71-78 跨框架 + 复盘收口） |
+| [68-day1-demo](68-day1-demo.md) | **Day 1 学习过程示范（怎么读/怎么卡/怎么解决）** |
 
 ### 学习包行号全量核验（第 123 轮）
 
