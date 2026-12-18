@@ -10,31 +10,32 @@
 
 **1. 请求完整链路**：OpenAI API server → ChatCompletion → jinja 渲染 prompt → tokenize →
 AsyncLLM.add_request → EngineCore（scheduler → model_runner）→ 采样 → detokenize → 流式回传。
-`vllm/entrypoints/openai/api_server.py` → `v1/engine/core.py`
+`vllm/entrypoints/openai/api_server.py` → `v1/engine/core.py:713`（step）
 
 **2. Prefill vs Decode**：prefill 一次算 L 个 token（compute-bound，GEMM 大）；
 decode 每次 1 个 token（memory-bound，靠 KV cache 复用历史 K/V，只算新 Q）。
-`vllm/v1/worker/gpu_model_runner.py`
+`vllm/v1/worker/gpu/model_runner.py:201`（GPUModelRunner）/ `:1810`（execute_model）
 
 **3. PagedAttention**：逻辑 block（连续下标）→ block table → 物理 block（可不连续）；
 按需分配、引用计数共享（prefix cache）、preempt 时整块回收。
-`v1/core/block_pool.py` + `single_type_kv_cache_manager.py`
+`v1/core/kv_cache_utils.py:166`（KVCacheBlock）/ `:254`（FreeKVCacheBlockQueue）+
+`v1/core/sched/scheduler.py`（allocate_slots）
 
 **4. 连续批处理**：每步动态增删请求（不是等一批跑完）；token budget 在 running/waiting 间分配。
-`v1/core/sched/scheduler.py`
+`v1/core/sched/scheduler.py:716`（schedule）
 
 **5. 调度策略**：v1 无 prefill/decode 分支，只有 `num_new_tokens = min(剩余, budget)`
 差值；running 优先，waiting 首分配 + prefix cache 匹配 + chunked prefill 截断。
-`scheduler.py:352`（schedule）
+`scheduler.py:716`（schedule）
 
 **6. KV 满**：preempt（踢 running 里最晚的）→ 整块 free 回 pool → 放回 waiting 重算。
-（v1 无 swap，v0 有 swap/recompute）`scheduler.py:965`（_preempt_request）
+（v1 无 swap，v0 有 swap/recompute）`scheduler.py:1853`（_preempt_request）
 
 **7. Prefix caching**：block 按内容 hash 索引，命中即 ref_cnt++ 共享；释放时按 LRU 出池。
 `v1/core/kv_cache_utils.py`（KVCacheBlock/FreeKVCacheBlockQueue）
 
 **8. EngineCore.step()**：schedule → execute_model（model_runner）→ 处理输出（新 token、
-EOS、停止）→ 返回 EngineCoreOutputs。`core.py`
+EOS、停止）→ 返回 EngineCoreOutputs。`core.py:713`
 
 ---
 
@@ -45,7 +46,8 @@ EOS、停止）→ 返回 EngineCoreOutputs。`core.py`
 `vllm/model_executor/layers/linear.py`
 
 **10. 5D 拓扑**：TP × PP × DP × EP × CP 的组（`_TP`/`_PP`/`_DP`/`_EP` 等 ProcessGroup），
-`initialize_model_parallel` 建组；组内 rank 映射。`vllm/distributed/parallel_state.py`
+`initialize_model_parallel`（parallel_state.py:2085）建组；组内 rank 映射。
+`vllm/distributed/parallel_state.py`
 
 **11. PP**：按层切 stage（每 stage 若干 transformer 层），stage 间传 hidden_states +
 `AsyncIntermediateTensors`；用 isend/irecv（或 P2P）流水。`v1/executor/multiproc_executor.py`
@@ -69,7 +71,8 @@ decode 只做自回归。`vllm/distributed/kv_transfer/kv_connector/v1/mooncake/
 `vllm/entrypoints/openai/chat_completion/serving.py`（本版本）+ `vllm/parser/`（Parser/DelegatingParser）
 
 **16. guided decoding**：JSON Schema → 每步计算合法 token 集合（FSM/grammar）→ logits
-掩码；结构化输出保证格式合法。`vllm/model_executor/guided_decoding/`
+掩码；结构化输出保证格式合法。本版本在 `vllm/v1/worker/gpu/structured_outputs.py:15`
+（StructuredOutputsWorker，`apply_grammar_bitmask`）
 
 **17. Ascend 架构**：硬件插件（`entry_points` → `NPUPlatform`），vLLM 不 fork；
 platform 接口 + 继承（NPUWorker）+ 最小 patch。notes/20
