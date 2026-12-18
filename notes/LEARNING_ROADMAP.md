@@ -34,14 +34,14 @@
 
 | 分区 | 笔记 | 主题 |
 |---|---|---|
-| 主线 P0-P4 | [00-request-flow](00-request-flow.md) → [04-function-call](04-function-call.md) | 请求流/推理基础/PagedAttention/调度/function call |
+| 主线 P0-P4 | [00-request-flow](00-request-flow.md)、[01-prefill-decode-basics](01-prefill-decode-basics.md)、[02-block-lifecycle](02-block-lifecycle.md)、[03-scheduler-knowledge-map](03-scheduler-knowledge-map.md)、[04-function-call](04-function-call.md)、[04-streaming-branches](04-streaming-branches.md)、[06-ascend-cann](06-ascend-cann.md) | 请求流/推理基础/PagedAttention/调度/function call/CANN |
 | 主线 P5 | [05-distributed-inference](05-distributed-inference.md) | 分布式推理（TP/PP/EP/PD） |
-| 面试 | [07-interview-prep](07-interview-prep.md) | **61 题清单 + 复述记录区（你写的地方）** |
-| 早期补充 | 08-10 | Qwen/DeepSeek 面试材料 |
+| 面试 | [07-interview-prep](07-interview-prep.md)、[33-interview-flashcards](33-interview-flashcards.md)、[34-rehearsal-plan](34-rehearsal-plan.md)、[53-mock-interview](53-mock-interview.md)、[49-number-cheatsheet](49-number-cheatsheet.md) | **80 题清单 + 速测卡 + 计划 + 模拟面试 + 数字速查** |
+| 早期补充 | [08-pd-separation](08-pd-separation.md)、[08-qwen-deepseek-interview-prep](08-qwen-deepseek-interview-prep.md)、[08-transformer-matrix-flow](08-transformer-matrix-flow.md)、[09-flash-attention](09-flash-attention.md)、[09-interview-prep-diagnosis](09-interview-prep-diagnosis.md)、[10-code-reading-skills](10-code-reading-skills.md)、[10-learning-session-qwen-deepseek](10-learning-session-qwen-deepseek.md)、[36-third_party-repos](36-third_party-repos.md) | PD 分离/Qwen-DeepSeek/Transformer/FlashAttention/读码方法/仓库导览 |
 | 工程 | [11-vllm-software-design](11-vllm-software-design.md) | 软件设计 |
-| **P8 DeepSeek 栈** | [12-flashmla-decode-path](12-flashmla-decode-path.md) → [18-tilekernels-multibackend](18-tilekernels-multibackend.md) | FlashMLA/DSA/DeepEP/DeepGEMM/DeepJIT/TileKernels |
-| **P6 Ascend** | [19-cann-engram-op](19-cann-engram-op.md) → [21-npu-mla-flashmla](21-npu-mla-flashmla.md) | CANN 算子/vllm-ascend/NPU MLA |
-| **Mega MoE 纵深** | [22-mega-moe](22-mega-moe.md) → [32-sm120-mma](32-sm120-mma.md) | API/调度/kernel/dispatch/通信/SM90/WGMMA/tcgen05/TMEM/SM120 |
+| **P8 DeepSeek 栈** | [12-flashmla-decode-path](12-flashmla-decode-path.md)、[13-deepselect-topk](13-deepselect-topk.md)、[14-sparse-mqa-logits](14-sparse-mqa-logits.md)、[15-deepep-ep-communication](15-deepep-ep-communication.md)、[16-grouped-gemm-moe](16-grouped-gemm-moe.md)、[17-deepjit-runtime](17-deepjit-runtime.md)、[18-tilekernels-multibackend](18-tilekernels-multibackend.md) | FlashMLA/DSA/DeepEP/DeepGEMM/DeepJIT/TileKernels |
+| **P6 Ascend** | [19-cann-engram-op](19-cann-engram-op.md)、[20-vllm-ascend-plugin](20-vllm-ascend-plugin.md)、[21-npu-mla-flashmla](21-npu-mla-flashmla.md) | CANN 算子/vllm-ascend/NPU MLA |
+| **Mega MoE 纵深** | [22-mega-moe](22-mega-moe.md)、[23-mega-moe-scheduler](23-mega-moe-scheduler.md)、[24-mega-moe-kernel](24-mega-moe-kernel.md)、[25-mega-moe-dispatch](25-mega-moe-dispatch.md)、[26-mega-moe-comm](26-mega-moe-comm.md)、[27-mega-moe-sm90](27-mega-moe-sm90.md)、[28-wgmma-descriptor](28-wgmma-descriptor.md)、[29-tcgen05-mma](29-tcgen05-mma.md)、[30-tmem-utccp](30-tmem-utccp.md)、[31-tmem-epilogue](31-tmem-epilogue.md)、[32-sm120-mma](32-sm120-mma.md) | API/调度/kernel/dispatch/通信/SM90/WGMMA/tcgen05/TMEM/SM120 |
 | **P6 补全** | [36-fia-quant-flashmla](36-fia-quant-flashmla.md) | FIA/QuantFlashMLA |
 | **新线 SGLang** | [37-sglang-radix-cache](37-sglang-radix-cache.md) | RadixCache 基数树前缀复用 |
 | | [38-sglang-scheduling](38-sglang-scheduling.md) | 调度：RadixCache 如何参与批决策（get_next_batch_to_run/PrefillAdder） |
