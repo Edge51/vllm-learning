@@ -74,8 +74,64 @@ def check_one(rel_path, line_no, expect, window=6):
     return False, f"漂移 {rel_path}:{line_no} 期望含 `{expect}`，实际: {actual}"
 
 
+
+
+def scan_all_notes():
+    """--all: 自动提取 notes/*.md 里的 `文件:行号` 引用并验证（basename 解析）。"""
+    import glob
+    # build basename -> [paths]
+    index = {}
+    for root, dirs, files in os.walk(TP):
+        if ".git" in root:
+            continue
+        for fn in files:
+            p = os.path.join(root, fn)
+            index.setdefault(fn, []).append(p)
+
+    ref_pat = re.compile(r'`([a-zA-Z0-9_/\-\.]+\.(?:py|h|hpp|cuh|cpp|cu|hh|hxx)):([\d\-]+(?:,[\d\-]+)*)`')
+    results = []  # (status, msg)
+    for f in sorted(glob.glob(os.path.join(BASE, "notes", "*.md"))):
+        try:
+            text = open(f, encoding="utf-8").read()
+        except Exception:
+            continue
+        for m in ref_pat.finditer(text):
+            ref, lns = m.group(1), m.group(2)
+            base = os.path.basename(ref)
+            cands = index.get(base, [])
+            if not cands:
+                results.append(("WARN", f"{os.path.basename(f)}: {ref} 无匹配文件"))
+                continue
+            # 就近解析：若 ref 带目录前缀且有候选路径以其结尾，只考虑这些候选；
+            # 否则（仅 basename）逐个候选尝试「行号在范围内」即可。
+            prefixed = [c for c in cands if c.replace("\\", "/").endswith(ref.replace("\\", "/"))]
+            first = int(re.split(r"[,-]", lns)[0])
+
+            def in_range(path):
+                return first <= len(open(path, encoding="utf-8", errors="ignore")
+                                     .read().split("\n"))
+
+            if prefixed:
+                if not any(in_range(c) for c in prefixed):
+                    results.append(("FAIL", f"{os.path.basename(f)}: {ref}:{lns} 行号超范围"))
+            elif any(in_range(c) for c in cands):
+                pass  # basename 能在某个同名文件里对上，视为可解析
+            else:
+                results.append(("WARN", f"{os.path.basename(f)}: {ref}:{lns} 同名文件存在但行号均超范围（可能跨仓库同名）"))
+    return results
+
+
 def main():
-    only_all = "--all" in sys.argv
+    if "--all" in sys.argv:
+        res = scan_all_notes()
+        fails = [r for r in res if r[0] == "FAIL"]
+        warns = [r for r in res if r[0] == "WARN"]
+        print(f"全量扫描：FAIL {len(fails)} / WARN {len(warns)} / 总 {len(res)}\n")
+        for s, m in fails[:30]: print("  ❌ " + m)
+        for s, m in warns[:30]: print("  ⚠️  " + m)
+        print(f"\n{'全部通过' if not fails else f'{len(fails)} 处行号超范围'}")
+        return 0 if not fails else 1
+    # 默认模式：精选清单
     fails = 0
     print(f"检查 {len(CHECKS)} 处核心引用（window=±6 行）\n")
     for rel, ln, exp in CHECKS:
@@ -89,3 +145,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

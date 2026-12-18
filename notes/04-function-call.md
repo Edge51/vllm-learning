@@ -783,7 +783,7 @@ truncated_ids = []
 
 ### 13.2 make_tool_call_id
 
-> `chat_utils.py:1706-1711` — 仅 6 行
+> `chat_utils.py`（1706-1711 行，v0.20.2；该文件在 v0.34.0 已移除，见本页顶部版本说明）— 仅 6 行
 
 ```python
 def make_tool_call_id(

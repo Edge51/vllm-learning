@@ -328,7 +328,8 @@ third_party/vllm/vllm/utils/math_utils.py
 - **Chunked Prefill**：`long_prefill_token_threshold` 限制单个 request 每步 prefill 上限，`enable_chunked_prefill` 控制是否允许分批
 - **Block 生命周期**：`block_pool.get_new_blocks()` → `FreeKVCacheBlockQueue.popleft_n()`；释放走 `free_blocks()` → `append_n()`，ref_cnt 控制是否回 pool
 - **配置项**（`config/scheduler.py`）：`max_num_batched_tokens`、`max_num_seqs`、`long_prefill_token_threshold`、`enable_chunked_prefill`
-- **执行链路**（`gpu_model_runner.py:3787-4116`）：_update_states → _prepare_inputs → _preprocess → _model_forward → compute_logits
+- **执行链路**（`worker/gpu/model_runner.py:1826` 起 `execute_model`）：_update_states → _prepare_inputs → _preprocess → _model_forward → compute_logits
+> ⚠️ 版本说明：v0.20.2 时代路径为 `gpu_model_runner.py:3787`，v0.34.0 已重构为 `worker/gpu/model_runner.py`。
 
 ### 关键代码路径
 
@@ -354,8 +355,8 @@ third_party/vllm/vllm/config/scheduler.py
   └─ SchedulerConfig (line 26)
 
 # 模型执行
-third_party/vllm/vllm/v1/worker/gpu_model_runner.py
-  └─ execute_model() (line 3787)
+third_party/vllm/vllm/v1/worker/gpu/model_runner.py
+  └─ execute_model() (line 1826，v0.34.0；v0.20.2 时在 gpu_model_runner.py:3787)
 ```
 
 ### 相关笔记
