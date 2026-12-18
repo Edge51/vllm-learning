@@ -33,7 +33,7 @@ P2 [████████░░] ✅  PagedAttention、block table、block �
 P3 [████████░░] ✅  连续批处理与调度细节
 P4 [█████████░] 🔧  function call（主干+核心算法+共享状态已覆盖）
 P5 [██████████] ✅  分布式推理（通信层✅已闭环、TP/PP复述✅、配置链✅、气泡率推导✅ 08-12；剩: 仅个人复述验证）
-P6 [██████░░░░] ✅  Ascend 适配与 CANN（插件架构+platform+KV builder+worker ✅；CANN 算子层 ✅；NPU MLA/FlashMLA ✅ 2026-12-18；剩: FIA prefill/QuantFlashMLA 细节）
+P6 [██████████] ✅  Ascend 适配与 CANN（插件架构+platform+KV builder+worker ✅；CANN 算子层 ✅；NPU MLA/FlashMLA ✅；FIA prefill + QuantFlashMLA ✅ 2026-12-19 notes/36）
 P7 [░░░░░░░░░░] 🔄  面试准备与实战（材料齐备：61 题清单 + 速测卡 + 复述范本 + 14 天计划；复述待用户执行）
 P8 [████████░░] ✅  DeepSeek 算子栈（FlashMLA/DSA×3/MoE×2/DeepJIT/TileKernels/CANN 全部源码核验）
 ```
