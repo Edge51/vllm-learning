@@ -263,4 +263,55 @@ GPU 侧异步（`non_block=True`），所以 grammar bitmask 可以在执行期�
 
 ---
 
+## 2026-12-19: #2 Prefill vs Decode 的计算差异
+
+**一句话回答**：prefill 一次算整个 prompt（compute-bound、并行度高），decode 一次只算
+一个 token（memory-bound、靠 KV cache 复用历史），两者的优化方向完全相反。
+
+**面试版本**：
+- Prefill：输入 L 个 token，和整段 KV 一起做 attention —— QK^T 是 `L × L` 大 GEMM，
+  计算量大但**并行度高**（一次 launch 喂满所有 SM），瓶颈在算力。
+- Decode：每步只有 1 个新 token，Q 和**已缓存的全部 KV** 做 attention —— 计算量小
+  但每个 token 都要把 KV 读一遍，**瓶颈在显存带宽**（读多算少）。
+- 为什么需要 KV cache：decode 的 K/V 每步都重算一遍代价太高（还要重新 prefill 的历史
+  GEMM），缓存后每步只读不重算 —— 把「算」换成「读」。
+- 量化影响：prefill 是 FLOPs 密集 → 优先减 FLOPs（量化/剪枝收益大）；decode 是
+  带宽密集 → 优先减**字节数**（FP8/FP4 KV cache、更大的 block 减少表开销）。
+- 一句话收尾：**prefill 吃算力、decode 吃带宽，所有算子/缓存优化都在改这个比例**
+  （比如 MLA 的压缩就是为了减 decode 的 KV 字节数）。
+
+**卡点**：vLLM v1 的调度器里其实没有「prefill 阶段」和「decode 阶段」的二分 ——
+每个 request 只有 `num_computed_tokens` 和 `num_tokens_with_spec` 两个数，每步往
+「追平」方向分配 token（scheduler.py:720-728 注释明说）。chunked prefill / prefix
+cache / speculative decode 都是这个统一框架的特例。面试能讲出这一层就说明读过 v1 调度器。
+
+---
+
+## 2026-12-19: #4 连续批处理 vs 传统 batching
+
+**一句话回答**：传统 batching 等一整批都跑完才换下一批；连续批处理每步动态决定
+谁继续跑、谁进、谁出 —— 用 token budget 做全局配额。
+
+**面试版本**：
+- 传统（静态 batching）：一批请求一起前向，**批内最慢的（最长的）决定整批完成时间**
+  —— 快请求完成也要干等到批结束；新请求必须等批结束才进。GPU 利用率有「波峰-波谷」。
+- 连续（continuous batching / iteration-level）：**每步（iteration）重新调度** ——
+  `schedule()`（scheduler.py:716）每步从 running（继续）+ waiting（新进/恢复）里挑，
+  用 `token_budget = max_num_scheduled_tokens` 分配每个请求这步能拿多少 token。
+- 关键数据：`Request.num_computed_tokens` vs `num_tokens_with_spec`（v1/request.py:191）——
+  调度只保证「逐步追平」，不区分 prefill/decode（v1 无相位）。
+- 完成即退：EOS 的请求立刻从 batch 移除，GPU 资源立刻给别的请求 —— 没有
+  「等批结束」的空等，因此利用率平滑。
+- 效果：吞吐大幅提升（SGLang 论文里 vLLM 的 continuous batching 是核心卖点之一），
+  代价是每步调度开销 + 动态 batch 形状（vLLM 用 prefill 截断/merge 控制形状变化）。
+
+**卡点**：两个预算的关系要讲准 —— `max_num_scheduled_tokens`（scheduler.py:137-140）
+**默认等于** `max_num_batched_tokens`，但可以单独调；而 `input_budget`
+（scheduler.py:738，prompt 输入的上限）始终取 `max_num_batched_tokens`。也就是说
+`max_num_scheduled_tokens` 管调度分出去的 token 总数（含 speculative draft），
+`input_budget` 管单步最多处理多少输入 token。这两个数字直接决定连续批处理的
+「批大小抖动」。
+
+---
+
 <!-- 从下面开始追加你的复述记录 -->
