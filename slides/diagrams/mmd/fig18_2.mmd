@@ -1,0 +1,13 @@
+flowchart LR
+    subgraph ROW["RowParallelLinear（按输入维切）"]
+        R0["X_1 (M×K/p)"] --> R1["B_1 (K/p×N)"]
+        R0 --> R2["B_2 (K/p×N)"]
+        R0 --> R3["B_p (K/p×N)"]
+        R1 --> R4["部分和 1"]
+        R2 --> R5["部分和 2"]
+        R3 --> R6["部分和 p"]
+        R4 --> R7["all-reduce → Y (M×N)"]
+        R5 --> R7
+        R6 --> R7
+        note2["例：o_proj / down_proj —— 每 rank 算一部分 K，输出求和"]
+    end

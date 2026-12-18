@@ -1,0 +1,15 @@
+flowchart TD
+    subgraph HOST["host 侧（CPU，tiling）"]
+        H1["接收输入 shape + 硬件信息"] --> H2["算 totalElements"]
+        H2 --> H3["tiling：blockSize = (ubSize-256)/16<br>perCoreElem / blockFactor / tailBlockFactor"]
+        H3 --> H4["打包 TilingData（8 字段）"]
+        H4 --> H5["SetBlockDim(usedCoreNums) + 启动 kernel"]
+    end
+    subgraph DEV["device 侧（AscendC kernel）"]
+        D1["GetBlockNum / GetBlockIdx"] --> D2["头核循环：每核整块元素"]
+        D2 --> D3["尾核循环：分剩余元素（perCoreTailElem）"]
+        D3 --> D4["UB 双缓冲：x1/x2 bf16 + y f32"]
+        D4 --> D5["向量指令（AscendC API）写回"]
+    end
+    H5 -->|"启动"| D1
+    H4 -->|"TilingData 经参数传入"| D1

@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant CPU as CPU
+    participant D as dispatch kernel
+    participant N as notify warp
+    participant R as 对端 rank
+    CPU->>D: dispatch(x, topk_idx, topk_weights)
+    D->>N: ① 统计每 rank/专家 token 数
+    N->>R: ② gin.put_value（通知对端 token 数）
+    N->>N: ③ grid 归约计数
+    D->>D: ④ dispatch warp：TMA load x
+    D->>D: ⑤ top-k 去重（同 token 多 topk 命中同 rank 只发一次）
+    D->>R: ⑥ 写对端 recv 缓冲（slot 分配）
+    D-->>CPU: 返回 EventOverlap（不等通信完成）
+    Note over CPU: defer_epilogue：计算流继续
+    CPU->>R: ⑦ event.current_stream_wait() 后才等通信 + 跑拷贝 epilogue
+    R->>R: ⑧ 对端读自己缓冲 → permute → 专家计算

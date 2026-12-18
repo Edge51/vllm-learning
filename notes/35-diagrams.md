@@ -471,6 +471,103 @@ sequenceDiagram
 
 ---
 
+## 图 18：TP 切分 Column vs Row（对应 Q9，linear.py:439/1686）
+
+> 🖼 渲染图（Column）：![图 18a](</slides/diagrams/fig18.png>)
+> 🖼 渲染图（Row）：![图 18b](</slides/diagrams/fig18_2.png>)
+
+```mermaid
+flowchart LR
+    subgraph COL["ColumnParallelLinear（按输出维切）"]
+        C0["X (M×K)"] --> C1["A_1 (K×N/p)"]
+        C0 --> C2["A_2 (K×N/p)"]
+        C0 --> C3["A_p (K×N/p)"]
+        C1 --> C4["Y_1"]
+        C2 --> C5["Y_2"]
+        C3 --> C6["Y_p"]
+        C4 --> C7["gather → Y (M×N)"]
+        C5 --> C7
+        C6 --> C7
+        note["例：qkv_proj / gate_up_proj —— 每 rank 算自己那列，输出拼接"]
+    end
+```
+
+```mermaid
+flowchart LR
+    subgraph ROW["RowParallelLinear（按输入维切）"]
+        R0["X_1 (M×K/p)"] --> R1["B_1 (K/p×N)"]
+        R0 --> R2["B_2 (K/p×N)"]
+        R0 --> R3["B_p (K/p×N)"]
+        R1 --> R4["部分和 1"]
+        R2 --> R5["部分和 2"]
+        R3 --> R6["部分和 p"]
+        R4 --> R7["all-reduce → Y (M×N)"]
+        R5 --> R7
+        R6 --> R7
+        note2["例：o_proj / down_proj —— 每 rank 算一部分 K，输出求和"]
+    end
+```
+
+> 对照：Column 输出沿 N 切（每 rank 独立输出，gather）；Row 输入沿 K 切
+> （每 rank 部分和，all-reduce）。attention 的 QKV 用 Column、O 用 Row，
+> 一个完整 attention 只有一次 all-reduce。
+
+---
+
+## 图 19：DeepEP dispatch 时序（对应 notes/15 §3-4，dispatch.cuh:78-391）
+
+> 🖼 渲染图：![图 19](</slides/diagrams/fig19.png>)
+
+```mermaid
+sequenceDiagram
+    participant CPU as CPU
+    participant D as dispatch kernel
+    participant N as notify warp
+    participant R as 对端 rank
+    CPU->>D: dispatch(x, topk_idx, topk_weights)
+    D->>N: ① 统计每 rank/专家 token 数
+    N->>R: ② gin.put_value（通知对端 token 数）
+    N->>N: ③ grid 归约计数
+    D->>D: ④ dispatch warp：TMA load x
+    D->>D: ⑤ top-k 去重（同 token 多 topk 命中同 rank 只发一次）
+    D->>R: ⑥ 写对端 recv 缓冲（slot 分配）
+    D-->>CPU: 返回 EventOverlap（不等通信完成）
+    Note over CPU: defer_epilogue：计算流继续
+    CPU->>R: ⑦ event.current_stream_wait() 后才等通信 + 跑拷贝 epilogue
+    R->>R: ⑧ 对端读自己缓冲 → permute → 专家计算
+```
+
+> 关键：⑥⑦ 之间 CPU 不阻塞（EventOverlap），PDL 让 combine 与下一个 kernel 尾首重叠。
+
+---
+
+## 图 20：CANN host tiling → device kernel（对应 notes/19，tiling_arch35.cpp:151-198）
+
+> 🖼 渲染图：![图 20](</slides/diagrams/fig20.png>)
+
+```mermaid
+flowchart TD
+    subgraph HOST["host 侧（CPU，tiling）"]
+        H1["接收输入 shape + 硬件信息"] --> H2["算 totalElements"]
+        H2 --> H3["tiling：blockSize = (ubSize-256)/16<br>perCoreElem / blockFactor / tailBlockFactor"]
+        H3 --> H4["打包 TilingData（8 字段）"]
+        H4 --> H5["SetBlockDim(usedCoreNums) + 启动 kernel"]
+    end
+    subgraph DEV["device 侧（AscendC kernel）"]
+        D1["GetBlockNum / GetBlockIdx"] --> D2["头核循环：每核整块元素"]
+        D2 --> D3["尾核循环：分剩余元素（perCoreTailElem）"]
+        D3 --> D4["UB 双缓冲：x1/x2 bf16 + y f32"]
+        D4 --> D5["向量指令（AscendC API）写回"]
+    end
+    H5 -->|"启动"| D1
+    H4 -->|"TilingData 经参数传入"| D1
+```
+
+> 关键：UB 预算 16B/元素（x 双缓冲 bf16 8B + y 双缓冲 f32 8B）推出 blockSize；
+> 头核/尾核循环次数不同是因为尾核要分剩余元素。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）

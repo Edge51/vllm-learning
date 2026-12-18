@@ -1,0 +1,13 @@
+flowchart LR
+    subgraph COL["ColumnParallelLinear（按输出维切）"]
+        C0["X (M×K)"] --> C1["A_1 (K×N/p)"]
+        C0 --> C2["A_2 (K×N/p)"]
+        C0 --> C3["A_p (K×N/p)"]
+        C1 --> C4["Y_1"]
+        C2 --> C5["Y_2"]
+        C3 --> C6["Y_p"]
+        C4 --> C7["gather → Y (M×N)"]
+        C5 --> C7
+        C6 --> C7
+        note["例：qkv_proj / gate_up_proj —— 每 rank 算自己那列，输出拼接"]
+    end
