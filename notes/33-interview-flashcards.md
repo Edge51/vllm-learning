@@ -365,11 +365,14 @@ PyTorch（灵活调试、新模型落地快，paging 层完整）；同一模型
 | Q79→图28 · Q80→图27+13 |
 
 
-## 行号核验记录（第 101 轮）
+## 行号核验记录（第 101-102 轮）
 
-> Q62-80 的 19 处源码行号引用全部回源码验证：类/函数名与行号内容一致
-> （radix_cache.py:361 类定义 / :450 match_prefix；deep_gemm.py:435 RunnerCore /
-> :370 QuantInfo；fp8.py:86 方案 / :125 block-dynamic；trie.py:128 BlockTrie 等）。
+> **第 101 轮**：Q62-80 的 19 处行号全部回源码验证一致。
+> **第 102 轮**：Q1-61 的 41 处行号全部回源码验证一致
+> （core.py:713 step、kv_cache_utils.py:166 KVCacheBlock、scheduler.py:716/:1853、
+> deepseek_v2.py:455 MLA、combine.cu:110、kv_cache_format.h:24、
+> tmem_allocator_sm100.hpp:45、copy_sm100.hpp:618 SM100_TMEM_LOAD 等）。
+> 引用语义全部正确（行号处的类/函数与描述一致）。
 
 ## 使用建议
 
