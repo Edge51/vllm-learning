@@ -337,9 +337,18 @@ MXFP8（微缩放，scale 进元数据，recipe 驱动）→ llama.cpp q4_0（**
 fp16 scale，只量化权重**）；4-bit 为「跑得起来」的内存优先，FP8/MXFP8 为「跑得快且
 准」的平衡。`fp8.py` vs `deep_gemm.py:370` vs `ggml-common.h:213-217` / notes/51
 
+**79. lmdeploy 双引擎**：TurboMind（C++ 高性能：weight 转换/KV/attention kernel）+
+PyTorch（灵活调试、新模型落地快，paging 层完整）；同一模型两引擎可选。
+`turbomind.py:107,572` / notes/52 §1
+
+**80. BlockTrie**：**块级基数树**（节点 = 固定 block_size 个 token）—— vLLM（块哈希）
+和 SGLang（token 级变长段）之间的中间档：**树的共享能力 + 固定块的 CUDA graph
+可预测性**；adapter 分区根 + KVBlockLifecycle（引用计数 + 叶子驱逐）。
+`paging/block_trie/trie.py:128-261` / notes/52
+
 ---
 
-## 附图索引（78 题 → 30 图）
+## 附图索引（80 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -353,6 +362,7 @@ fp16 scale，只量化权重**）；4-bit 为「跑得起来」的内存优先�
 | Q71→图28+6 · Q72→图6 · Q73→图28 · Q74→图13+27+12 |
 | Q75→图17+29 · Q76→图17+29+21 |
 | Q77→图12 · Q78→图12+6 |
+| Q79→图28 · Q80→图27+13 |
 
 
 ## 使用建议
