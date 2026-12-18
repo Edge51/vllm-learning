@@ -26,7 +26,7 @@
 
 ## 📚 学习材料总览（2026-12-19 更新）
 
-**全部材料 = 25 份源码核验笔记 + 61 题面试清单 + 25 张图 + 6 篇复述范本 + 14 天计划**
+**全部材料 = 26 份源码核验笔记 + 61 题面试清单 + 25 张图 + 6 篇复述范本 + 14 天计划**
 
 ### 笔记索引（按学习顺序）
 
@@ -41,7 +41,8 @@
 | **P6 Ascend** | [19-cann-engram-op](19-cann-engram-op.md) → [21-npu-mla-flashmla](21-npu-mla-flashmla.md) | CANN 算子/vllm-ascend/NPU MLA |
 | **Mega MoE 纵深** | [22-mega-moe](22-mega-moe.md) → [32-sm120-mma](32-sm120-mma.md) | API/调度/kernel/dispatch/通信/SM90/WGMMA/tcgen05/TMEM/SM120 |
 | **P6 补全** | [36-fia-quant-flashmla](36-fia-quant-flashmla.md) | FIA/QuantFlashMLA |
-| **新线 SGLang** | [37-sglang-radix-cache](37-sglang-radix-cache.md) | **RadixCache 基数树前缀复用（新框架线，2026-12-19）** |
+| **新线 SGLang** | [37-sglang-radix-cache](37-sglang-radix-cache.md) | RadixCache 基数树前缀复用 |
+| | [38-sglang-scheduling](38-sglang-scheduling.md) | **调度：RadixCache 如何参与批决策（get_next_batch_to_run/PrefillAdder）** |
 
 ### 配套工具
 
