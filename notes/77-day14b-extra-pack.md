@@ -1,0 +1,84 @@
+# Day 14b 学习包（自包含，60 分钟）
+
+> 与 Day 1-14 同格式，覆盖**新增题 Q81-Q90**（TRT-LLM / 投机解码 / DeepInfer）。
+> 这 10 题是「广度 + 系统视角」加分项 —— 面试官问「还了解什么」时的答案来源。
+
+---
+
+## ⏱ 60 分钟流程
+
+| 时间 | 动作 |
+|---|---|
+| 0-15min | 读「背景」三节（10 题各 2-3 句） |
+| 15-25min | 打开 `tensorrt_llm/_torch/attention/backends/utils.py:37` 看字符串注册 |
+| 25-35min | **关掉这一页**，自己讲 Q81+Q82+Q83 |
+| 35-45min | 对照「参考答案」，漏 ≥2 点回读 |
+| 45-55min | 自己讲 Q85-90（速览即可，每题 1 分钟） |
+| 55-60min | 写进 notes/07 复述记录区 |
+
+---
+
+## 📖 背景（10 题速览）
+
+**Q81 TRT-LLM attention 后端**：`get_attention_backend(名字)` 按字符串分派
+VANILLA/TRTLLM/FLASHINFER，每后端 dense/sparse 两变体；延迟导入防循环。
+`backends/utils.py:37-64`。
+
+**Q82 五框架引擎外壳**：vLLM=step 同步 → SGLang=事件循环 → llama.cpp=无 →
+lmdeploy=双引擎 → TRT-LLM=**GenerationExecutor ABC + submit/await**。
+`engine_client/executor.py:80-114`。
+
+**Q83 前缀缓存谱系**：预分配池（llama.cpp）→ 块哈希（vLLM）→ 块树（lmdeploy）→
+token 树（SGLang）；粒度越细共享越多、调度越复杂。
+
+**Q84 面试选型答法**：三维度（前缀缓存谱系/调度形态/量化坐标）+「没有最优，只有最
+匹配场景」。
+
+**Q85 投机解码**：draft 猜 k → target 验证 k+1 → **拒绝采样**保证无损；接受率决定加速。
+
+**Q86 DSpark**：`block_size=7` + `num_anchors=512`（并行预测）；`target_layer_ids`
+复用 target 中间层省计算；Markov/confidence head 提升接受率。
+`config/dspark/dspark_qwen3_4b.py:10-29`。
+
+**Q87 DeepInfer 异步调度**：DeferredRelease（collect → 下次 release，与 GPU overlap）+
+ZOS（调度处理上一步输出，一步 pipeline）。`engine/llm_engine.py:71-102,855-935`。
+
+**Q88 YoCo 截断**：SWA 只看窗口内 → 长 prefix 白算；只重放 `KEEP_TOKENS`
+（window + 回退余量，默认 140）。`worker/model_runner.py:113-124`。
+
+**Q89 batch-invariant**：float 归约不满足结合律 → 批组成变→结果微差；开确定性算法，
+代价是关 v41f 加速 kernel。`runtime_config.py:58-65`。
+
+**Q90 DeepInfer 定位**：生产框架 = 算子全家桶 + DSpark + 异步调度 + SWA replay +
+batch-invariant 的组装；「算子→系统」最后一跳。
+
+---
+
+## 🔍 必读源码位置
+
+| 文件 | 行 | 看什么 |
+|---|---|---|
+| `third_party/TensorRT-LLM/tensorrt_llm/_torch/attention/backends/utils.py` | **37-64** | 后端字符串注册 |
+| `third_party/TensorRT-LLM/tensorrt_llm/llmapi/engine_client/executor.py` | **80-114** | GenerationExecutor ABC |
+| `third_party/DeepInfer/deepinfer/engine/llm_engine.py` | **71-102, 855-935** | DeferredRelease / ZOS |
+| `third_party/DeepSpec/config/dspark/dspark_qwen3_4b.py` | **10-29** | DSpark 配置 |
+
+---
+
+## ✅ 参考答案（讲完再看）
+
+见 notes/33 速测卡 81-90 的 Answer Key（与上面「背景」一致，含行号）。
+
+---
+
+## 🚦 完成标准（新增 10 题）
+
+- [ ] 10 题都能各讲 1 分钟
+- [ ] Q81/Q82 能说出 TRT-LLM 的两个抽象（后端注册 + executor ABC）
+- [ ] Q85 能讲清拒绝采样为什么无损
+- [ ] Q87 能讲清 ZOS「处理上一步」的含义
+- [ ] Q89 能讲清「归约不满足结合律」这个根因
+- [ ] Q90 能把 DeepInfer 组装的所有组件串起来
+- [ ] notes/07 复述记录区 新增记录
+
+> 这 10 题是「广度加分项」—— 不需要像 47-61 那样深，但每题要有 1 个行号/数字。
