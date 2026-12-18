@@ -1,6 +1,6 @@
 # vllm-learning
 
-学习项目：成为推理框架领域专家（vLLM / DeepSeek 算子栈 / SGLang / llama.cpp / lmdeploy / Ascend）。
+学习项目：成为推理框架领域专家（vLLM / DeepSeek 算子栈 / SGLang / llama.cpp / lmdeploy / TensorRT-LLM / Ascend）。
 
 > 🚀 **从这里开始：[notes/START-HERE.md](notes/START-HERE.md)**（一页入口：怎么学、按什么顺序、每天怎么过）
 
