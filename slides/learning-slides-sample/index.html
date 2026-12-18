@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MLA 把 KV cache 压到 1/57 · 学习笔记</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden}
+  body{
+    background:radial-gradient(1200px 820px at 50% 0%,#f3f7fc 0%,#e2e9f3 55%,#d6dfeb 100%);
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    color:#1f2a37;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- 画布：固定 1280×720，按窗口等比缩放并居中 ---------- */
+  #stage{position:fixed;inset:0;overflow:hidden}
+  #frame{
+    position:absolute;left:50%;top:50%;
+    width:1280px;height:720px;
+    transform:translate(-50%,-50%);
+    transform-origin:center center;
+    background:#fff;border-radius:10px;
+    box-shadow:0 10px 40px rgba(20,30,50,.18);
+    overflow:hidden;
+  }
+  #deck{position:absolute;inset:0}
+
+  .slide{
+    position:absolute;inset:0;
+    display:flex;flex-direction:column;
+    padding:38px 58px 46px;
+    background:#fff;
+    opacity:0;visibility:hidden;
+    transform:translateY(10px);
+    transition:opacity .3s ease,transform .3s ease,visibility .3s;
+  }
+  .slide.is-active{opacity:1;visibility:visible;transform:none;z-index:2}
+
+  /* ---------- 四层结构 ---------- */
+  .kicker{
+    margin:0;font-size:15px;font-weight:700;letter-spacing:.1em;
+    color:#0b63c4;text-transform:uppercase;
+  }
+  h1{
+    margin:8px 0 0;font-size:30px;line-height:1.25;font-weight:700;
+    color:#0b3d78;letter-spacing:.01em;
+  }
+  h1 .thin{font-size:24px;font-weight:400;color:#7b8798;margin-left:14px}
+
+  .s-body{flex:1;min-height:0;margin-top:20px;display:grid;gap:30px 34px}
+  .s-body.two{grid-template-columns:1.04fr 1fr;grid-template-rows:auto auto;align-content:center}
+  .s-body.one{grid-template-columns:1fr;align-items:center}
+
+  .ledger{
+    grid-column:1 / -1;display:flex;align-items:center;gap:16px;
+    background:#e8f1fb;border-radius:8px;padding:12px 18px;
+    font-size:16.5px;color:#26456b;
+  }
+  .ledger .lk{font-size:14px;font-weight:700;letter-spacing:.06em;color:#0b63c4}
+  .ledger b{font-size:19px;color:#0b3d78;font-variant-numeric:tabular-nums}
+  .ledger .lar{color:#7b96b8}
+  .ledger .lnote{margin-left:auto;font-size:13.5px;color:#7b8ea6}
+
+  .takeaway{
+    margin-top:20px;background:#eefaf0;border:1px solid #74c58a;border-radius:8px;
+    padding:11px 18px;font-size:17px;line-height:1.45;color:#14663f;
+  }
+  .takeaway b{color:#0e7a5f;font-weight:700}
+
+  /* ---------- 正文零件 ---------- */
+  .col{display:flex;flex-direction:column;min-width:0}
+  .col-label{
+    font-size:13.5px;font-weight:700;letter-spacing:.06em;
+    color:#8494a8;margin-bottom:10px;
+  }
+  p{margin:0;font-size:19px;line-height:1.5}
+  .note{margin-top:14px;font-size:16px;line-height:1.55;color:#5b6b7e}
+
+  pre{
+    margin:0;background:#0f1420;color:#d6e2f0;border-radius:8px;
+    padding:15px 18px;font-size:14px;line-height:1.45;
+    font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+    overflow:hidden;white-space:pre;
+  }
+  pre .c{color:#7d8ba2;font-style:italic}
+  pre .n{color:#f0b37e}
+  pre .f{color:#7fd1e8}
+  code{
+    font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+    font-size:.86em;background:#eef3f9;color:#0b3d78;padding:1px 5px;border-radius:4px;
+  }
+  pre code{background:none;color:inherit;padding:0;font-size:inherit}
+
+  table{width:100%;border-collapse:collapse;font-size:15.5px}
+  th{
+    background:#e8f1fb;color:#0b3d78;text-align:left;font-weight:700;
+    padding:9px 12px;border-bottom:1px solid #cfe0f3;white-space:nowrap;
+  }
+  td{padding:9px 12px;border-bottom:1px solid #e4ecf5;color:#26364a}
+  tbody tr:last-child td{border-bottom:none}
+  td.num{font-variant-numeric:tabular-nums;font-weight:600;color:#0b3d78}
+  tr.mark td{background:#f6fbf8}
+
+  .hint{
+    margin-top:16px;background:#fff7e6;border:1px solid #e8c268;border-radius:8px;
+    padding:11px 15px;font-size:15.5px;line-height:1.55;color:#6b4d12;
+  }
+  .hint b{color:#a06808}
+  .src{margin-top:10px;font-size:13.5px;color:#8494a8}
+
+  /* ---------- 封面 ---------- */
+  .cover{
+    justify-content:center;
+    background:linear-gradient(135deg,#0b3d78 0%,#0b63c4 55%,#2e86d8 100%);
+    color:#fff;
+  }
+  .cover .kicker{color:rgba(255,255,255,.72)}
+  .cover h1{font-size:46px;line-height:1.18;color:#fff;margin-top:16px;max-width:900px}
+  .cover h1 .thin{
+    display:block;margin:18px 0 0;font-size:22px;font-weight:400;
+    color:rgba(255,255,255,.84);line-height:1.5;max-width:820px;
+  }
+  .cover .lead{
+    margin-top:26px;font-size:19px;line-height:1.6;color:rgba(255,255,255,.78);max-width:660px;
+  }
+  .cover .meta{
+    margin-top:44px;display:flex;gap:26px;font-size:14.5px;color:rgba(255,255,255,.62);
+    letter-spacing:.04em;
+  }
+  .cover .meta span::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;
+    background:rgba(255,255,255,.45);margin-right:9px;vertical-align:2px}
+  .cover-art{position:absolute;right:56px;bottom:52px;width:340px;opacity:.5}
+
+  /* ---------- 页码 / 进度条 ---------- */
+  #bar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(11,61,120,.08);z-index:5}
+  #bar i{display:block;height:100%;width:0;
+    background:linear-gradient(90deg,#0b3d78,#2e86d8);transition:width .3s ease}
+  #pager{
+    position:absolute;right:58px;bottom:13px;z-index:6;
+    font-size:13px;letter-spacing:.08em;color:#9dabbc;
+    font-variant-numeric:tabular-nums;
+  }
+
+  /* ---------- 左下角工具按钮 ---------- */
+  #tools{position:absolute;left:58px;bottom:11px;z-index:6;display:flex;gap:8px}
+  #tools button{
+    font:inherit;font-size:12.5px;letter-spacing:.04em;color:#5b6b7e;
+    background:#fff;border:1px solid #dbe4ef;border-radius:6px;
+    padding:4px 10px;cursor:pointer;opacity:.62;
+    transition:opacity .15s,border-color .15s,color .15s;
+  }
+  #tools button:hover{opacity:1;border-color:#0b63c4;color:#0b63c4}
+  #tools .k{font-size:11px;color:#a8b6c7;margin-left:5px}
+  #tools button:hover .k{color:#0b63c4}
+  #frame.on-cover #tools button{
+    background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.36);color:rgba(255,255,255,.88);
+  }
+  #frame.on-cover #tools .k{color:rgba(255,255,255,.55)}
+  #frame.on-cover #tools button:hover{background:rgba(255,255,255,.26);color:#fff;border-color:rgba(255,255,255,.6)}
+
+  /* ---------- 遮罩层通用 ---------- */
+  .overlay{
+    position:absolute;inset:0;z-index:20;
+    opacity:0;visibility:hidden;
+    transition:opacity .18s ease,visibility 0s .18s;
+  }
+  .overlay.open{opacity:1;visibility:visible;transition:opacity .18s ease,visibility 0s 0s}
+
+  kbd{
+    display:inline-block;font:inherit;font-size:12px;line-height:1.3;
+    padding:1px 6px;border:1px solid #dbe4ef;border-bottom-width:2px;
+    border-radius:4px;background:#fff;color:#5b6b7e;
+  }
+
+  /* ---------- 目录 ---------- */
+  #toc{
+    display:flex;flex-direction:column;
+    padding:38px 58px 34px;
+    background:#f7fafe;
+  }
+  .toc-head{display:flex;align-items:baseline;gap:14px;flex:none}
+  .toc-head h2{margin:0;font-size:26px;font-weight:700;color:#0b3d78;letter-spacing:.01em}
+  .toc-head .sub{font-size:14px;color:#8494a8}
+  .toc-head .sub b{color:#0b63c4;font-weight:700}
+  .toc-head .close{
+    margin-left:auto;width:30px;height:30px;line-height:1;font-size:20px;
+    background:#fff;border:1px solid #dbe4ef;border-radius:6px;
+    color:#8494a8;cursor:pointer;padding:0;align-self:center;
+  }
+  .toc-head .close:hover{border-color:#0b63c4;color:#0b63c4}
+
+  #toc-body{
+    flex:1;min-height:0;overflow:auto;margin-top:20px;padding-right:6px;
+    display:flex;flex-direction:column;
+  }
+  .toc-inner{margin:auto 0;width:100%}
+  .toc-group + .toc-group{margin-top:20px}
+  .toc-chapter{
+    font-size:13.5px;font-weight:700;letter-spacing:.1em;color:#0b63c4;
+    margin-bottom:10px;
+  }
+  .toc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .toc-item{
+    display:flex;gap:10px;align-items:flex-start;width:100%;
+    padding:11px 13px;border:1px solid #dbe4ef;border-radius:8px;
+    background:#fff;font:inherit;font-size:15px;line-height:1.4;
+    color:#26364a;text-align:left;cursor:pointer;
+    transition:border-color .15s,box-shadow .15s,background .15s;
+  }
+  .toc-item:hover{border-color:#0b63c4;box-shadow:0 2px 10px rgba(11,99,196,.13)}
+  .toc-item .n{
+    flex:none;min-width:20px;font-size:12.5px;font-weight:700;
+    color:#a3b1c2;font-variant-numeric:tabular-nums;padding-top:2px;
+  }
+  .toc-item .t{flex:1;min-width:0}
+  .toc-item.is-current{border-color:#0b63c4;background:#e8f1fb}
+  .toc-item.is-current .n{color:#0b63c4}
+  .toc-item.is-current .t{color:#0b3d78;font-weight:600}
+
+  .toc-foot{
+    flex:none;display:flex;gap:22px;align-items:center;
+    margin-top:20px;padding-top:16px;border-top:1px solid #e4ecf5;
+    font-size:13.5px;color:#7b8ea6;
+  }
+  .toc-foot span{display:inline-flex;gap:5px;align-items:center}
+
+  /* ---------- 跳转 ---------- */
+  #jump{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:16px;background:rgba(10,18,32,.56);
+  }
+  .jump-box{
+    display:flex;flex-direction:column;
+    background:#fff;border-radius:10px;box-shadow:0 10px 40px rgba(20,30,50,.28);
+    padding:22px 28px 16px;font-size:19px;color:#26364a;
+  }
+  .jump-row{display:flex;align-items:center;gap:12px}
+  .jump-box input{
+    width:86px;font:inherit;font-size:23px;font-weight:700;color:#0b3d78;
+    text-align:center;background:#f2f7fd;border:none;
+    border-bottom:2px solid #0b63c4;border-radius:4px 4px 0 0;
+    padding:4px 0;outline:none;
+  }
+  .jump-box input::-webkit-outer-spin-button,
+  .jump-box input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .jump-box .of{font-size:15px;color:#8494a8}
+  .jump-box button{
+    font:inherit;font-size:15px;font-weight:600;color:#fff;
+    background:#0b63c4;border:none;border-radius:6px;
+    padding:9px 18px;cursor:pointer;
+  }
+  .jump-box button:hover{background:#0b3d78}
+  .jump-hint{
+    margin-top:14px;text-align:center;
+    font-size:12.5px;color:#93a1b3;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="frame">
+    <div id="deck">
+
+      <!-- ============ 1 封面 ============ -->
+      <section class="slide cover is-active" data-chapter="封面" data-title="MLA 把 KV cache 压到 1/57">
+        <p class="kicker">算子与显存 · 学习笔记</p>
+        <h1>MLA 把 KV cache 压到 1/57
+          <span class="thin">每个 token、每一层：32768 个数 → 576 个数</span>
+        </h1>
+        <p class="lead">这条线只回答一个问题：长上下文贵，贵在哪一层的哪几个字节上。</p>
+        <div class="meta">
+          <span>2026-11</span>
+          <span>3 页样例：封面 / 内容 / 图</span>
+        </div>
+
+        <svg class="cover-art" viewBox="0 0 340 120" fill="none" aria-hidden="true">
+          <rect x="0"   y="16"  width="34" height="88" rx="4" fill="#fff" opacity=".28"/>
+          <rect x="42"  y="16"  width="34" height="88" rx="4" fill="#fff" opacity=".28"/>
+          <rect x="84"  y="16"  width="34" height="88" rx="4" fill="#fff" opacity=".28"/>
+          <rect x="126" y="16"  width="34" height="88" rx="4" fill="#fff" opacity=".28"/>
+          <rect x="168" y="34"  width="34" height="70" rx="4" fill="#fff" opacity=".24"/>
+          <rect x="210" y="52"  width="34" height="52" rx="4" fill="#fff" opacity=".2"/>
+          <rect x="252" y="72"  width="34" height="32" rx="4" fill="#fff" opacity=".16"/>
+          <rect x="294" y="90"  width="34" height="14" rx="4" fill="#fff" opacity=".12"/>
+        </svg>
+      </section>
+
+      <!-- ============ 2 内容页 ============ -->
+      <section class="slide" data-chapter="地基" data-title="MHA-128 每层每 token 的账">
+        <p class="kicker">地基 1 · 先算清 MHA 的账</p>
+        <h1>每 token 每层，MHA-128 要存 32768 个数
+          <span class="thin">这个数和算力无关，只由形状决定</span>
+        </h1>
+
+        <div class="s-body two">
+          <div class="col">
+            <div class="col-label">算一遍（bf16，每 token、每层）</div>
+<pre><span class="c"># K 和 V 各 128 个头，每头 128 维</span>
+mha = <span class="n">2</span> * <span class="n">128</span> * <span class="n">128</span>
+<span class="c"># GQA：KV 头砍到 8 个，query 仍是 128</span>
+gqa = <span class="n">2</span> * <span class="n">8</span> * <span class="n">128</span>
+<span class="c"># MLA：一份 c_KV latent + 一份 k_RoPE</span>
+mla = <span class="n">512</span> + <span class="n">64</span>
+
+mha, gqa, mla
+<span class="c"># (32768, 2048, 576)</span></pre>
+            <p class="note">GQA 把 KV 头数从 128 降到 8，省 16 倍；MLA 把整个 K/V 换成一份 512 维 latent，在 GQA 的基础上再省 3.6 倍。</p>
+          </div>
+
+          <div class="col">
+            <div class="col-label">同一份账，三种存法</div>
+            <table>
+              <thead>
+                <tr><th>结构</th><th>个数 / token / 层</th><th>相对 MHA</th><th>bf16</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>MHA-128</td><td class="num">32768</td><td>1×</td><td>64 KiB</td></tr>
+                <tr><td>GQA-8</td><td class="num">2048</td><td>1/16</td><td>4 KiB</td></tr>
+                <tr class="mark"><td>MLA</td><td class="num">576</td><td>1/56.9</td><td>1.1 KiB</td></tr>
+              </tbody>
+            </table>
+            <div class="hint"><b>576 的构成</b>：512 的压缩 latent + 64 的 RoPE 分量。后者不能压——位置信息丢了，注意力就对不上。</div>
+            <div class="src"><code>third_party/vllm/vllm/model_executor/models/deepseek_v2.py:520</code></div>
+          </div>
+
+          <div class="ledger">
+            <span class="lk">128K 上下文 · 61 层</span>
+            <span>MHA-128 <b>≈ 488 GiB</b></span>
+            <span class="lar">→</span>
+            <span>MLA <b>≈ 8.6 GiB</b></span>
+            <span class="lnote">差的就是单卡能不能放下</span>
+          </div>
+        </div>
+
+        <div class="takeaway"><b>结论</b>　想让长上下文变便宜，唯一的杠杆是「每个 token 少存几个数」。</div>
+      </section>
+
+      <!-- ============ 3 图页 ============ -->
+      <section class="slide" data-chapter="地基" data-title="MLA 存的是压缩 latent">
+        <p class="kicker">地基 2 · 存什么</p>
+        <h1>MLA 只存一份压缩 latent，用时再展开
+          <span class="thin">省下的是落盘字节，不是计算量</span>
+        </h1>
+
+        <div class="s-body one">
+          <div>
+          <svg viewBox="0 0 1080 344" width="100%" role="img" aria-label="MHA-128 与 MLA 的每 token 每层 KV cache 结构对比">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+                      markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0 L10 5 L0 10 Z" fill="#0b63c4"/>
+              </marker>
+            </defs>
+
+            <!-- 左：MHA-128 -->
+            <text x="0" y="16" font-size="15" font-weight="700" fill="#8494a8">MHA-128 · 每 token 每层</text>
+            <rect x="0" y="30" width="330" height="100" rx="8" fill="#f3e8fb" stroke="#7a2cc4" stroke-width="1.2"/>
+            <text x="16" y="62" font-size="17" font-weight="700" fill="#7a2cc4">K</text>
+            <text x="16" y="90" font-size="14.5" fill="#4a3a5c">128 头 × 128 维</text>
+            <text x="16" y="114" font-size="13.5" fill="#8b7aa0">= 16384 个数</text>
+            <g fill="#7a2cc4" opacity=".22">
+              <rect x="246" y="56" width="18" height="18" rx="3"/><rect x="270" y="56" width="18" height="18" rx="3"/><rect x="294" y="56" width="18" height="18" rx="3"/>
+              <rect x="246" y="80" width="18" height="18" rx="3"/><rect x="270" y="80" width="18" height="18" rx="3"/><rect x="294" y="80" width="18" height="18" rx="3"/>
+            </g>
+
+            <rect x="0" y="142" width="330" height="100" rx="8" fill="#fbe8f1" stroke="#c4186b" stroke-width="1.2"/>
+            <text x="16" y="174" font-size="17" font-weight="700" fill="#c4186b">V</text>
+            <text x="16" y="202" font-size="14.5" fill="#5c3a4a">128 头 × 128 维</text>
+            <text x="16" y="226" font-size="13.5" fill="#a07a8c">= 16384 个数</text>
+            <g fill="#c4186b" opacity=".2">
+              <rect x="246" y="168" width="18" height="18" rx="3"/><rect x="270" y="168" width="18" height="18" rx="3"/><rect x="294" y="168" width="18" height="18" rx="3"/>
+              <rect x="246" y="192" width="18" height="18" rx="3"/><rect x="270" y="192" width="18" height="18" rx="3"/><rect x="294" y="192" width="18" height="18" rx="3"/>
+            </g>
+
+            <text x="0" y="298" font-size="27" font-weight="700" fill="#0b3d78">32768 个数</text>
+            <text x="0" y="324" font-size="14.5" fill="#8494a8">bf16 · 64 KiB</text>
+
+            <!-- 中间：倍数 -->
+            <line x1="352" y1="120" x2="656" y2="120" stroke="#0b63c4" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="504" y="100" text-anchor="middle" font-size="24" font-weight="700" fill="#0b63c4">56.9×</text>
+            <text x="504" y="146" text-anchor="middle" font-size="13.5" fill="#8494a8">少存 56.9 倍</text>
+
+            <!-- 右：MLA -->
+            <text x="700" y="16" font-size="15" font-weight="700" fill="#8494a8">MLA · 每 token 每层</text>
+            <rect x="700" y="30" width="196" height="100" rx="8" fill="#e2f5ee" stroke="#0e7a5f" stroke-width="1.2"/>
+            <text x="716" y="62" font-size="17" font-weight="700" fill="#0e7a5f">c_KV</text>
+            <text x="716" y="90" font-size="14.5" fill="#2f5c4e">压缩 latent 512</text>
+            <text x="716" y="114" font-size="13.5" fill="#7fa596">落盘</text>
+
+            <rect x="908" y="30" width="120" height="100" rx="8" fill="#e3f4f7" stroke="#0b7f96" stroke-width="1.2"/>
+            <text x="922" y="62" font-size="16" font-weight="700" fill="#0b7f96">k_RoPE</text>
+            <text x="922" y="90" font-size="14.5" fill="#2f5c6e">64</text>
+            <text x="922" y="114" font-size="13.5" fill="#7fa3ab">落盘</text>
+
+            <!-- 展开 -->
+            <line x1="798" y1="136" x2="798" y2="176" stroke="#0b63c4" stroke-width="2" marker-end="url(#arrow)"/>
+            <text x="812" y="162" font-size="13.5" fill="#0b63c4">up-project（W_UK / W_UV）</text>
+
+            <rect x="700" y="186" width="328" height="70" rx="8" fill="none"
+                  stroke="#9dabbc" stroke-width="1.2" stroke-dasharray="6 5"/>
+            <text x="864" y="214" text-anchor="middle" font-size="14.5" fill="#6b7a8d">K / V 展开结果</text>
+            <text x="864" y="238" text-anchor="middle" font-size="13" fill="#9dabbc">不落盘，只活在计算里</text>
+
+            <text x="700" y="298" font-size="27" font-weight="700" fill="#0b3d78">576 个数</text>
+            <text x="700" y="324" font-size="14.5" fill="#8494a8">bf16 · 1.1 KiB</text>
+          </svg>
+          <div class="src">展开这一步对应 <code>kv_b_proj</code>：<code>third_party/vllm/vllm/model_executor/models/deepseek_v2.py:526</code></div>
+          </div>
+        </div>
+
+        <div class="takeaway"><b>结论</b>　落盘的是 576 个数，展开出来的 K/V 只在计算里存在。</div>
+      </section>
+
+    </div>
+
+    <div id="bar"><i></i></div>
+    <div id="pager">1 / 3</div>
+
+    <div id="tools">
+      <button id="btn-toc" type="button">目录<span class="k">O</span></button>
+      <button id="btn-jump" type="button">跳转<span class="k">G</span></button>
+    </div>
+
+    <!-- 目录 -->
+    <div id="toc" class="overlay" role="dialog" aria-label="目录">
+      <div class="toc-head">
+        <h2>目录</h2>
+        <span class="sub">共 <b id="toc-count">3</b> 页 · 点标题直接跳过去</span>
+        <button class="close" id="toc-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div id="toc-body"></div>
+      <div class="toc-foot">
+        <span><kbd>↑</kbd><kbd>↓</kbd> 翻页</span>
+        <span><kbd>O</kbd> 目录</span>
+        <span><kbd>G</kbd> 跳转</span>
+        <span><kbd>F</kbd> 全屏</span>
+        <span><kbd>R</kbd> 刷新</span>
+      </div>
+    </div>
+
+    <!-- 跳转 -->
+    <div id="jump" class="overlay" role="dialog" aria-label="跳转">
+      <div class="jump-box">
+        <div class="jump-row">
+          <label for="jump-input">跳到第</label>
+          <input id="jump-input" type="number" min="1" step="1" inputmode="numeric" autocomplete="off">
+          <span class="of" id="jump-total">/ 3 页</span>
+          <button id="jump-go" type="button">前往</button>
+        </div>
+        <div class="jump-hint">输入页码后回车 · Esc 关闭</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var total  = slides.length;
+  var frame  = document.getElementById('frame');
+  var bar    = document.querySelector('#bar i');
+  var pager  = document.getElementById('pager');
+  var KEY    = 'ls-page:' + location.pathname;
+  var idx    = 0;
+
+  var toc      = document.getElementById('toc');
+  var tocBody  = document.getElementById('toc-body');
+  var jump     = document.getElementById('jump');
+  var jumpIn   = document.getElementById('jump-input');
+  var tocItems = [];
+
+  /* ---- 目录：按 data-chapter 分组，一个章节一行卡片 ---- */
+  (function buildToc() {
+    var groups = [], map = {};
+    var tocInner = document.createElement('div');
+    tocInner.className = 'toc-inner';
+    slides.forEach(function (s, i) {
+      var ch = s.dataset.chapter || '其他';
+      if (!map[ch]) { map[ch] = { name: ch, items: [] }; groups.push(map[ch]); }
+      map[ch].items.push({ i: i, title: s.dataset.title || ('第 ' + (i + 1) + ' 页') });
+    });
+    groups.forEach(function (g) {
+      var wrap = document.createElement('div');
+      wrap.className = 'toc-group';
+      var head = document.createElement('div');
+      head.className = 'toc-chapter';
+      head.textContent = g.name;
+
+      var grid = document.createElement('div');
+      grid.className = 'toc-grid';
+
+      g.items.forEach(function (it) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'toc-item';
+        b.dataset.i = String(it.i);
+
+        var n = document.createElement('span');
+        n.className = 'n';
+        n.textContent = ('0' + (it.i + 1)).slice(-2);
+
+        var t = document.createElement('span');
+        t.className = 't';
+        t.textContent = it.title;
+
+        b.appendChild(n);
+        b.appendChild(t);
+        b.addEventListener('click', function () { go(it.i); closeOverlays(); });
+
+        grid.appendChild(b);
+        tocItems.push(b);
+      });
+
+      wrap.appendChild(head);
+      wrap.appendChild(grid);
+      tocInner.appendChild(wrap);
+    });
+    document.getElementById('toc-count').textContent = total;
+    document.getElementById('jump-total').textContent = '/ ' + total + ' 页';
+    jumpIn.max = total;
+    tocBody.appendChild(tocInner);
+  })();
+
+  /* ---- 遮罩层 ---- */
+  function overlayOpen() {
+    return toc.classList.contains('open') || jump.classList.contains('open');
+  }
+  function closeOverlays() {
+    toc.classList.remove('open');
+    jump.classList.remove('open');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  function openToc() {
+    jump.classList.remove('open');
+    toc.classList.add('open');
+    var cur = tocItems[idx];
+    if (cur) tocBody.scrollTop = Math.max(0, cur.offsetTop - tocBody.offsetTop - 40);
+  }
+  function openJump() {
+    toc.classList.remove('open');
+    jump.classList.add('open');
+    jumpIn.value = String(idx + 1);
+    setTimeout(function () { jumpIn.focus(); jumpIn.select(); }, 20);
+  }
+  function doJump() {
+    var n = parseInt(jumpIn.value, 10);
+    if (!isNaN(n) && n >= 1 && n <= total) { go(n - 1); closeOverlays(); }
+    else { jumpIn.focus(); jumpIn.select(); }
+  }
+
+  /* ---- 等比缩放：min(宽/1280, 高/720)，不放大 ---- */
+  function fit() {
+    var s = Math.min(window.innerWidth / 1280, window.innerHeight / 720, 1);
+    frame.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  /* ---- 页码 ---- */
+  function render() {
+    for (var i = 0; i < total; i++) slides[i].classList.toggle('is-active', i === idx);
+    for (var j = 0; j < tocItems.length; j++) {
+      tocItems[j].classList.toggle('is-current', +tocItems[j].dataset.i === idx);
+    }
+    frame.classList.toggle('on-cover', slides[idx].classList.contains('cover'));
+    bar.style.width = ((idx + 1) / total * 100) + '%';
+    pager.textContent = (idx + 1) + ' / ' + total;
+    try { sessionStorage.setItem(KEY, String(idx)); } catch (e) {}
+    if (history.replaceState) history.replaceState(null, '', '#/' + (idx + 1));
+  }
+
+  function go(n) {
+    if (n < 0) n = 0;
+    if (n > total - 1) n = total - 1;
+    if (n === idx) return;
+    idx = n;
+    render();
+  }
+
+  /* ---- 恢复：hash 优先，其次 sessionStorage ---- */
+  (function restore() {
+    var m = /^#\/(\d+)/.exec(location.hash);
+    if (m) {
+      idx = Math.min(total, Math.max(1, parseInt(m[1], 10))) - 1;
+    } else {
+      var saved = null;
+      try { saved = sessionStorage.getItem(KEY); } catch (e) {}
+      if (saved !== null && !isNaN(+saved)) idx = Math.min(total - 1, Math.max(0, +saved));
+    }
+    render();
+  })();
+
+  /* ---- 键盘 ---- */
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (overlayOpen()) {
+      if (e.key === 'Escape') { closeOverlays(); e.preventDefault(); }
+      return;
+    }
+    switch (e.key) {
+      case 'ArrowDown': case 'ArrowRight': case ' ': case 'PageDown':
+        go(idx + 1); e.preventDefault(); break;
+      case 'ArrowUp': case 'ArrowLeft': case 'PageUp': case 'Backspace':
+        go(idx - 1); e.preventDefault(); break;
+      case 'Home': go(0); break;
+      case 'End': go(total - 1); break;
+      case 'o': case 'O': openToc(); e.preventDefault(); break;
+      case 'g': case 'G': openJump(); e.preventDefault(); break;
+      case 'Escape': closeOverlays(); break;
+      case 'f': case 'F':
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+        else document.exitFullscreen();
+        break;
+      case 'r': case 'R': location.reload(); break;
+    }
+  });
+
+  /* ---- 滚轮：450ms 节流 ---- */
+  var lastWheel = 0;
+  window.addEventListener('wheel', function (e) {
+    if (overlayOpen()) return;
+    if (e.ctrlKey || e.metaKey) return;
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    var now = Date.now();
+    if (now - lastWheel < 450) { e.preventDefault(); return; }
+    lastWheel = now;
+    go(idx + (e.deltaY > 0 ? 1 : -1));
+    e.preventDefault();
+  }, { passive: false });
+
+  /* ---- 目录 / 跳转 的按钮与输入 ---- */
+  document.getElementById('btn-toc').addEventListener('click', openToc);
+  document.getElementById('btn-jump').addEventListener('click', openJump);
+  document.getElementById('toc-close').addEventListener('click', closeOverlays);
+  document.getElementById('jump-go').addEventListener('click', doJump);
+  jump.addEventListener('click', function (e) { if (e.target === jump) closeOverlays(); });
+  jumpIn.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { doJump(); e.preventDefault(); }
+    else if (e.key === 'Escape') { closeOverlays(); e.preventDefault(); }
+    e.stopPropagation();
+  });
+
+  /* ---- http 下轮询 HEAD，Last-Modified 变了就刷新 ---- */
+  (function liveReload() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    var last = null;
+    function tick() {
+      if (document.visibilityState !== 'visible') return;
+      fetch(location.pathname, { method: 'HEAD', cache: 'no-store' })
+        .then(function (r) {
+          if (!r.ok) return;
+          var v = r.headers.get('Last-Modified') || r.headers.get('ETag') || r.headers.get('Content-Length');
+          if (!v) return;
+          if (last === null) { last = v; return; }
+          if (v !== last) location.reload();
+        })
+        .catch(function () {});
+    }
+    setInterval(tick, 1000);
+    tick();
+  })();
+})();
+</script>
+</body>
+</html>
