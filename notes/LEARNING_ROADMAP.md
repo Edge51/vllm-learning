@@ -77,7 +77,8 @@
 | [59-day6-pack](59-day6-pack.md) | Day 6 自包含学习包（Q28-33 split-KV/DeepSelect） |
 | [60-day7-pack](60-day7-pack.md) | Day 7 自包含学习包（Q34-36 DSA/DeepEP） |
 | [61-day8-pack](61-day8-pack.md) | Day 8 自包含学习包（Q37-40 Grouped GEMM/DeepJIT） |
-| [62-day9-pack](62-day9-pack.md) | **Day 9 自包含学习包（Q41-46 CANN/vllm-ascend/NPU MLA）** |
+| [62-day9-pack](62-day9-pack.md) | Day 9 自包含学习包（Q41-46 CANN/vllm-ascend/NPU MLA） |
+| [63-day10-pack](63-day10-pack.md) | **Day 10 自包含学习包（Q47-50 Mega MoE 上层）** |
 
 ### 里程碑审计（第 100 轮，2026-12-19）
 
