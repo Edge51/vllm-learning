@@ -14,7 +14,7 @@ AsyncLLM.add_request → EngineCore（scheduler → model_runner）→ 采样 �
 
 **2. Prefill vs Decode**：prefill 一次算 L 个 token（compute-bound，GEMM 大）；
 decode 每次 1 个 token（memory-bound，靠 KV cache 复用历史 K/V，只算新 Q）。
-`vllm/v1/worker/gpu/model_runner.py:201`（GPUModelRunner）/ `:1810`（execute_model）
+`vllm/v1/worker/gpu/model_runner.py:201`（GPUModelRunner）/ `:1826`（execute_model）
 
 **3. PagedAttention**：逻辑 block（连续下标）→ block table → 物理 block（可不连续）；
 按需分配、引用计数共享（prefix cache）、preempt 时整块回收。

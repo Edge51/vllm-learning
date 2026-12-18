@@ -42,7 +42,7 @@ HTTP 请求 → OpenAI API server → ChatCompletion（模板渲染 prompt）→
 | 文件 | 行 | 看什么 |
 |---|---|---|
 | `third_party/vllm/vllm/v1/engine/core.py` | **713** | `def step(...)` —— 引擎一步：调度 → 执行 → 输出 |
-| `third_party/vllm/vllm/v1/worker/gpu/model_runner.py` | **1810** | `execute_model` —— GPU 上真正跑模型 |
+| `third_party/vllm/vllm/v1/worker/gpu/model_runner.py` | **1826** | `def execute_model(...)` —— GPU 上真正跑模型 |
 
 > 打开文件后，先读 `step` 函数体（约 50 行），理解它怎么把 scheduler 的输出变成 GPU 计算。
 
