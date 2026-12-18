@@ -99,7 +99,7 @@ platform 接口 + 继承（NPUWorker）+ 最小 patch。notes/20
 
 **22. MLA 省 57 倍**：MHA-128 = 128×128×2B = 32768B/token/layer；MLA = 512+64 个数
 = 576×2 = 1152B（bf16）→ 56.9×；对 GQA-8 只有 3.6×（2048/576）。576 = 512 latent + 64 RoPE。
-notes/12 开头、`deepseek_v2.py:597`
+notes/12 开头、`deepseek_v2.py:455-530`（DeepseekV2Attention 定义；kv_a_proj_with_mqa :518-524 压到 512+64、kv_b_proj :526-530 展开）
 
 **23. decoupled RoPE**：RoPE 是位置相关旋转矩阵，夹在 `c_KV @ W_UK` 中间无法吸收进 W_Q；
 所以拆成「不带位置的 512 维压缩 + 带位置的 64 维单独算」，64 维所有头共享（MQA 形态）。
