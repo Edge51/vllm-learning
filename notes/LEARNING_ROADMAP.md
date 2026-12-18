@@ -546,7 +546,12 @@ third_party/vllm-cloud-main/
     - **rank 轮转（min-peeling）**：按最少 rank 剩余量剥轮，`__fns` 找第 n 个活跃 rank，负载公平
     - TMA load→store 接力：从远端 input 缓冲拉进本地 L1 环槽（`l1_empty_count` 管复用、尾块补满）
     - 与 DeepEP「推」模式对照：拉模式省 permute、天然负载均衡
-  - 📝 笔记：`notes/12` ~ `notes/25`（P8 十三份 + P6 三份）
+  - **Mega MoE 通信原语**（2026-12-18 晚，通信底座）：
+    - `SymBuffer`：host 侧 symm_mem 对称内存 + `map(ptr,dst)=offsets[dst]+ptr` 地址翻译，直接写对端
+    - `grid_sync`：SM0 加 `kFinishSumTag-(kNumSMs-1)` 标签归约，非 cooperative launch 的全网格同步
+    - `nvlink_barrier`：相位/符号编码（counter 低 2 位）信号槽 +1/-1，免清零 + 300s 超时
+    - 对照 DeepEP（NCCL Gin）：单机 NVLink 特化极简 vs 通用多机（RDMA）
+  - 📝 笔记：`notes/12` ~ `notes/26`（P8 十四份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
