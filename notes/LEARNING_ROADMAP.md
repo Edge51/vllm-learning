@@ -32,7 +32,7 @@ P1 [████████░░] ✅  Prefill/Decode 区分、KV cache 概念
 P2 [████████░░] ✅  PagedAttention、block table、block 生命周期
 P3 [████████░░] ✅  连续批处理与调度细节
 P4 [█████████░] 🔧  function call（主干+核心算法+共享状态已覆盖）
-P5 [█████████░] 🔧  分布式推理（通信层✅已闭环、TP/PP复述✅、配置链✅；剩: 1F1B/气泡率 + 其余复述验证）
+P5 [██████████] ✅  分布式推理（通信层✅已闭环、TP/PP复述✅、配置链✅、气泡率推导✅ 08-12；剩: 仅个人复述验证）
 P6 [██████░░░░] ✅  Ascend 适配与 CANN（插件架构+platform+KV builder+worker ✅；CANN 算子层 ✅；NPU MLA/FlashMLA ✅ 2026-12-18；剩: FIA prefill/QuantFlashMLA 细节）
 P7 [░░░░░░░░░░] ❌  面试准备与实战
 P8 [██████░░░░] ✅  DeepSeek 算子栈（FlashMLA/DSA×3/MoE×2/DeepJIT/TileKernels/CANN 全部源码核验）
@@ -522,7 +522,13 @@ third_party/vllm-cloud-main/
     - 算子名与 GPU 版一致（fused_norm_rope_attn_rope_cast_*），布局改 TND/NTD varlen
     - 「移植」= 定义稳定接口 + 换后端实现，vLLM 侧调度逻辑零改动
     - AscendMLAAttention：AscendMLAAttentionSpec 追加 SFA 量化变体/host 存储等字段
-  - 📝 笔记：`notes/12` ~ `notes/21`（P8 九份 + P6 三份）
+  - **Mega MoE**（2026-12-18 晚，MoE 段收尾）：
+    - 整个 MoE 一个 kernel：EP 环形通信 + L1/L2 GEMM + 激活 + combine，中间量留在片上
+    - 对称缓冲（SymmBuffer）12 切片视图（x/topk/权重/L1/L2 激活）；recipe 钉死 (1,1,32)/(1,1,128)
+    - `transform_weights_for_mega_moe` 必做：gate/up interleave（8 行粒度）+ SF UTCCP 转置
+    - shared experts 拼成大矩阵一次 GEMM；situ/swiglustep 激活 SM100 专用
+    - vLLM gate：SM100 独占 + 128 对齐；对照分步 MoE（DeepEP+grouped）的取舍
+  - 📝 笔记：`notes/12` ~ `notes/22`（P8 十份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
@@ -531,7 +537,7 @@ third_party/vllm-cloud-main/
 | 1 | MLA 结构 + 矩阵吸收 | vllm `deepseek_v2.py` | deck 已写，源码待核 |
 | 2 | FlashMLA decode 路径 | FlashMLA | ✅ 2026-12-18/19（含 split-KV 主 kernel + 稀疏 decode + DeepGEMM 衔接） |
 | 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | ✅ 2026-12-18：全链路三份笔记闭环（① DeepGEMM 稀疏 logits notes/14 → ② DeepSelect top-k notes/13 → ③ FlashMLA 稀疏 decode notes/12 §B） |
-| 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | ✅ 2026-12-18：DeepEP dispatch/combine + 异步重叠（notes/15）+ DeepGEMM grouped GEMM（notes/16）；FP8 kernel 内部细节待学 |
+| 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | ✅ 2026-12-18：DeepEP（notes/15）+ grouped GEMM（notes/16）+ Mega MoE（notes/22）；FP8 kernel 内部细节待学 |
 | 5 | 通信重叠 | DeepEP | ✅ 2026-12-18：defer_epilogue + EventOverlap + PDL + DBO ubatch 流水（notes/15 §4-5） |
 | 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | ✅ 2026-12-18：DeepJIT（notes/17）+ TileKernels 多后端（notes/18）+ CANN 原生算子（notes/19）；mHC CANN 实现待学 |
 | 7 | 海光移植 | vllm-ascend / DeepEp-Ascend | 待学 |
