@@ -328,9 +328,18 @@ bit/权重**；反量化 `dequantize_row_q4_0`。与 DeepSeek FP8 block scale �
 是库（批手动）、vLLM/SGLang 是服务（批自动）。`scheduler.py:716` vs `:5015` vs
 `llama-context.h:161` / notes/50
 
+**77. vLLM FP8 scale 粒度**：per-tensor（`weight_block_size=None`）或 block 128×128；
+激活 `static`/`dynamic`，**block-scale 只支持 dynamic**（静态 scale 覆盖不了每块
+动态范围，`fp8.py:125-128`）。`quantization/fp8.py:86,119-131` / notes/51 §2
+
+**78. 三框架量化坐标**：vLLM FP8（8-bit，per-tensor/block 128，动态激活）→ SGLang
+MXFP8（微缩放，scale 进元数据，recipe 驱动）→ llama.cpp q4_0（**4-bit，每 32 元素
+fp16 scale，只量化权重**）；4-bit 为「跑得起来」的内存优先，FP8/MXFP8 为「跑得快且
+准」的平衡。`fp8.py` vs `deep_gemm.py:370` vs `ggml-common.h:213-217` / notes/51
+
 ---
 
-## 附图索引（76 题 → 30 图）
+## 附图索引（78 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -343,6 +352,7 @@ bit/权重**；反量化 `dequantize_row_q4_0`。与 DeepSeek FP8 block scale �
 | Q61→图6 · Q62→图27 · Q63→图27 · Q64→图29 · Q65→图29 · Q66→图29 · Q67→图29 · Q68→图23 · Q69→图6+23 · Q70→图28 |
 | Q71→图28+6 · Q72→图6 · Q73→图28 · Q74→图13+27+12 |
 | Q75→图17+29 · Q76→图17+29+21 |
+| Q77→图12 · Q78→图12+6 |
 
 
 ## 使用建议

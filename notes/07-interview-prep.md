@@ -29,8 +29,8 @@
 | 六、Ascend 与 CANN | 41-46 | notes/19-21 | ⬜⬜⬜⬜⬜⬜ |
 | 七、Mega MoE 与 MMA | 47-61 | notes/22-32 | ⬜×15 |
 | 八、SGLang | 62-70 | notes/37-44 | ⬜×9 |
-| 九、跨框架与 llama.cpp | 71-76 | notes/46-50 | ⬜×6 |
-| **合计** | 1-76 | 47 份笔记 + 速测卡 notes/33 | **76 题待复述** |
+| 九、跨框架与 llama.cpp | 71-78 | notes/46-51 | ⬜×8 |
+| **合计** | 1-78 | 48 份笔记 + 速测卡 notes/33 | **78 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
@@ -165,6 +165,8 @@
 | 74 | 三框架 KV cache 各怎么设计？（llama.cpp 预分配 / vLLM 分块 / SGLang 树）为什么场景决定复杂度？ | notes/48 | 未学 |
 | 75 | `llama_batch` 的 7 个字段是什么？为什么用户要显式传 pos 和 seq_id？ | `llama.h:276-284` / notes/50 §2 | 未学 |
 | 76 | 三框架的批组织各是什么？（vLLM 无相位 / SGLang forward_mode / llama.cpp ubatch）为什么 llama.cpp 不需要调度器？ | `scheduler.py:716` vs `scheduler.py:5015` vs `llama-context.h:161` / notes/50 | 未学 |
+| 77 | vLLM FP8 的 scale 粒度有哪两种？为什么 block-scale 只支持 dynamic 激活？ | `quantization/fp8.py:86,119-131` / notes/51 §2 | 未学 |
+| 78 | 三框架量化的坐标各是什么？（vLLM FP8 / SGLang MXFP8 / llama.cpp q4_0）为什么 llama.cpp 用 4-bit？ | `fp8.py` vs `deep_gemm.py:370` vs `ggml-common.h:213-217` / notes/51 | 未学 |
 
 ---
 
