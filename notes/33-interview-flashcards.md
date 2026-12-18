@@ -420,9 +420,17 @@ notes/80 §4
 engine → mlx-lm=统一内存 → mlc-llm=TVM 编译 → **TGI=Rust 服务 + 多后端**。
 notes/70 §1 + notes/81
 
+**99. sgl-kernel-npu**：SGLang 的 Ascend CANN 算子库（csrc/ 几十个算子）——
+`hardware_backend/npu/dsv4_*.py` 按需 import 黑盒（rms_norm/inplace_partial_rotary_mul/
+mhc_pre_dpskv4）；dsv4 系列 = DeepSeek V4 的 NPU 专用。`dsv4_memory_pool.py:23-28` / notes/85
+
+**100. Ascend 三层分工**：平台适配（vllm-ascend/mxllm）+ 算子（ops-transformer/
+sgl-kernel-npu）+ 框架（SGLang/vLLM）；sgl-kernel-npu 服务 SGLang、vllm-ascend 服务
+vLLM —— 框架不同、组合相同。notes/85 §3
+
 ---
 
-## 附图索引（98 题 → 30 图）
+## 附图索引（100 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -445,6 +453,7 @@ notes/70 §1 + notes/81
 | Q93→图13 · Q94→图31 |
 | Q95→图31 · Q96→图31 |
 | Q97→图27+31 · Q98→图31 |
+| Q99→图7 · Q100→图28 |
 
 
 ## 行号核验记录（第 101-102 轮）

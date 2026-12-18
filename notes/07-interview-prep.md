@@ -39,7 +39,8 @@
 | 十六、mlx-lm | 93-94 | notes/79 | ⬜⬜ |
 | 十七、mlc-llm | 95-96 | notes/80 | ⬜⬜ |
 | 十八、TGI | 97-98 | notes/81 | ⬜⬜ |
-| **合计** | 1-98 | 65 份笔记 + 速测卡 notes/33 | **98 题待复述** |
+| 十九、Ascend 内核 | 99-100 | notes/85 | ⬜⬜ |
+| **合计** | 1-100 | 66 份笔记 + 速测卡 notes/33 | **100 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
@@ -220,6 +221,8 @@
 | 96 | 四种引擎内核组织是什么？（函数化 vLLM / 事件 SGLang / 动作对象 mlc-llm / 异步 TRT-LLM） | notes/80 §4 | 未学 |
 | 97 | TGI 的 v3 后端 RadixTrie 和 SGLang 差在哪？（block 对齐 vs token 级）为什么？ | `backends/v3/src/radix.rs:217-280` / notes/81 | 未学 |
 | 98 | 八框架的「执行模型」各是什么？（解释/图/编译/统一内存/Rust 服务） | notes/70 §1 + notes/81 | 未学 |
+| 99 | sgl-kernel-npu 的定位是什么？SGLang 的 NPU 后端怎么用它？（黑盒 import） | `hardware_backend/npu/dsv4_memory_pool.py:23-28` / notes/85 | 未学 |
+| 100 | Ascend 生态三层分工是什么？（平台/算子/框架）sgl-kernel-npu 和 vllm-ascend 差在哪？ | notes/85 §3 | 未学 |
 
 ---
 
