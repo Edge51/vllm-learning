@@ -12,6 +12,30 @@
 
 ---
 
+## 自测进度总表（2026-12-18 版）
+
+> 46 题全部有对应学习材料（笔记 + 源码位置）。**状态 = 你亲自复述通过后才改**。
+> 复述记录写在文末「复述记录区」，用模板。
+
+| 区间 | 题号 | 材料 | 待复述 |
+|---|---|---|---|
+| 一、vLLM 核心 | 1-8 | notes/00-04 + 学习地图 P0-P3 | ⬜⬜⬜⬜⬜⬜⬜⬜ |
+| 二、分布式 | 9-14 | notes/05 | ⬜⬜⬜⬜⬜⬜ |
+| 三、function call / ascend | 15-18 | notes/04 + 19-20 | ⬜⬜⬜⬜ |
+| 四、进阶开放 | 19-21 | 全图综合 | ⬜⬜⬜ |
+| 五、DeepSeek 算子栈 | 22-40 | notes/12-18, 22-32 | ⬜×19 |
+| 六、Ascend 与 CANN | 41-46 | notes/19-21 | ⬜⬜⬜⬜⬜⬜ |
+| 七、Mega MoE 与 MMA | 47-61 | notes/22-32 | ⬜×15 |
+| **合计** | 1-61 | 22 份笔记 | **61 题待复述** |
+
+**建议顺序**（按材料依赖）：
+1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
+2. 再 22-30（FlashMLA/DSA/DeepSelect）→ 31-40（MoE/工程底座）→ 41-46（Ascend）
+3. 47-61（Mega MoE + MMA 底层）最后 —— 最深，也最加分
+4. 19-21（开放题）穿插，作为综合检验
+
+---
+
 ## 一、vLLM 核心机制（面试必问区 ⭐）
 
 | # | 问题 | 地图区域 | 状态 |
@@ -89,6 +113,29 @@
 | 44 | attention backend 按什么查表？四种组合各对应什么？ | `platform.py:492-542` / notes/20 §2.3 | 未学 |
 | 45 | NPU MLA decode 的四条路是什么？「移植 FlashMLA」移植了什么、没移植什么？ | `mla_v1.py:534-567` / notes/21 §5 | 未学 |
 | 46 | NPU FlashMLA 的 TND/NTD 布局和 GPU 版差在哪？ | `flashmla.py:339-358` / notes/21 §5 | 未学 |
+
+## 七、Mega MoE 与 MMA 底层（2026-12 新增，🔴 硬核）
+
+> 这是整个项目最深的纵深：从「一个 Python 调用」追到「PTX 指令的每个 bit」。
+> 面试里能讲清这组题，算子岗基本稳了。
+
+| # | 问题 | 源码位置 | 状态 |
+|---|------|---------|------|
+| 47 | Mega MoE 把哪些步骤融进一个 kernel？对称缓冲的 12 个视图是什么？ | `csrc/apis/mega_moe.hpp:306-425` / notes/22 | 未学 |
+| 48 | `transform_weights_for_mega_moe` 必做哪些变换？interleave 和 UTCCP 转置各解决什么？ | `mega/__init__.py:120-303` / notes/22 §2 | 未学 |
+| 49 | Mega MoE 调度器为什么要 L1 warmup 波？环形池容量上界怎么推？ | `scheduler/mega_moe.cuh:20-90` / notes/23 | 未学 |
+| 50 | `L2KBlockDependency` 的 64-bit mask 怎么追踪 L1→L2？parity 为什么免清零？ | `scheduler/mega_moe.cuh:152-176` / notes/23 §2 | 未学 |
+| 51 | Mega MoE kernel 的五类 warp 各做什么？环形槽双计数怎么管复用？ | `sm100_fp8_fp4_mega_moe.cuh:700-952` / notes/24 | 未学 |
+| 52 | L2 epilogue 怎么把结果送回原 rank？`src_metadata` 三元组是什么？ | `sm100_fp8_fp4_mega_moe.cuh:1300-1370` / notes/24 §6 | 未学 |
+| 53 | dispatch 为什么用「拉」而不是「推」？min-peeling rank 轮转怎么保证公平？ | `sm100_fp8_fp4_mega_moe.cuh:486-534` / notes/25 §4 | 未学 |
+| 54 | `SymBuffer.map(ptr, dst_rank)` 为什么是「指针 + 地址差」？对称性从哪来？ | `layout/sym_buffer.cuh:20-38` / notes/26 | 未学 |
+| 55 | `grid_sync` 的标签位怎么用？`nvlink_barrier` 的相位编码为什么免清零？ | `comm/barrier.cuh:35-94` / notes/26 | 未学 |
+| 56 | SM90 的 Mega MoE 为什么要 swap A/B？RS 和 SS-WGMMA 各什么时候用？ | `sm90_fp8_fp4_mega_moe.cuh:200-226` / notes/27 | 未学 |
+| 57 | GMMA 描述符的 5 个字段各是什么？K-major 为什么 LBO=0？16B 为什么互换？ | `mma/sm90.cuh:231-316` / notes/28 | 未学 |
+| 58 | `tcgen05.mma.cta_group::2` 的 `::2` 是什么？为什么 scale 住 TMEM？ | `ptx/tcgen05.cuh:67-86` / notes/29 | 未学 |
+| 59 | TMEM 的几何是什么？`InstrDescriptorBlockScaled` 的 m_dim/n_dim 为什么移位？ | `tmem_allocator_sm100.hpp:45-53` / notes/30 | 未学 |
+| 60 | `tcgen05.ld` 的 16dp256b1x 为什么要两次调用？`\|0x00100000` 是什么？ | `copy_sm100.hpp:618-636` / notes/31 §2 | 未学 |
+| 61 | 三架构 MMA（WGMMA/tcgen05/mma.sync）各是什么？DeepGEMM 怎么统一？ | `mma/sm{90,100,120}.cuh` / notes/32 §4 | 未学 |
 
 ---
 
