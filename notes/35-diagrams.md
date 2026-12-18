@@ -704,6 +704,41 @@ stateDiagram-v2
 
 ---
 
+## 图 26：NPU MLA 四路选择 + QuantFlashMLA 量化补偿（对应 notes/36）
+
+> 🖼 渲染图：![图 26](</slides/diagrams/fig26.png>)
+
+```mermaid
+flowchart TD
+    subgraph 选择["四路 backend 选择（mla_v1.py:480-513）"]
+        C1["A3 sink（A3 硬件）"] -->|"是"| S1["用 A3MLAAdapter"]
+        C2["FlashMLA wheel 可用？<br>head 数匹配 且 已装"] -->|"是"| S2["FlashMLA / QuantFlashMLA"]
+        C2 -->|"否"| S3["FIA（NPU 原生降级）"]
+    end
+
+    S1 --> G["group 内必须同一条路<br>（不同层混用 → ValueError）"]
+    S2 --> G
+    S3 --> G
+
+    subgraph QF["QuantFlashMLA（FP8 cache 量化）"]
+        W["写入：prefill 后写 cache"]
+        W --> W1["latent(512): ×fak_descale_reciprocal<br>静态 scale 量化 → fp8"]
+        W --> W2["RoPE(64): unit scale<br>直接 cast fp8"]
+        R["读取：decode query"]
+        R --> R1["q_rope ÷ kv_descale（补偿 unit-scale RoPE）"]
+        R1 --> R2["cat(q_nope, q_rope) 576 维<br>→ npu_dynamic_quant（每 token/head 一个 scale）"]
+        W1 --> K["c_KV(FP8 cache)"]
+        W2 --> K
+        K --> M["FlashMLA/外部算子 576 维点积<br>等效应用 k_descale"]
+        R2 --> M
+    end
+```
+
+> 读法：上半是四路选择（A3 > FlashMLA > FIA），下半是 QuantFlashMLA 的量化闭环
+> （写入静态量化 + 读取动态量化 + k_descale 补偿 → 等效对 576 维点积应用统一 scale）。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）
