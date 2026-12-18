@@ -147,9 +147,9 @@
 |---|---|---|---|
 | 一、入门 | vLLM 主线（请求流/推理基础/块/调度/分布式/function call/Ascend 概览） | 00-06 | 1-2 周 |
 | 二、核心算子 | FlashMLA / DeepSelect / DSA / DeepEP / grouped GEMM / DeepJIT / TileKernels | 12-18 | 2-3 周 |
-| 三、Ascend 深潜 | CANN 算子 / vllm-ascend / NPU MLA / FIA | 19-21, 36 | 1-2 周 |
+| 三、Ascend 深潜 | CANN 算子 / vllm-ascend / NPU MLA / FIA / mxllm | 19-21, 36, 76 | 1-2 周 |
 | 四、硬核 | Mega MoE 五篇 + SM90/WGMMA/tcgen05/TMEM/SM120 | 22-32 | 3-4 周 |
-| 五、跨框架 | SGLang 四篇 + MoE 对照 + llama.cpp + 三路对照 + lmdeploy | 37-52 | 2 周 |
+| 五、跨框架+系统 | SGLang + llama.cpp + 三路对照 + lmdeploy + TRT-LLM + 投机解码 + DeepInfer | 37-52, 69-75 | 2-3 周 |
 
 > 每阶段结束做一次复述（notes/34 计划），**没复述不算学完**。
 
