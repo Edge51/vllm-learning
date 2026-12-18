@@ -24,6 +24,40 @@
 
 ---
 
+## 📚 学习材料总览（2026-12-19 更新）
+
+**全部材料 = 24 份源码核验笔记 + 61 题面试清单 + 25 张图 + 6 篇复述范本 + 14 天计划**
+
+### 笔记索引（按学习顺序）
+
+| 分区 | 笔记 | 主题 |
+|---|---|---|
+| 主线 P0-P4 | [00-request-flow](00-request-flow.md) → [04-function-call](04-function-call.md) | 请求流/推理基础/PagedAttention/调度/function call |
+| 主线 P5 | [05-distributed-inference](05-distributed-inference.md) | 分布式推理（TP/PP/EP/PD） |
+| 面试 | [07-interview-prep](07-interview-prep.md) | **61 题清单 + 复述记录区（你写的地方）** |
+| 早期补充 | 08-10 | Qwen/DeepSeek 面试材料 |
+| 工程 | [11-vllm-software-design](11-vllm-software-design.md) | 软件设计 |
+| **P8 DeepSeek 栈** | [12-flashmla-decode-path](12-flashmla-decode-path.md) → [18-tilekernels-multibackend](18-tilekernels-multibackend.md) | FlashMLA/DSA/DeepEP/DeepGEMM/DeepJIT/TileKernels |
+| **P6 Ascend** | [19-cann-engram-op](19-cann-engram-op.md) → [21-npu-mla-flashmla](21-npu-mla-flashmla.md) | CANN 算子/vllm-ascend/NPU MLA |
+| **Mega MoE 纵深** | [22-mega-moe](22-mega-moe.md) → [32-sm120-mma](32-sm120-mma.md) | API/调度/kernel/dispatch/通信/SM90/WGMMA/tcgen05/TMEM/SM120 |
+| **P6 补全** | [36-fia-quant-flashmla](36-fia-quant-flashmla.md) | FIA/QuantFlashMLA（最新） |
+
+### 配套工具
+
+| 材料 | 用途 |
+|---|---|
+| [33-interview-flashcards](33-interview-flashcards.md) | **61 题 Answer Key**（复述后对照检查） |
+| [34-rehearsal-plan](34-rehearsal-plan.md) | **14 天 × 61 题复述计划**（每天读什么讲什么） |
+| [35-diagrams](35-diagrams.md) | **25 张图**（PNG + Mermaid 源码；画廊在 `slides/diagrams/index.html`） |
+| 07 复述记录区 | 每题复述写这里（一句话回答 + 卡点） |
+
+### 一句话状态
+
+> **材料面 100% 完成**（笔记/题/图/范本/计划全齐，引用对齐当前源码）。
+> **唯一未闭环：你亲自复述**（铁律：没复述 = 没学）。从 `34-rehearsal-plan.md` Day 1 开始。
+
+---
+
 ## 📍 当前位置
 
 ```
