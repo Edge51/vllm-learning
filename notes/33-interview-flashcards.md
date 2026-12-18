@@ -396,9 +396,17 @@ notes/72 §2
 vLLM `speculative_config` 加载 + propose/verify；draft 是「小模型猜大模型」，
 hidden 尺寸独立。notes/71 + notes/78 §4
 
+**93. mlx-lm KVCache**：MLX 统一内存（无 host↔device 拷贝）→ 无需分页；
+`KVCache.update_and_fetch` 预分配 + offset 追加（step=256 扩块，保留已写）；
+`keys_and_values` 返回 [:offset]。`cache.py:339-400` / notes/79
+
+**94. 内存模型决定设计**：CUDA 系复杂度源于「显存稀缺 + 多卡共享」（分页/树/池/
+驱逐）；mlx-lm 统一内存单机 → 预分配 + offset 就够 + 量化 KV（QuantizedKVCache
+64 组 4-8bit）省内存。notes/79 §4
+
 ---
 
-## 附图索引（92 题 → 30 图）
+## 附图索引（94 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -418,6 +426,7 @@ hidden 尺寸独立。notes/71 + notes/78 §4
 | Q85→图2 · Q86→图28 |
 | Q87→图17 · Q88→图13 · Q89→图23+2 · Q90→图28 |
 | Q91→图2 · Q92→图28 |
+| Q93→图13 · Q94→图31 |
 
 
 ## 行号核验记录（第 101-102 轮）

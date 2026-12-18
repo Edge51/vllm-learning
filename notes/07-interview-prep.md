@@ -36,7 +36,8 @@
 | 十三、投机解码 | 85-86 | notes/71 | ⬜⬜ |
 | 十四、DeepInfer 生产框架 | 87-90 | notes/72-75 | ⬜×4 |
 | 十五、投机解码实现 | 91-92 | notes/71+78 | ⬜⬜ |
-| **合计** | 1-92 | 62 份笔记 + 速测卡 notes/33 | **92 题待复述** |
+| 十六、mlx-lm | 93-94 | notes/79 | ⬜⬜ |
+| **合计** | 1-94 | 63 份笔记 + 速测卡 notes/33 | **94 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
@@ -211,6 +212,8 @@
 | 90 | DeepInfer 在「算子 → 系统」里处于什么位置？它组装了哪些我们学过的组件？ | notes/72 §2 | 未学 |
 | 91 | vLLM 的投机解码核心两个类是什么？`propose` 和拒绝采样各做什么？ | `v1/worker/gpu/spec_decode/speculator.py:151` + `rejection_sampler.py:152` / notes/78 | 未学 |
 | 92 | DeepSpec（训练）和 vLLM spec_decode（推理）怎么分工？draft 的 hidden_size 为什么可以不同？ | notes/71 + notes/78 §4 | 未学 |
+| 93 | mlx-lm 的统一内存对 KV cache 设计意味着什么？`KVCache` 怎么管理？（预分配 + offset） | `mlx_lm/models/cache.py:339-400` / notes/79 | 未学 |
+| 94 | 「内存模型决定设计」怎么理解？mlx-lm 为什么不需要 PagedAttention/RadixCache？ | notes/79 §4 | 未学 |
 
 ---
 
