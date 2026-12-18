@@ -26,7 +26,7 @@
 
 ## 📚 学习材料总览（2026-12-19 更新）
 
-**全部材料 = 47 篇配图笔记 + 76 题面试清单 + 30 张图 + 7 篇复述范本 + 15 天计划 + 数字速查单**
+**全部材料 = 48 篇配图笔记 + 76 题面试清单 + 30 张图 + 7 篇复述范本 + 15 天计划 + 数字速查单**
 
 ### 笔记索引（按学习顺序）
 
@@ -53,7 +53,8 @@
 | **新线 llama.cpp** | [46-llamacpp-ggml](46-llamacpp-ggml.md) | GGML 计算图 + 量化优先 |
 | | [47-llamacpp-gguf-kvcache](47-llamacpp-gguf-kvcache.md) | GGUF 格式 + KV cache（预分配 vs PagedAttention） |
 | **KV 收口** | [48-kvcache-three-frameworks](48-kvcache-three-frameworks.md) | 三框架 KV cache 三路对照（预分配/分块/树） |
-| **调度收口** | [50-scheduling-three-frameworks](50-scheduling-three-frameworks.md) | **三框架调度对照（无相位/forward_mode/ubatch）** |
+| **调度收口** | [50-scheduling-three-frameworks](50-scheduling-three-frameworks.md) | 三框架调度对照（无相位/forward_mode/ubatch） |
+| **量化收口** | [51-quantization-three-frameworks](51-quantization-three-frameworks.md) | **三框架量化对照（FP8/MXFP8/q4_0）** |
 
 ### 配套工具
 
