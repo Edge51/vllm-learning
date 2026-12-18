@@ -540,7 +540,13 @@ third_party/vllm-cloud-main/
     - L1 epilogue：SwiGLU + amax → UE8M0 scale + FP8 cast，`L2KBlockDependency::arrive` 通知 L2
     - L2 epilogue：`src_metadata (rank, token, topk)` 指路，`sym_buffer.map` NVLink 远程写回原 rank
     - combine：top-k ≤ 32 约束，3 槽 chunk 流水归约写回 y
-  - 📝 笔记：`notes/12` ~ `notes/24`（P8 十二份 + P6 三份）
+  - **Mega MoE Dispatch（EP 拉取）**（2026-12-18 晚，kernel 前半段）：
+    - 计数：`(1<<32)|count` 打包原子加，一次累计「token 数 + 到达数」；SM0 广播给所有 rank
+    - 写源索引：`sym_buffer.map` 把 token 身份写到目的 rank；`expert_idx/rank` 做专家→rank 映射
+    - **rank 轮转（min-peeling）**：按最少 rank 剩余量剥轮，`__fns` 找第 n 个活跃 rank，负载公平
+    - TMA load→store 接力：从远端 input 缓冲拉进本地 L1 环槽（`l1_empty_count` 管复用、尾块补满）
+    - 与 DeepEP「推」模式对照：拉模式省 permute、天然负载均衡
+  - 📝 笔记：`notes/12` ~ `notes/25`（P8 十三份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
