@@ -1,0 +1,8 @@
+stateDiagram-v2
+    [*] --> 空闲: l1_empty_count 计满
+    空闲 --> 已填充: TMA 拉取到达<br>l1_full_count++
+    已填充 --> 计算中: MMA warp 消费
+    计算中 --> 已写回: epilogue 写 l1_acts
+    已写回 --> 空闲: l1_empty_count++（槽可复用）
+    已写回 --> L2依赖就绪: 翻转 64-bit mask 对应 bit
+    L2依赖就绪 --> [*]: L2 GEMM 等位后消费

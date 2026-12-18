@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant S as 源码 + options
+    participant K as cache_key
+    participant D as 磁盘缓存 root
+    participant C as nvcc/编译器
+    participant T as 临时目录
+    S->>K: ① extra_signature + 编译器版本 + 选项 + post hook + 代码哈希
+    K-->>K: 5 部分 join → digest
+    K->>D: ② 查 <root>/cache/<tag>.<digest>/.committed
+    alt 命中
+        D-->>S: 直接加载产物（hit）
+    else 未命中
+        K->>T: ③ 建临时目录（写在 root 内）
+        T->>C: ④ 调编译器编译
+        C-->>T: 产物文件
+        T->>T: ⑤ write_file_sync(.committed) + fsync
+        T->>D: ⑥ 原子 rename 为正式条目
+        D-->>S: 成功（并发安全：临时目录隔离 + 原子发布）
+    end

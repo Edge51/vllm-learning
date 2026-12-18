@@ -629,6 +629,81 @@ flowchart LR
 
 ---
 
+## 图 23：DeepGEMM grouped GEMM 调度（对应 notes/16 §3，scheduler/gemm.cuh:51-215）
+
+> 🖼 渲染图：![图 23](</slides/diagrams/fig23.png>)
+
+```mermaid
+flowchart TD
+    subgraph T["四种 GemmType"]
+        N["Normal：num_blocks = m_blocks×n_blocks×splitK"]
+        MGC["MGroupedContiguous：<br>offset = grouped_layout[m_block*BLOCK_M]<br>（每行专家 id，块内同专家）"]
+        MGM["MGroupedMasked：<br>offset = current_group_idx（psize 掩码）"]
+        KG["is_k_grouped_contiguous：<br>offset = current_group_idx × shape_dim<br>（group_idx 当 M 偏移）"]
+    end
+    T --> S["get_global_idx → 全局地址"]
+    S --> SW["get_swizzled_block_idx<br>（kNum1DBlocksPerGroup 分组，L2 友好）"]
+    SW --> MAC["kIsMulticastOnA：<br>主维 = n_blocks，次维 = m_blocks"]
+    MAC --> W["每 block 从 0 到 num_blocks 贪心分配"]
+```
+
+> 关键：`grouped_layout` 两种语义 —— **contiguous**（每行专家 id，取块首 `[m_block*BLOCK_M]`
+> 即够，因为同一块必属同一专家）vs **psum**（累计终点）。swizzle 分组是为了 L2 复用。
+
+---
+
+## 图 24：DeepJIT 编译与磁盘缓存（对应 notes/17，runtime.hpp:97-103 / disk.hpp:47-74）
+
+> 🖼 渲染图：![图 24](</slides/diagrams/fig24.png>)
+
+```mermaid
+sequenceDiagram
+    participant S as 源码 + options
+    participant K as cache_key
+    participant D as 磁盘缓存 root
+    participant C as nvcc/编译器
+    participant T as 临时目录
+    S->>K: ① extra_signature + 编译器版本 + 选项 + post hook + 代码哈希
+    K-->>K: 5 部分 join → digest
+    K->>D: ② 查 <root>/cache/<tag>.<digest>/.committed
+    alt 命中
+        D-->>S: 直接加载产物（hit）
+    else 未命中
+        K->>T: ③ 建临时目录（写在 root 内）
+        T->>C: ④ 调编译器编译
+        C-->>T: 产物文件
+        T->>T: ⑤ write_file_sync(.committed) + fsync
+        T->>D: ⑥ 原子 rename 为正式条目
+        D-->>S: 成功（并发安全：临时目录隔离 + 原子发布）
+    end
+```
+
+> 关键：**临时目录写在 root 内 + 先写 `.committed` 标记 + 原子 rename** —— 多进程/多节点
+> 同时编译不会互相踩（各自临时目录），rename 原子性保证读者永远看到完整条目。
+
+---
+
+## 图 25：Mega MoE 环形槽生命周期（对应 notes/24 §3）
+
+> 🖼 渲染图：![图 25](</slides/diagrams/fig25.png>)
+
+```mermaid
+stateDiagram-v2
+    [*] --> 空闲: l1_empty_count 计满
+    空闲 --> 已填充: TMA 拉取到达<br>l1_full_count++
+    已填充 --> 计算中: MMA warp 消费
+    计算中 --> 已写回: epilogue 写 l1_acts
+    已写回 --> 空闲: l1_empty_count++（槽可复用）
+    已写回 --> L2依赖就绪: 翻转 64-bit mask 对应 bit
+    L2依赖就绪 --> [*]: L2 GEMM 等位后消费
+```
+
+> 关键：`l1_full_count`（到达数）与 `l1_empty_count`（复用数）**双计数**分别管
+> 「数据到没到」和「槽能不能复用」；L2 的 K 块依赖由 64-bit mask 的位翻转表示
+> （`red_xor_rel`），round 用完翻转 parity 免清零。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）

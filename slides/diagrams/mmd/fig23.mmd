@@ -1,0 +1,11 @@
+flowchart TD
+    subgraph T["四种 GemmType"]
+        N["Normal：num_blocks = m_blocks×n_blocks×splitK"]
+        MGC["MGroupedContiguous：<br>offset = grouped_layout[m_block*BLOCK_M]<br>（每行专家 id，块内同专家）"]
+        MGM["MGroupedMasked：<br>offset = current_group_idx（psize 掩码）"]
+        KG["is_k_grouped_contiguous：<br>offset = current_group_idx × shape_dim<br>（group_idx 当 M 偏移）"]
+    end
+    T --> S["get_global_idx → 全局地址"]
+    S --> SW["get_swizzled_block_idx<br>（kNum1DBlocksPerGroup 分组，L2 友好）"]
+    SW --> MAC["kIsMulticastOnA：<br>主维 = n_blocks，次维 = m_blocks"]
+    MAC --> W["每 block 从 0 到 num_blocks 贪心分配"]
