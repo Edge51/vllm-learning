@@ -404,9 +404,17 @@ hidden 尺寸独立。notes/71 + notes/78 §4
 驱逐）；mlx-lm 统一内存单机 → 预分配 + offset 就够 + 量化 KV（QuantizedKVCache
 64 组 4-8bit）省内存。notes/79 §4
 
+**95. mlc-llm Engine + Action**：TVM 编译系（模型编译成优化 kernels）；
+`Engine.Create(配置JSON+设备+回调)`；`EngineActionObj.Step(estate)` 把「每步做什么」
+对象化（prefill/decode/draft/jumpforward 各一动作类）。`engine.h:55` + `action.h:32` / notes/80
+
+**96. 四种引擎内核**：函数化（vLLM step）/ 事件（SGLang forward_mode）/ 动作对象
+（mlc-llm EngineAction）/ 异步（TRT-LLM submit/await）；同构的引擎循环、四种表达哲学。
+notes/80 §4
+
 ---
 
-## 附图索引（94 题 → 30 图）
+## 附图索引（96 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -427,6 +435,7 @@ hidden 尺寸独立。notes/71 + notes/78 §4
 | Q87→图17 · Q88→图13 · Q89→图23+2 · Q90→图28 |
 | Q91→图2 · Q92→图28 |
 | Q93→图13 · Q94→图31 |
+| Q95→图31 · Q96→图31 |
 
 
 ## 行号核验记录（第 101-102 轮）

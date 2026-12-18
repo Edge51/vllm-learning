@@ -37,7 +37,8 @@
 | 十四、DeepInfer 生产框架 | 87-90 | notes/72-75 | ⬜×4 |
 | 十五、投机解码实现 | 91-92 | notes/71+78 | ⬜⬜ |
 | 十六、mlx-lm | 93-94 | notes/79 | ⬜⬜ |
-| **合计** | 1-94 | 63 份笔记 + 速测卡 notes/33 | **94 题待复述** |
+| 十七、mlc-llm | 95-96 | notes/80 | ⬜⬜ |
+| **合计** | 1-96 | 64 份笔记 + 速测卡 notes/33 | **96 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
@@ -214,6 +215,8 @@
 | 92 | DeepSpec（训练）和 vLLM spec_decode（推理）怎么分工？draft 的 hidden_size 为什么可以不同？ | notes/71 + notes/78 §4 | 未学 |
 | 93 | mlx-lm 的统一内存对 KV cache 设计意味着什么？`KVCache` 怎么管理？（预分配 + offset） | `mlx_lm/models/cache.py:339-400` / notes/79 | 未学 |
 | 94 | 「内存模型决定设计」怎么理解？mlx-lm 为什么不需要 PagedAttention/RadixCache？ | notes/79 §4 | 未学 |
+| 95 | mlc-llm 的「编译系」定位是什么？EngineAction 抽象解决了什么？ | `cpp/serve/engine.h:55` + `engine_actions/action.h:32` / notes/80 | 未学 |
+| 96 | 四种引擎内核组织是什么？（函数化 vLLM / 事件 SGLang / 动作对象 mlc-llm / 异步 TRT-LLM） | notes/80 §4 | 未学 |
 
 ---
 
