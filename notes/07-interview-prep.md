@@ -53,6 +53,43 @@
 | 20 | 如果 QPS 暴涨，瓶颈在哪？怎么优化？ | 全图 | 未学 |
 | 21 | vLLM 相比其他 serving 框架（TGI/SGLang）的核心优势？ | 全图 | 未学 |
 
+## 五、DeepSeek 算子栈（P8，2026-12 新增 ⭐）
+
+> 问题从 notes/12-18 的费曼检查点提炼。每题都标了源码位置，**复述时对着源码核验**。
+
+| # | 问题 | 源码位置 | 状态 |
+|---|------|---------|------|
+| 22 | MLA 为什么能省 57 倍 KV？对 GQA-8 是几倍？576 这个数怎么来的？ | `deepseek_v2.py` / notes/12 开头 | 未学 |
+| 23 | 为什么 RoPE 必须从 MLA 的压缩路径里拆出来（decoupled RoPE）？ | notes/12 §11-12（deck） | 未学 |
+| 24 | 矩阵吸收是什么？prefill 和 decode 各用哪种形态？为什么？ | notes/12（deck §14） | 未学 |
+| 25 | decode 为什么必须 split-KV？并行度从哪来？combine 用什么公式合并？ | `combine.cu:110-148` / notes/12 §5 | 未学 |
+| 26 | V4.1 的 KV cache 布局（528B fp8 / 288B fp4）和 V4 差在哪？为什么写错不报错？ | `kv_cache_format.h:24,40` / notes/12 §6 | 未学 |
+| 27 | FlashMLA 融合 kernel 是哪五件事？省了什么、没省什么？ | `fused_norm_rope_attn_rope_cast.py` / notes/12 §7 | 未学 |
+| 28 | split-KV 主 kernel 的 3D 网格是什么？REUSE_ROPE 省了什么？ | `splitkv_mla.cuh:1365,990-996` / notes/12 §A | 未学 |
+| 29 | 稀疏 decode 里 top-k 索引怎么变成 TMA 坐标？valid mask 怎么用？ | `kernel.cuh:570-584` / notes/12 §B | 未学 |
+| 30 | sm90 dense 和 sm100 sparse 的并行度来源分别是什么？ | notes/12 §B6 对照表 | 未学 |
+| 31 | DeepSelect 为什么能流式做 TopK？阈值为什么单调？随机块序解决什么？ | `DeepSelect-deep-dive.md` / notes/13 §1 | 未学 |
+| 32 | `distort` 怎么把 IEEE 浮点序变成无符号整数序？ | `bit_utils.cuh:53-90` / notes/13 §4 | 未学 |
+| 33 | 16 个元素怎么用 4 条 PTX 变成 hit_mask？`eq_quota` 解决什么问题？ | `common_parts.cuh:1413-1428,482-504` / notes/13 §4-5 | 未学 |
+| 34 | DSA 第一段为什么只对候选块算 QK^T？输出布局怎么让 DeepSelect 零搬运消费？ | `sm100_sparse_mqa_logits.cuh:617-632` / notes/14 | 未学 |
+| 35 | DeepEP dispatch 为什么分 notify / dispatch 两种 warp？去重为什么必要？ | `dispatch.cuh:78-232` / notes/15 §3 | 未学 |
+| 36 | `defer_epilogue` + `EventOverlap` 怎么实现「计算不等通信」？ | `ep.py:623-636` / notes/15 §4 | 未学 |
+| 37 | grouped GEMM 的 `grouped_layout` 两种语义是什么？为什么取块首专家 id 就够？ | `scheduler/gemm.cuh:167-195` / notes/16 §3 | 未学 |
+| 38 | DeepJIT 的 cache key 有哪 5 部分？磁盘缓存怎么保证并发安全？ | `runtime.hpp:97-103` / `disk.hpp:47-74` / notes/17 | 未学 |
+| 39 | TileKernels 三文件结构各管什么？给 DCU 加后端要改哪些？ | `topk_gate_{kernel,cuda,asc}.py` / notes/18 | 未学 |
+| 40 | mHC 为什么用 Sinkhorn 而不是 softmax？ | `tile_kernels/mhc/` / notes/18 §3 | 未学 |
+
+## 六、Ascend 与 CANN（P6，2026-12 新增 🔧）
+
+| # | 问题 | 源码位置 | 状态 |
+|---|------|---------|------|
+| 41 | CANN 算子的 host/device 两侧各做什么？TilingData 的 8 字段是什么？ | `engram_fused_weight_tiling_arch35.h:56-65` / notes/19 | 未学 |
+| 42 | `UB_BYTES_PER_ELEMENT=16` 怎么推出来的？持久核头尾循环为什么不同？ | `tiling_arch35.cpp:151-198` / notes/19 | 未学 |
+| 43 | vllm-ascend 怎么被 vLLM 加载？`register()` 返回什么？`PrivateUse1` 是什么？ | `__init__.py:72-75` / `platform.py:240` / notes/20 | 未学 |
+| 44 | attention backend 按什么查表？四种组合各对应什么？ | `platform.py:492-542` / notes/20 §2.3 | 未学 |
+| 45 | NPU MLA decode 的四条路是什么？「移植 FlashMLA」移植了什么、没移植什么？ | `mla_v1.py:534-567` / notes/21 §5 | 未学 |
+| 46 | NPU FlashMLA 的 TND/NTD 布局和 GPU 版差在哪？ | `flashmla.py:339-358` / notes/21 §5 | 未学 |
+
 ---
 
 ## 复述记录区
