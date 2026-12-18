@@ -484,7 +484,13 @@ third_party/vllm-cloud-main/
     - Scheduler：1D 块索引 swizzle 成 (m_block,n_block)（L2 友好）；`grouped_layout[m_block*BLOCK_M]` 取块专家 id
     - kernel：TMA load warp + utcmma MMA warp + 计算 warpgroup；SF TMA 先发与 A/B 重叠
     - vLLM：ep_scatter 两次 Triton kernel 做 permute（M 对齐 + inv_perm），两次 grouped GEMM（gate/up + down），unpermute 加权累加
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md` + `notes/16-grouped-gemm-moe.md`
+  - **DeepJIT 运行时编译底座**（2026-12-18 晚，工程底座）：
+    - compile → 5 部分 cache key（extra_signature + 编译器版本 + 选项 + post hook + 代码含 include 递归哈希）→ 内存/磁盘两级缓存
+    - parser 只跟踪 include_prefixes 匹配的头文件（如 deep_ep/），改头文件自动失效
+    - 磁盘缓存：临时目录 + fsync + 原子 rename + `.committed` 标记，多进程/多节点安全共享
+    - CUDA backend：nvcc --cubin → cuLibraryLoadData → cuLaunchKernelEx（cooperative/cluster/PDL attribute）
+    - DeepEP/DeepGEMM 集成：外部 include（NCCL）放 nvcc_flags 参与 key，自家 include 由 parser 跟踪
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md` + `notes/16-grouped-gemm-moe.md` + `notes/17-deepjit-runtime.md`
 
 ### 待学（按 deck 顺序）
 
@@ -495,7 +501,7 @@ third_party/vllm-cloud-main/
 | 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | ✅ 2026-12-18：全链路三份笔记闭环（① DeepGEMM 稀疏 logits notes/14 → ② DeepSelect top-k notes/13 → ③ FlashMLA 稀疏 decode notes/12 §B） |
 | 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | ✅ 2026-12-18：DeepEP dispatch/combine + 异步重叠（notes/15）+ DeepGEMM grouped GEMM（notes/16）；FP8 kernel 内部细节待学 |
 | 5 | 通信重叠 | DeepEP | ✅ 2026-12-18：defer_epilogue + EventOverlap + PDL + DBO ubatch 流水（notes/15 §4-5） |
-| 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | 待学 |
+| 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | ✅ 2026-12-18：DeepJIT 工程底座（notes/17）；Engram / mHC / TileKernels 待学 |
 | 7 | 海光移植 | vllm-ascend / DeepEp-Ascend | 待学 |
 
 ### 🗣 费曼检查点（P8）
