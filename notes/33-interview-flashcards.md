@@ -346,9 +346,19 @@ PyTorch（灵活调试、新模型落地快，paging 层完整）；同一模型
 可预测性**；adapter 分区根 + KVBlockLifecycle（引用计数 + 叶子驱逐）。
 `paging/block_trie/trie.py:128-261` / notes/52
 
+**81. TRT-LLM attention 后端**：`get_attention_backend(名字)` 按字符串分派
+VANILLA/TRTLLM/FLASHINFER，每后端有 dense/sparse 变体；**延迟导入**防循环依赖；
+`Attention` 类组合后端（RoPE fusion/output gate 是后端能力开关）。
+`backends/utils.py:37-64` + `attention.py:538,799,808` / notes/69
+
+**82. 五框架引擎外壳**：vLLM=EngineCore.step（同步循环）→ SGLang=事件循环+forward_mode
+→ llama.cpp=无（用户组 batch）→ lmdeploy=TurboMind/PyTorch 双引擎 → TRT-LLM=
+**GenerationExecutor(ABC) + submit/await（异步生成器）**；旧 executor 路径已成 compat shim。
+`engine_client/executor.py:80-114` / notes/69 §3
+
 ---
 
-## 附图索引（80 题 → 30 图）
+## 附图索引（82 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -363,6 +373,7 @@ PyTorch（灵活调试、新模型落地快，paging 层完整）；同一模型
 | Q75→图17+29 · Q76→图17+29+21 |
 | Q77→图12 · Q78→图12+6 |
 | Q79→图28 · Q80→图27+13 |
+| Q81→图28 · Q82→图31 |
 
 
 ## 行号核验记录（第 101-102 轮）
