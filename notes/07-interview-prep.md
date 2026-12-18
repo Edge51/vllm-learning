@@ -139,7 +139,7 @@
 | # | 问题 | 源码位置 | 状态 |
 |---|------|---------|------|
 | 41 | CANN 算子的 host/device 两侧各做什么？TilingData 的 8 字段是什么？ | `engram_fused_weight_tiling_arch35.h:56-65` / notes/19 | 未学 |
-| 42 | `UB_BYTES_PER_ELEMENT=16` 怎么推出来的？持久核头尾循环为什么不同？ | `tiling_arch35.cpp:151-198` / notes/19 | 未学 |
+| 42 | `UB_BYTES_PER_ELEMENT=16` 怎么推出来的？持久核头尾循环为什么不同？ | `engram_fused_weight_tiling_arch35.cpp:151-198` / notes/19 | 未学 |
 | 43 | vllm-ascend 怎么被 vLLM 加载？`register()` 返回什么？`PrivateUse1` 是什么？ | `__init__.py:72-75` / `platform.py:240` / notes/20 | 未学 |
 | 44 | attention backend 按什么查表？四种组合各对应什么？ | `platform.py:492-542` / notes/20 §2.3 | 未学 |
 | 45 | NPU MLA decode 的四条路是什么？「移植 FlashMLA」移植了什么、没移植什么？ | `mla_v1.py:534-567` / notes/21 §5 | 未学 |

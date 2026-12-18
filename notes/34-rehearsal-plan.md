@@ -84,7 +84,7 @@
 
 ### Day 9：CANN 与 NPU（Q41-46）
 - 读：notes/19 + notes/20 + notes/21
-- 源码：`engram_fused_weight_tiling_arch35.h:56-65`、`tiling_arch35.cpp:151-198`、`platform.py:492-542`、`mla_v1.py:534-567`、`flashmla.py:339-358`
+- 源码：`engram_fused_weight_tiling_arch35.h:56-65`、`engram_fused_weight_tiling_arch35.cpp:151-198`、`platform.py:492-542`、`mla_v1.py:534-567`、`flashmla.py:339-358`
 - 复述：Q41 CANN 结构 / Q42 UB 预算 / Q43 插件加载 / Q44 attention 查表 / Q45 NPU MLA 四路 / Q46 TND/NTD
 
 ### Day 10：Mega MoE 上层（Q47-50）

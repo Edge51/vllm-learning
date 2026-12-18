@@ -180,7 +180,7 @@ tailBlockFactor/perCoreTailElem/tailCoreTailElem/usedCoreNums。
 
 **42. UB 预算 16B/元素**：x1/x2 双缓冲 bf16（2×2×2B）+ y 双缓冲 f32（2×4B）= 16B；
 `blockSize=(ubSize-256)/16`。持久核头核/尾核循环次数不同（尾核分剩余元素）。
-`tiling_arch35.cpp:151-198`
+`engram_fused_weight_tiling_arch35.cpp:151-198`
 
 **43. vllm-ascend 加载**：`entry_points` 的 `vllm.platform_plugins` → `register()`
 返回 `"vllm_ascend.platform.NPUPlatform"`；`_ensure_global_patch()` 让全局 patch 走 plugin

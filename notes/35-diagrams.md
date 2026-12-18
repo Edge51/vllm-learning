@@ -541,7 +541,7 @@ sequenceDiagram
 
 ---
 
-## 图 20：CANN host tiling → device kernel（对应 notes/19，tiling_arch35.cpp:151-198）
+## 图 20：CANN host tiling → device kernel（对应 notes/19，engram_fused_weight_tiling_arch35.cpp:151-198）
 
 > 🖼 渲染图：![图 20](</slides/diagrams/fig20.png>)
 
