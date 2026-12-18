@@ -365,6 +365,12 @@ PyTorch（灵活调试、新模型落地快，paging 层完整）；同一模型
 | Q79→图28 · Q80→图27+13 |
 
 
+## 行号核验记录（第 101 轮）
+
+> Q62-80 的 19 处源码行号引用全部回源码验证：类/函数名与行号内容一致
+> （radix_cache.py:361 类定义 / :450 match_prefix；deep_gemm.py:435 RunnerCore /
+> :370 QuantInfo；fp8.py:86 方案 / :125 block-dynamic；trie.py:128 BlockTrie 等）。
+
 ## 使用建议
 
 1. **先自己讲**（1 分钟），再对照本卡；漏 2 个以上要点 = 该题重读源码
