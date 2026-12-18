@@ -471,7 +471,14 @@ third_party/vllm-cloud-main/
     - metadata kernel 先建调度（KVSplitHeader/KVBlockInfo/ScheduleEntry + 按 split 数负载均衡）
     - 输出列映射 `(q_slot_base+q_slot_offset)*SPARSE_BLOCK_KV + token_in_kv_block` 即 DeepSelect 输入
     - vLLM：candidate-source 层发布候选块，indexer 层共享调度（sparse_indexer.py:3-11,38-60）
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md`
+  - **DeepEP EP 通信**（2026-12-18 晚，MoE 通信层）：
+    - V2.5 buffer 家族：EPBuffer（dispatch/combine）/ EngramBuffer / PPBuffer / BucketBuffer
+    - dispatch kernel 双 warp 角色：notify（全 grid 归约每 rank/专家 token 数 + gin.put 通知对端）
+      + dispatch（TMA load + top-k 去重 + slot 分配 + NVLink tma_store / RDMA gin.put）
+    - `src_token_global_idx` 元数据让 combine 还原；NCCL Gin 设备侧通信 + DeepJIT 运行时编译
+    - 异步重叠：`defer_epilogue` + `EventOverlap` + PDL，计算流不等通信流
+    - vLLM 接线：deepep_v2.py（prepare_async/finalize_async + do_expand + num_max_tokens 取 2 幂防 JIT 风暴）
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md`
 
 ### 待学（按 deck 顺序）
 
@@ -480,8 +487,8 @@ third_party/vllm-cloud-main/
 | 1 | MLA 结构 + 矩阵吸收 | vllm `deepseek_v2.py` | deck 已写，源码待核 |
 | 2 | FlashMLA decode 路径 | FlashMLA | ✅ 2026-12-18/19（含 split-KV 主 kernel + 稀疏 decode + DeepGEMM 衔接） |
 | 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | ✅ 2026-12-18：全链路三份笔记闭环（① DeepGEMM 稀疏 logits notes/14 → ② DeepSelect top-k notes/13 → ③ FlashMLA 稀疏 decode notes/12 §B） |
-| 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | 待学 |
-| 5 | 通信重叠 | DeepEP | 待学 |
+| 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | ✅ 2026-12-18：DeepEP dispatch/combine + 异步重叠 + vLLM 接线（notes/15）；grouped GEMM / FP8 kernel 内部待学 |
+| 5 | 通信重叠 | DeepEP | ✅ 2026-12-18：defer_epilogue + EventOverlap + PDL + DBO ubatch 流水（notes/15 §4-5） |
 | 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | 待学 |
 | 7 | 海光移植 | vllm-ascend / DeepEp-Ascend | 待学 |
 
