@@ -8,6 +8,8 @@
 
 ---
 
+> 🖼 配图：[图 6](35-diagrams.md)（三架构 MMA）
+
 ## 0. 一句话结论
 
 SM90 没有 TMEM/utcmma，用 **WGMMA**（warpgroup MMA）。Mega MoE 在 SM90 上的关键技巧是

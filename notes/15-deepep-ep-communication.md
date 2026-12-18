@@ -7,6 +7,8 @@
 
 ---
 
+> 🖼 配图：[图 9](35-diagrams.md)（推 vs 拉）、[图 19](35-diagrams.md)（DeepEP dispatch 时序）
+
 ## 0. 一句话结论
 
 DeepEP 把「一个 token 按 top-k 路由到不同 rank 的专家」这件事拆成两个 kernel：

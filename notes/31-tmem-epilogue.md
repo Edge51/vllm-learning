@@ -10,6 +10,8 @@
 
 ---
 
+> 🖼 配图：[图 5](35-diagrams.md)（TMEM/tcgen05）
+
 ## 0. 一句话结论
 
 MMA 结果在 TMEM 里，epilogue 用 **`tcgen05.ld`**（TMEM → 寄存器）读出来再处理。

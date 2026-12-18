@@ -8,6 +8,8 @@
 
 ---
 
+> 🖼 配图：[图 14](35-diagrams.md)（EP 组关系）、[图 18](35-diagrams.md)（TP Column/Row）、[图 21](35-diagrams.md)（PP 1F1B）
+
 ## 0. 知识地图总览（2026-08-05 记录）
 
 ### 分层结构

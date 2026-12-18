@@ -10,6 +10,8 @@
 
 ---
 
+> 🖼 配图：[图 5](35-diagrams.md)（TMEM/tcgen05）、[图 6](35-diagrams.md)（三架构 MMA）
+
 ## 0. 一句话结论
 
 SM100 的 MMA 是 **`tcgen05.mma`**（tensor core gen5）：A/B 通过 64-bit smem 描述符引用

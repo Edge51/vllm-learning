@@ -9,6 +9,8 @@
 
 ---
 
+> 🖼 配图：[图 5](35-diagrams.md)（TMEM/tcgen05）、[图 10](35-diagrams.md)（描述符位域）
+
 ## 0. 一句话结论
 
 TMEM（tensor memory）是 SM100 的片上累加器阵列（128 DP × 512 COL × 32bit），

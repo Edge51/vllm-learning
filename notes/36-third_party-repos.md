@@ -1,8 +1,7 @@
 # third_party 仓库清单与版本
 
 > 更新于 2026-12-19。third_party/ 全部以 git submodule 方式跟踪。
-> 新添加的竞品仓库均为 **shallow clone（depth=1，跟踪默认分支最新代码）**，
-> 需要完整历史时执行 `git -C third_party/<name> fetch --unshallow`。
+> 所有仓库均为**完整深克隆**（完整历史 + 全部分支 + tags），可直接 `git log`/`git blame`/查 tag。
 
 ## vLLM 生态（固定 0.34 配套版本分支）
 

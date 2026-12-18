@@ -7,6 +7,8 @@
 
 ---
 
+> 🖼 配图：[图 8](35-diagrams.md)（DeepSelect 阈值演进）
+
 ## 0. 一句话结论
 
 DeepSelect 不是「一次排完」，而是**维护一个 top-k 阈值 T，流式扫过输入、只留下可能进 top-k 的候选，

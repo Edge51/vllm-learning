@@ -1,5 +1,7 @@
 # Phase 0: vLLM 请求处理流程
 
+> 🖼 配图：[图 13](35-diagrams.md)（PagedAttention 映射）、[图 17](35-diagrams.md)（EngineCore.step）
+
 ```mermaid
 flowchart LR
     A["HTTP 请求<br>（包含 tools）"] --> B["jinja 渲染<br>（tools → prompt 模板）"]

@@ -9,6 +9,8 @@
 
 ---
 
+> 🖼 配图：[图 4](35-diagrams.md)（Mega MoE 数据流）
+
 ## 0. 一句话结论
 
 Mega MoE 是 DeepSeek V4/V4.1 的 MoE 终极形态：**不再「DeepEP 通信 → permute → 两次

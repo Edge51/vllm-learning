@@ -8,6 +8,8 @@
 
 ---
 
+> 🖼 配图：[图 11](35-diagrams.md)（CUDA→Ascend 映射）
+
 ## 0. 一句话结论
 
 NPU 上的 MLA decode 有**四条路**：FlashMLA（外部 Ascend wheel）、QuantFlashMLA（FP8 版）、

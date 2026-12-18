@@ -7,6 +7,8 @@
 
 ---
 
+> 🖼 配图：[图 23](35-diagrams.md)（grouped GEMM 调度）
+
 ## 0. 一句话结论
 
 MoE 的专家计算 = 一个 `[M,K] @ [G,N,K].mT` 的 **M-grouped GEMM**：M 行 token 已经按专家排好

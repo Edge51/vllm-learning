@@ -8,6 +8,8 @@
 
 ---
 
+> 🖼 配图：[图 7](35-diagrams.md)（vLLM-Ascend 插件）
+
 ## 0. 一句话结论
 
 vllm-ascend 是 vLLM 的**硬件插件**：通过 `entry_points` 注册 `NPUPlatform`（platform 接口实现）

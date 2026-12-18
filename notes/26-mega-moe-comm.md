@@ -10,6 +10,8 @@
 
 ---
 
+> 🖼 配图：[图 15](35-diagrams.md)（grid_sync 标签翻转）、[图 16](35-diagrams.md)（nvlink_barrier 相位）
+
 ## 0. 一句话结论
 
 Mega MoE 的「EP 通信」不需要 NCCL 集合通信：每个 rank 用 **symm_mem 分配一块对称内存**

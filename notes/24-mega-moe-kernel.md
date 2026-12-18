@@ -9,6 +9,8 @@
 
 ---
 
+> 🖼 配图：[图 25](35-diagrams.md)（环形槽生命周期）
+
 ## 0. 一句话结论
 
 Mega MoE kernel 是**一台完整的 MoE 流水线工厂**：dispatch warp 做 EP 通信、TMA warp 搬

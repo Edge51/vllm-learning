@@ -8,6 +8,8 @@
 
 ---
 
+> 🖼 配图：[图 20](35-diagrams.md)（CANN tiling 流程）
+
 ## 0. 一句话结论
 
 一个 CANN 算子 = **host 侧 tiling（算好每核分多少元素、核数、UB 循环次数）+ device 侧

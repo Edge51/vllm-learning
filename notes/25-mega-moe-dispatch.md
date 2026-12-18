@@ -9,6 +9,8 @@
 
 ---
 
+> 🖼 配图：[图 9](35-diagrams.md)（推 vs 拉）
+
 ## 0. 一句话结论
 
 Dispatch warp 做的是 **EP all-to-all 的「拉」模式**：每个 rank 先把「我要给谁多少 token」

@@ -6,6 +6,8 @@
 
 ---
 
+> 🖼 配图：[图 1](35-diagrams.md)（MLA 结构）、[图 2](35-diagrams.md)（split-KV 流水）、[图 12](35-diagrams.md)（KV 布局）、[图 22](35-diagrams.md)（REUSE_ROPE）
+
 ## 0. 一句话结论
 
 FlashMLA 对外暴露 **4 个 forward 算子 + 2 个融合算子**（`api.cpp`），decode 路径的核心技巧是

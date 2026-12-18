@@ -10,6 +10,8 @@
 
 ---
 
+> 🖼 配图：[图 10](35-diagrams.md)（描述符位域）
+
 ## 0. 一句话结论
 
 WGMMA 是**异步的 warpgroup 级 MMA**：发指令后不等结果，靠 `wgmma.commit_group` 把
