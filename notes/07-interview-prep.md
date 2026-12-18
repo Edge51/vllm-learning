@@ -34,6 +34,7 @@
 3. 47-61（Mega MoE + MMA 底层）最后 —— 最深，也最加分
 4. 19-21（开放题）穿插，作为综合检验
 5. **每题复述后对照 `notes/33-interview-flashcards.md`（Answer Key）检查漏点**
+6. **节奏参考 [`notes/34-rehearsal-plan.md`](34-rehearsal-plan.md)（14 天 × 61 题冲刺计划）**
 
 ---
 
