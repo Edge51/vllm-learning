@@ -28,7 +28,12 @@ experiments/   # 深入实验
 
 - 路线图：[notes/LEARNING_ROADMAP.md](notes/LEARNING_ROADMAP.md)
 - 入口：[notes/START-HERE.md](notes/START-HERE.md)
-- 面试清单：[notes/07-interview-prep.md](notes/07-interview-prep.md)
-- 速测卡：[notes/33-interview-flashcards.md](notes/33-interview-flashcards.md)
-- 图解集：[notes/35-diagrams.md](notes/35-diagrams.md)（画廊：`slides/diagrams/index.html`）
-- 复述计划：[notes/34-rehearsal-plan.md](notes/34-rehearsal-plan.md)
+- 面试清单：[notes/07-interview-prep.md](notes/07-interview-prep.md)（98 题 + 双维度导航 + 复述记录区）
+- 速测卡：[notes/33-interview-flashcards.md](notes/33-interview-flashcards.md)（98 题 Answer Key + 附图索引）
+- 深度自测：[notes/82-feynman-selfcheck.md](notes/82-feynman-selfcheck.md)（315 费曼检查点，考理解）
+- 复述计划：[notes/34-rehearsal-plan.md](notes/34-rehearsal-plan.md)（15 天 + 学习包）
+- 间隔复习：[notes/83-spaced-repetition.md](notes/83-spaced-repetition.md)（1/3/7/14/30 天）
+- 毕业验收：[notes/84-graduation-checklist.md](notes/84-graduation-checklist.md)（三级 + 5 实验）
+- 图解集：[notes/35-diagrams.md](notes/35-diagrams.md)（35 图；画廊：`slides/diagrams/index.html`）
+- 学习包：notes/54-67, 77（Day 1-14 + 14b，零跳转）
+- 自检工具：[examples/verify_refs.py](examples/verify_refs.py)（行号漂移检测）
