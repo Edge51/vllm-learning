@@ -1,19 +1,22 @@
-flowchart LR
+flowchart TD
     subgraph SM90["SM90 Hopper（WGMMA）"]
-        A1["累加器：寄存器 float accum[]"]
-        A2["A/B：GmmaDescriptor（64-bit）"]
-        A3["scale：smem 描述符 / 寄存器（RS）"]
-        A4["完成：commit_group + wait_group N"]
+        direction TB
+        A1["累加器：寄存器<br>float accum[]"]
+        A2["A/B：GmmaDescriptor<br>64-bit"]
+        A3["scale：smem 描述符 / 寄存器"]
+        A4["完成：commit_group<br>+ wait_group N"]
     end
     subgraph SM100["SM100 数据中心 Blackwell（tcgen05）"]
+        direction TB
         B1["累加器：TMEM 列"]
         B2["A/B：UMMA SmemDescriptor"]
-        B3["scale：TMEM 专用列（UTCCP 拷入）"]
-        B4["完成：tcgen05.commit → mbarrier 自动到达"]
+        B3["scale：TMEM 专用列<br>（UTCCP 拷入）"]
+        B4["完成：tcgen05.commit<br>→ mbarrier 自动到达"]
     end
     subgraph SM120["SM120 消费级 Blackwell（mma.sync）"]
-        C1["累加器：寄存器 float d[4]"]
+        direction TB
+        C1["累加器：寄存器<br>float d[4]"]
         C2["tile：16×8×K"]
-        C3["scale：寄存器 scale_vec 1X/2X"]
+        C3["scale：寄存器<br>scale_vec 1X/2X"]
         C4["完成：同步指令"]
     end
