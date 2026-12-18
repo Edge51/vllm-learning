@@ -28,7 +28,7 @@
 
 ## 📚 学习材料总览（2026-12-19 更新）
 
-**全部材料 = 49 篇配图笔记 + 92 题面试清单 + 30 张图 + 7 篇复述范本 + 15 天计划 + 数字速查单**
+**全部材料 = 62 篇配图笔记 + 92 题面试清单 + 33 张图 + 7 篇复述范本 + 15 天计划 + 数字速查单**
 
 ### 笔记索引（按学习顺序）
 
@@ -74,7 +74,7 @@
 |---|---|
 | [33-interview-flashcards](33-interview-flashcards.md) | **90 题 Answer Key**（复述后对照检查） |
 | [34-rehearsal-plan](34-rehearsal-plan.md) | **15 天 × 74 题复述计划**（每天读什么讲什么） |
-| [35-diagrams](35-diagrams.md) | **30 张图**（PNG + Mermaid 源码；画廊在 `slides/diagrams/index.html`） |
+| [35-diagrams](35-diagrams.md) | **33 张图**（PNG + Mermaid 源码；画廊在 `slides/diagrams/index.html`） |
 | 07 复述记录区 | 每题复述写这里（一句话回答 + 卡点） |
 | [49-number-cheatsheet](49-number-cheatsheet.md) | 面试关键数字速查（一页浓缩，临场扫） |
 | [53-mock-interview](53-mock-interview.md) | 模拟面试套装（3 轮 × 5 题 + 评分卡） |
