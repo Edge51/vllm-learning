@@ -120,7 +120,7 @@ V4 是「page 数据行在前、scale 行在后」（584B）。字节数没变 �
 省的是中间结果 HBM 往返（不是 FLOPs）。`fused_norm_rope_attn_rope_cast.py`
 
 **28. split-KV 主 kernel**：3D 网格 `(num_m_block, h_k, num_sm_parts)`；REUSE_ROPE 把 Q 的
-RoPE 64 维预取进寄存器 rQ8，sP1 别名 sQ 第 8 tile，省 8KB smem。`splitkv_mla.cuh:1365,990-996`
+RoPE 64 维预取进寄存器 rQ8，sP1 别名 sQ 第 8 tile，省 8KB smem。`legacy/sm90/decode/dense/splitkv_mla.cuh:1365,990-996`
 
 **29. top-k 索引→TMA 坐标**：索引 = `block_idx * block_size + offset`；warp7（索引转换，
 现在 `kernel.cuh:638+`）用 `cur_idx / block_size`、`cur_idx % block_size` 拆出 block 和块内

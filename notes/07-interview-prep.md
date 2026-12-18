@@ -120,7 +120,7 @@
 | 25 | decode 为什么必须 split-KV？并行度从哪来？combine 用什么公式合并？ | `combine.cu:110-148` / notes/12 §5 | 未学 |
 | 26 | V4.1 的 KV cache 布局（528B fp8 / 288B fp4）和 V4 差在哪？为什么写错不报错？ | `kv_cache_format.h:24,40` / notes/12 §6 | 未学 |
 | 27 | FlashMLA 融合 kernel 是哪五件事？省了什么、没省什么？ | `fused_norm_rope_attn_rope_cast.py` / notes/12 §7 | 未学 |
-| 28 | split-KV 主 kernel 的 3D 网格是什么？REUSE_ROPE 省了什么？ | `splitkv_mla.cuh:1365,990-996` / notes/12 §A | 未学 |
+| 28 | split-KV 主 kernel 的 3D 网格是什么？REUSE_ROPE 省了什么？ | `legacy/sm90/decode/dense/splitkv_mla.cuh:1365,990-996` / notes/12 §A | 未学 |
 | 29 | 稀疏 decode 里 top-k 索引怎么变成 TMA 坐标？valid mask 怎么用？ | `kernel.cuh:570-584` / notes/12 §B | 未学 |
 | 30 | sm90 dense 和 sm100 sparse 的并行度来源分别是什么？ | notes/12 §B6 对照表 | 未学 |
 | 31 | DeepSelect 为什么能流式做 TopK？阈值为什么单调？随机块序解决什么？ | `DeepSelect-deep-dive.md` / notes/13 §1 | 未学 |
