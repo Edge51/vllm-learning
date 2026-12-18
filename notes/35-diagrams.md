@@ -794,7 +794,7 @@ mindmap
       投机解码
         DSpark / DFlash / Eagle3
     材料体系
-      61 篇配图笔记
+      66 篇配图笔记
       92 题面试清单
       35 张图
       7 篇范本
@@ -1047,7 +1047,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     subgraph 学["📖 学"]
-        A1["读笔记+图<br>（61 篇配图笔记 / 35 图）"]
+        A1["读笔记+图<br>（66 篇配图笔记 / 35 图）"]
         A2["开源码对照<br>（行号核验过）"]
     end
     subgraph 练["✍️ 练"]
