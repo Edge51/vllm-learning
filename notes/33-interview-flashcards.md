@@ -387,9 +387,18 @@ v41f_wv_o_proj/v41f_qkv_lora（依赖 num_sms 分派）。`runtime_config.py:58-
 DSpark 投机 + 异步调度 + SWA replay + batch-invariant 的组装；「从算子到系统」最后一跳。
 notes/72 §2
 
+**91. vLLM spec_decode**：`DraftModelSpeculator`（propose：draft 猜 N token，
+复用 target attn metadata，hidden_size 可不同）+ `RejectionSampler`（拒绝采样
+`min(1,p_t/p_d)` 保分布，早停 `c_i=p_i/p_{i-1}`）。
+`speculator.py:151` + `rejection_sampler.py:152` / notes/78
+
+**92. 训练/推理分工**：DeepSpec 训练 draft（DSpark/DFlash/Eagle3 checkpoint）→
+vLLM `speculative_config` 加载 + propose/verify；draft 是「小模型猜大模型」，
+hidden 尺寸独立。notes/71 + notes/78 §4
+
 ---
 
-## 附图索引（90 题 → 30 图）
+## 附图索引（92 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -408,6 +417,7 @@ notes/72 §2
 | Q83→图31+27+13 · Q84→图31 |
 | Q85→图2 · Q86→图28 |
 | Q87→图17 · Q88→图13 · Q89→图23+2 · Q90→图28 |
+| Q91→图2 · Q92→图28 |
 
 
 ## 行号核验记录（第 101-102 轮）
