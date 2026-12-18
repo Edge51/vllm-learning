@@ -277,6 +277,82 @@ flowchart LR
 
 ---
 
+## 图 12：KV cache 字节布局（对应 notes/12 §6，kv_cache_format.h:5-44）
+
+```mermaid
+flowchart LR
+    subgraph V41["V4.1 fp8：528 B/token（交错 interleaved）"]
+        A1["512 B fp8 e4m3<br>（NoPE 448 + RoPE 64，全量化）"] --> A2["16 B scale ue8m0<br>（每 32 维一个）"]
+        A1 -.->|"每 token 自带 scale → 相邻 token 相距 528B"| A2
+    end
+    subgraph V4["V4 fp8：584 B/token（非交错）"]
+        B1["448 B fp8 NoPE"] --> B2["64 B bf16 RoPE（不量化）"]
+        B2 --> B3["8 B scale（7+1 pad）"]
+    end
+    subgraph V32["V3.2 fp8：656 B/token"]
+        C1["512 B fp8 NoPE"] --> C2["16 B fp32 scale ×4"] --> C3["128 B bf16 RoPE"]
+    end
+    subgraph V41F4["V4.1 fp4（extra cache）：288 B/token"]
+        D1["256 B e2m1 fp4"] --> D2["32 B e4m3 scale"]
+    end
+```
+
+> 关键：**V4.1 是「数据行 + scale 行交错」**（每 token 自带 scale），V3.2/V4 是「page 的数据行在前、
+> 所有 scale 行在后」—— 字节数没变但布局不同，旧布局写进新 kernel **不会报错、只会被误读**
+> （kv_cache_format.h:12-13）。
+
+---
+
+## 图 13：PagedAttention 逻辑块 → 物理块映射（对应 P2）
+
+```mermaid
+flowchart LR
+    subgraph 逻辑["逻辑视角（每个请求）"]
+        L["seq 逻辑块 0,1,2,3（连续下标）"]
+    end
+    subgraph 映射["block table（逻辑→物理）"]
+        T["req_blocks: [物理块号列表]"]
+    end
+    subgraph 物理["物理 KV 池（共享）"]
+        P0["物理块 5"]
+        P1["物理块 2"]
+        P2["物理块 7"]
+        P3["物理块 9"]
+    end
+    L --> T
+    T --> P0
+    T --> P1
+    T --> P2
+    T --> P3
+    R1["请求 A 和 B 共享同一物理块<br>（prefix cache：ref_cnt++）"] -.-> P2
+```
+
+---
+
+## 图 14：EP 分布式组关系（对应 Q10 / notes/05）
+
+```mermaid
+flowchart TD
+    subgraph 世界["8 卡示例"]
+        G0["TP组0<br>卡0 卡1"]
+        G1["TP组1<br>卡2 卡3"]
+        G2["TP组2<br>卡4 卡5"]
+        G3["TP组3<br>卡6 卡7"]
+    end
+    G0 -.->|"PP 组：TP组0→1→2→3（流水）"| G1
+    G1 -.->|"PP 组"| G2
+    G2 -.->|"PP 组"| G3
+    G0 -.->|"DP/EP 组：每组同号卡"| G1
+    G1 -.->|"DP/EP 组"| G2
+    G2 -.->|"DP/EP 组"| G3
+```
+
+> 5D 并行 = TP × PP × DP × EP × CP 的 **ProcessGroup 集合**；同一张卡同时属于多个组
+> （TP 组内通信 + PP 组间流水 + EP 组 all-to-all），组由 `initialize_model_parallel` 建立
+> （parallel_state.py:2085）。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）
