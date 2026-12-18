@@ -765,36 +765,44 @@ flowchart TD
 
 ---
 
-## 图 28：学习项目全景（3 框架 × 材料体系）
+## 图 28：学习项目全景（6+ 框架 × 材料体系）
 
 > 🖼 渲染图：![图 28](</slides/diagrams/fig28.png>)
 
 ```mermaid
 mindmap
-  root((vLLM 学习项目))
+  root((推理框架学习项目))
     框架线
       vLLM 主线
-        P0-P4 请求流/调度/function call
-        P5 分布式推理
+        P0-P5 请求流/调度/分布式
         P7 面试
       DeepSeek 算子栈 P8
         FlashMLA / DSA / DeepEP
         DeepGEMM / DeepJIT
         Mega MoE + MMA 底层
       Ascend P6
-        CANN 算子 / vllm-ascend 插件
-        NPU MLA / FIA
+        CANN / vllm-ascend 插件
+        NPU MLA / FIA / mxllm
       SGLang
-        RadixCache / 调度 / KV 生命周期
+        RadixCache / 调度 / KV 生命周期 / MoE
+      llama.cpp + lmdeploy
+        GGML / BlockTrie
+      TensorRT-LLM
+        attention 后端 / executor ABC
+      DeepInfer
+        异步调度 / SWA replay / batch-invariant
+      投机解码
+        DSpark / DFlash / Eagle3
     材料体系
-      39 篇配图笔记
+      61 篇配图笔记
       90 题面试清单
-      29 张图
+      32 张图
       7 篇范本
       15 天计划
     核心概念
       前缀缓存
         块哈希 vLLM
+        块树 lmdeploy
         基数树 SGLang
       KV cache 布局
       MMA 三架构
@@ -804,8 +812,10 @@ mindmap
       复述待你
 ```
 
-> 读法：上部分是学习范围（3 框架 + Ascend），左下是材料体系，右下是贯穿的核心概念，
-> 底部是当前状态 —— 打开这张图就能回答「我学到哪了、还剩什么」。
+> 读法：上部分是学习范围（6+ 框架 + Ascend + 投机解码），左下是材料体系，
+> 右下是贯穿的核心概念，底部是当前状态 —— 打开这张图就能回答「我学到哪了、还剩什么」。
+
+---
 
 ---
 
