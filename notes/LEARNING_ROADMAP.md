@@ -81,7 +81,8 @@
 | [63-day10-pack](63-day10-pack.md) | Day 10 自包含学习包（Q47-50 Mega MoE 上层） |
 | [64-day11-pack](64-day11-pack.md) | Day 11 自包含学习包（Q51-55 Mega MoE kernel） |
 | [65-day12-pack](65-day12-pack.md) | Day 12 自包含学习包（Q56-61 MMA 三架构） |
-| [66-day13-pack](66-day13-pack.md) | **Day 13 自包含学习包（Q62-70 SGLang + Q79-80 lmdeploy）** |
+| [66-day13-pack](66-day13-pack.md) | Day 13 自包含学习包（Q62-70 SGLang + Q79-80 lmdeploy） |
+| [67-day14-pack](67-day14-pack.md) | **Day 14 自包含学习包（Q19-21 开放 + Q71-78 跨框架 + 复盘收口）** |
 
 ### 里程碑审计（第 100 轮，2026-12-19）
 
