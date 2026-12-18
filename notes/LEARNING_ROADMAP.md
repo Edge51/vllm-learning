@@ -62,7 +62,8 @@
 | **五框架收口** | [70-five-frameworks-summary](70-five-frameworks-summary.md) | 五框架完整对照（架构/前缀/调度/量化/引擎，面试应答模板） |
 | **新线 投机解码** | [71-speculative-decoding](71-speculative-decoding.md) | DeepSpec 投机解码（DSpark/DFlash/Eagle3 draft 训练） |
 | **仓库全景** | [72-repo-overview](72-repo-overview.md) | DeepInfer 生产框架 + 全家桶全景（已学 vs 待深挖） |
-| | [73-deepinfer-async-scheduling](73-deepinfer-async-scheduling.md) | **DeepInfer 异步调度（ZOS + DeferredRelease，CPU/GPU 重叠）** |
+| | [73-deepinfer-async-scheduling](73-deepinfer-async-scheduling.md) | DeepInfer 异步调度（ZOS + DeferredRelease，CPU/GPU 重叠） |
+| | [74-deepinfer-swa-replay](74-deepinfer-swa-replay.md) | **SWA bounded replay（YoCo 截断，只重放 window+回退余量）** |
 
 ### 配套工具
 
