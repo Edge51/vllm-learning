@@ -188,14 +188,15 @@ tailBlockFactor/perCoreTailElem/tailCoreTailElem/usedCoreNums。
 
 **44. attention backend 查表**：按 `(use_mla, use_sparse, use_compress)` 三元组：
 MLA→`mla_v1.AscendMLABackend`、普通→`attention_v1`、SFA→`sfa_v1`、DSA→`dsa_v1`；
-FA3/FA/PCP/310P 各有前置校验。`platform.py:492-542`
+FA3/FA/PCP/310P 各有前置校验。`platform.py:464-505`（映射表 :482-485）
 
 **45. NPU MLA 四路**：FlashMLA（外部 wheel）/ QuantFlashMLA / A3 MLA sink / FIA；
 group 内必须统一。「移植」= 定义稳定算子接口（同名 `fused_norm_rope_attn_rope_cast_*`）
-+ 换后端实现，vLLM 侧调度零改动。`mla_v1.py:534-567`、notes/21 §5
++ 换后端实现，vLLM 侧调度零改动。`mla_v1.py:388-534`（四路选择 :488-492）、notes/21 §5
 
 **46. TND/NTD 差异**：NPU 用 TND（token×heads×dim，varlen，`max_seqlen=-1`）输入、
-NTD 输出；GPU 用 `[b,s,h,d]` + block_table 分页。`flashmla.py:339-358`
+NTD 输出；GPU 用 `[b,s,h,d]` + block_table 分页。`flashmla.py:300-311`（`layout_q="TND"`）、
+`:327-351`（NTD 输出）
 
 ---
 
