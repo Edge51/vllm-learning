@@ -1,6 +1,6 @@
-# 面试复述冲刺计划（15 天 × 106 题）
+# 面试复述冲刺计划（15 天 × 108 题）
 
-> 目标：15 天内把 106 题全部过一遍，每题完成「读源码 → 自己讲 1 分钟 → 对照速测卡检查
+> 目标：15 天内把 108 题全部过一遍，每题完成「读源码 → 自己讲 1 分钟 → 对照速测卡检查
 > → 写进复述记录区 → 更新状态」闭环。
 > 配套材料：`notes/33-interview-flashcards.md`（Answer Key）+ `07-interview-prep.md`（清单/记录区）。
 > ⚠️ 铁律：没亲自读源码 + 复述 = 没学。本计划只排「读什么、讲什么」，不代替你读。
@@ -110,7 +110,7 @@
 
 ### Day 14：开放题 + 复盘（Q19-21 + 全量抽查）
 - 读：全图 + notes/33 速测卡
-- 复述：Q19 加新模型 / Q20 QPS 瓶颈 / Q21 vLLM 优势 / Q71 llama.cpp GGML / Q72 q4_0 / Q73 GGUF / Q74 三框架 KV / Q75 llama_batch / Q76 三框架调度 / Q77 FP8 粒度 / Q78 三框架量化 / Q81 TRT-LLM 后端 / Q82 五框架引擎外壳 / Q83 前缀缓存谱系 / Q84 选型答法 / Q85 投机解码 / Q86 DSpark / Q87 DeepInfer 调度 / Q88 YoCo / Q89 batch-invariant / Q90 DeepInfer 定位 / Q91 vLLM spec_decode / Q92 训练推理分工 / Q93 mlx-lm KVCache / Q94 内存模型 / Q95 mlc-llm / Q96 引擎内核 / Q97 TGI RadixTrie / Q98 执行模型 / Q99 sgl-kernel-npu / Q100 Ascend 三层 / Q101 DeepEP-Ascend / Q102 移植范式 / Q103 Omni 多阶段 / Q104 编排分工 / Q105 recipe 格式转换 / Q106 接口层
+- 复述：Q19 加新模型 / Q20 QPS 瓶颈 / Q21 vLLM 优势 / Q71 llama.cpp GGML / Q72 q4_0 / Q73 GGUF / Q74 三框架 KV / Q75 llama_batch / Q76 三框架调度 / Q77 FP8 粒度 / Q78 三框架量化 / Q81 TRT-LLM 后端 / Q82 五框架引擎外壳 / Q83 前缀缓存谱系 / Q84 选型答法 / Q85 投机解码 / Q86 DSpark / Q87 DeepInfer 调度 / Q88 YoCo / Q89 batch-invariant / Q90 DeepInfer 定位 / Q91 vLLM spec_decode / Q92 训练推理分工 / Q93 mlx-lm KVCache / Q94 内存模型 / Q95 mlc-llm / Q96 引擎内核 / Q97 TGI RadixTrie / Q98 执行模型 / Q99 sgl-kernel-npu / Q100 Ascend 三层 / Q101 DeepEP-Ascend / Q102 移植范式 / Q103 Omni 多阶段 / Q104 编排分工 / Q105 recipe 格式转换 / Q106 接口层 / Q107 sgl-kernel-xpu / Q108 三硬件矩阵
 - 🧪 抽 5 题（随机）：每题的 2 分钟版，务必带一个具体数字或行号
 
 ### Day 15：模拟面试 + 毕业验收
@@ -139,7 +139,7 @@
 | 11 | 51-55 | ⬜ |
 | 12 | 56-61 | ⬜ |
 | 13 | 62-70 + 79-80 | ⬜ |
-| 14 | 19-21 + 71-106 | ⬜ |
+| 14 | 19-21 + 71-108 | ⬜ |
 | 15 | 模拟 | ⬜ |
 
 ## 弹性调整
@@ -150,6 +150,6 @@
 
 ## 覆盖审计（2026-12-19）
 
-- ✅ **106/106 题全覆盖**：Day 1-15 排布完整（Q1-18 → 22-70 → 19-21+71-106 穿插），无遗漏
-- ✅ **速测卡 106 条 Answer Key 一一对应**（notes/33），无缺失、无重复
+- ✅ **108/108 题全覆盖**：Day 1-15 排布完整（Q1-18 → 22-70 → 19-21+71-108 穿插），无遗漏
+- ✅ **速测卡 108 条 Answer Key 一一对应**（notes/33），无缺失、无重复
 - ✅ 每题都有：源码位置 + 笔记引用 + 配图指引

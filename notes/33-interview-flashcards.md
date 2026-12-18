@@ -449,9 +449,17 @@ Responses）→ **统一 Conversation** → 渲染 prompt → tokenize → 输�
 **106. 接口层两职责**：格式翻译（recipe）vs 端点编排（Omni）；vLLM api_server 直接
 暴露 OpenAI 格式，recipe 让后端「只懂一种格式」也能服务多种 API。notes/89 §3
 
+**107. sgl-kernel-xpu**：SGLang 的 Intel XPU 官方 kernel 库；按 **Xe20/Xe35** 分架构
+编译（FMHA decode/prefill、GroupGEMM MXFP4/W4A16/W8A16、LoRA、Hadamard）；
+`hardware_backend/xpu` 用 scratchpad patch 兼容。notes/90
+
+**108. 三硬件 kernel 矩阵**：NVIDIA=sgl-kernel(CUDA/SM90-100) / Ascend=sgl-kernel-npu
+(Ascend C) / Intel=sgl-kernel-xpu(SYCL/Xe20-35) —— 框架不变、kernel 全换（同 notes/87 范式）。
+notes/90 §4
+
 ---
 
-## 附图索引（106 题 → 30 图）
+## 附图索引（108 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -478,6 +486,7 @@ Responses）→ **统一 Conversation** → 渲染 prompt → tokenize → 输�
 | Q101→图9+24 · Q102→图24 |
 | Q103→图28+34 · Q104→图28 |
 | Q105→图1 · Q106→图1+28 |
+| Q107→图31+43 · Q108→图31 |
 
 
 ## 行号核验记录（第 101-102 轮）

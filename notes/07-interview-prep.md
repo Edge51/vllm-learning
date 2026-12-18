@@ -43,7 +43,8 @@
 | 二十、Ascend 通信 | 101-102 | notes/87 | ⬜⬜ |
 | 二十一、多模态 serving | 103-104 | notes/88 | ⬜⬜ |
 | 二十二、接口层 | 105-106 | notes/89 | ⬜⬜ |
-| **合计** | 1-106 | 69 份笔记 + 速测卡 notes/33 | **106 题待复述** |
+| 二十三、XPU kernel | 107-108 | notes/90 | ⬜⬜ |
+| **合计** | 1-108 | 70 份笔记 + 速测卡 notes/33 | **108 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
@@ -232,6 +233,8 @@
 | 104 | SGLang-Omni 和 SGLang 怎么分工？（编排 vs 引擎）支持哪些方向？ | notes/88 §2-3 | 未学 |
 | 105 | deepseek-recipe 的定位？统一 Conversation 格式解决什么？ | `core/src/conversation.rs` / notes/89 | 未学 |
 | 106 | 服务接口层有两类职责？（格式翻译 recipe vs 端点编排 Omni）和 vLLM api_server 差在哪？ | notes/89 §3 | 未学 |
+| 107 | sgl-kernel-xpu 的定位？为什么按 Xe20/Xe35 分架构编译？ | `src/FMHADecodeXe35.cmake` / notes/90 | 未学 |
+| 108 | SGLang 三硬件 kernel 矩阵是什么？（NVIDIA/Ascend/XPU 三套库）和移植范式什么关系？ | notes/90 §4 | 未学 |
 
 ---
 
