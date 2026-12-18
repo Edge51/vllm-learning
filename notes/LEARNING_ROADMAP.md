@@ -64,7 +64,8 @@
 | | [78-vllm-spec-decode](78-vllm-spec-decode.md) | vLLM 侧投机解码（Speculator.propose + RejectionSampler，与 DeepSpec 分工） |
 | **新线 mlx-lm** | [79-mlx-lm](79-mlx-lm.md) | mlx-lm（第六框架：统一内存 + 量化 KV，极简对照） |
 | **新线 mlc-llm** | [80-mlc-llm](80-mlc-llm.md) | mlc-llm（第七框架：TVM 编译系 + EngineAction 对象化） |
-| **新线 TGI** | [81-tgi](81-tgi.md) | **TGI（第八框架：Rust 服务 + v3 radix 前缀缓存，源自 SGLang）** |
+| **新线 TGI** | [81-tgi](81-tgi.md) | TGI（第八框架：Rust 服务 + v3 radix 前缀缓存，源自 SGLang） |
+| **Ascend 补全** | [85-sgl-kernel-npu](85-sgl-kernel-npu.md) | **sgl-kernel-npu（SGLang 的 Ascend CANN 算子库，kernel 矩阵的 NPU 版）** |
 | **仓库全景** | [72-repo-overview](72-repo-overview.md) | DeepInfer 生产框架 + 全家桶全景（已学 vs 待深挖） |
 | | [73-deepinfer-async-scheduling](73-deepinfer-async-scheduling.md) | DeepInfer 异步调度（ZOS + DeferredRelease，CPU/GPU 重叠） |
 | | [74-deepinfer-swa-replay](74-deepinfer-swa-replay.md) | SWA bounded replay（YoCo 截断，只重放 window+回退余量） |
