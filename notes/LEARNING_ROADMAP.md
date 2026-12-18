@@ -562,7 +562,12 @@ third_party/vllm-cloud-main/
     - GMMA 描述符 64-bit：start 14bit / LBO 14bit / SBO 14bit / base_offset 3bit / layout 2bit（均右移 4）
     - swizzle 模式：0/16=INTERLEAVE、32=B32、64=B64、128=B128；16B 时 LBO/SBO 互换
     - 描述符地址推进：mn_idx 步 BLOCK_K、k_idx 步 stride_k（K-major 为 1）
-  - 📝 笔记：`notes/12` ~ `notes/28`（P8 十六份 + P6 三份）
+  - **SM100 tcgen05 MMA**（2026-12-18 晚，SM100 MMA 底层）：
+    - `tcgen05.mma.cta_group::{1,2}.kind::mxf8f6f4.block_scale`：累加器在 TMEM，scale 也住 TMEM 列
+    - 2x1SM 集群共享 TMEM（Mega MoE 用）；`InstrDescriptorBlockScaled` 编码 SF id + N 维（>>3）
+    - SM100 描述符多 version/lbo_mode；`kPackFactor` 处理 FP8/FP4 打包（仅 K-major）
+    - 异步：`tcgen05.commit` 自动到达 mbarrier（vs WGMMA wait_group 计数）；before/after fence 对
+  - 📝 笔记：`notes/12` ~ `notes/29`（P8 十七份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
