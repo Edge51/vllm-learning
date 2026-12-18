@@ -21,6 +21,8 @@ API Server ──→ LLM Engine ──→ Scheduler ──→ Model Runner ─�
 
 ---
 
+> 🖼 配图：[图 17](35-diagrams.md)（EngineCore.step）、[图 21](35-diagrams.md)（PP 1F1B）
+
 ## 第二层：五个探索方向
 
 每个方向都跟第一层的某个部分对应。从你最感兴趣的开始。

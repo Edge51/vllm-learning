@@ -1,5 +1,7 @@
 # Phase 1: LLM 推理基础 — Prefill / Decode 与 KV Cache
 
+> 🖼 配图：[图 2](35-diagrams.md)（split-KV 流水）、[图 17](35-diagrams.md)（EngineCore.step）
+
 ## Prefill vs Decode
 
 | | Prefill | Decode |

@@ -5,6 +5,8 @@
 
 ---
 
+> 🖼 配图：[图 2](35-diagrams.md)（split-KV 流水）、[图 22](35-diagrams.md)（REUSE_ROPE）
+
 ## Session 记录
 
 ### 2026-08-10: vLLM 代码链路追踪（从模型入口 → FlashAttention 内核）

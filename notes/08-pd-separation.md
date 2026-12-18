@@ -12,6 +12,8 @@ PD 分离将 LLM 推理的两个阶段拆分到独立的 Worker 上执行：
 
 ---
 
+> 🖼 配图：[图 14](35-diagrams.md)（EP 组关系）、[图 18](35-diagrams.md)（TP Column/Row）
+
 ## 文件目录结构
 
 ```

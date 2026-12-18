@@ -13,6 +13,8 @@
 
 ---
 
+> 🖼 配图：[图 7](35-diagrams.md)（vLLM-Ascend 插件（tool parser 接线））
+
 ## 目录
 
 1. [入口链路](#1-入口链路)

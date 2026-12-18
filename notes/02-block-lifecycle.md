@@ -4,6 +4,8 @@ vLLM v0.20.2 · block_size = 16
 
 ---
 
+> 🖼 配图：[图 13](35-diagrams.md)（PagedAttention 块映射）
+
 ## 调用链图
 
 ```

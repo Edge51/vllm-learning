@@ -4,6 +4,8 @@
 
 ---
 
+> 🖼 配图：[图 17](35-diagrams.md)（EngineCore.step）、[图 13](35-diagrams.md)（PagedAttention）
+
 ## 目录
 
 1. [项目概述](#1-项目概述)

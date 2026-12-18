@@ -6,6 +6,8 @@
 
 ---
 
+> 🖼 配图：[图 20](35-diagrams.md)（CANN tiling 流程）、[图 11](35-diagrams.md)（CUDA→Ascend 映射）
+
 ## 0. 为什么学这个（你的工作动机）
 
 你在 **ascend-vLLM 组维护 function call 特性**。你维护的代码跑在 **NPU（华为昇腾）** 上，不是 CUDA GPU。理解适配层 = 理解你日常打交道的代码的"地基"。

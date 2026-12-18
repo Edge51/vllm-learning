@@ -9,6 +9,8 @@
 
 ---
 
+> 🖼 配图：[图 4](35-diagrams.md)（Mega MoE 数据流）、[图 25](35-diagrams.md)（环形槽生命周期）
+
 ## 0. 一句话结论
 
 Mega MoE 的调度器把「一个 rank 的 token 按专家分组」变成**全局 pool block 空间**：
