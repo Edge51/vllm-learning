@@ -82,6 +82,7 @@
 | [49-number-cheatsheet](49-number-cheatsheet.md) | 面试关键数字速查（一页浓缩，临场扫） |
 | [53-mock-interview](53-mock-interview.md) | 模拟面试套装（3 轮 × 5 题 + 评分卡） |
 | [54-day1-pack](54-day1-pack.md) | Day 1 自包含学习包（零跳转，90 分钟） |
+| [82-feynman-selfcheck](82-feynman-selfcheck.md) | **深度自测卡（312 个费曼检查点，考理解）** |
 | [55-day2-pack](55-day2-pack.md) | Day 2 自包含学习包（Q5-8 调度与内存） |
 | [56-day3-pack](56-day3-pack.md) | Day 3 自包含学习包（Q9-14 分布式） |
 | [57-day4-pack](57-day4-pack.md) | Day 4 自包含学习包（Q15-18 function call/Ascend） |
