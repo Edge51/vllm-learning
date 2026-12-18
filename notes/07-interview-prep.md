@@ -29,8 +29,8 @@
 | 六、Ascend 与 CANN | 41-46 | notes/19-21 | ⬜⬜⬜⬜⬜⬜ |
 | 七、Mega MoE 与 MMA | 47-61 | notes/22-32 | ⬜×15 |
 | 八、SGLang | 62-70 | notes/37-44 | ⬜×9 |
-| 九、跨框架与 llama.cpp | 71-74 | notes/46-48 | ⬜×4 |
-| **合计** | 1-74 | 46 份笔记 + 速测卡 notes/33 | **74 题待复述** |
+| 九、跨框架与 llama.cpp | 71-76 | notes/46-50 | ⬜×6 |
+| **合计** | 1-76 | 47 份笔记 + 速测卡 notes/33 | **76 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
@@ -163,6 +163,8 @@
 | 72 | q4_0 量化块布局是什么？4.5 bit/权重怎么算？和 DeepSeek FP8 block scale 差在哪？ | `ggml-common.h:213-217` / notes/46 §2 | 未学 |
 | 73 | GGUF 文件的 4 段结构？`gguf_context` 与运行时 tensor 的关系？ | `gguf.cpp:219-230,447-540` / notes/47 | 未学 |
 | 74 | 三框架 KV cache 各怎么设计？（llama.cpp 预分配 / vLLM 分块 / SGLang 树）为什么场景决定复杂度？ | notes/48 | 未学 |
+| 75 | `llama_batch` 的 7 个字段是什么？为什么用户要显式传 pos 和 seq_id？ | `llama.h:276-284` / notes/50 §2 | 未学 |
+| 76 | 三框架的批组织各是什么？（vLLM 无相位 / SGLang forward_mode / llama.cpp ubatch）为什么 llama.cpp 不需要调度器？ | `scheduler.py:716` vs `scheduler.py:5015` vs `llama-context.h:161` / notes/50 | 未学 |
 
 ---
 

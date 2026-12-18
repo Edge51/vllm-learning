@@ -319,9 +319,18 @@ bit/权重**；反量化 `dequantize_row_q4_0`。与 DeepSeek FP8 block scale �
 （任意前缀命中 + 叶子驱逐）；共享粒度从粗到细，复杂度随场景上升 —— **KV 设计是场景
 的函数**。notes/48
 
+**75. llama_batch 7 字段**：n_tokens / token / embd / **pos**（显式位置）/ n_seq_id /
+**seq_id**（多序列支持）/ logits（哪些 token 要输出）—— 批的组成和跨序列共享由
+**用户**决定，无调度器。`llama.h:276-284` / notes/50 §2
+
+**76. 三框架批组织**：vLLM **无相位**（num_computed_tokens 追平）/ SGLang **forward_mode**
+（extend/decode 合并）/ llama.cpp **ubatch 切块**（固定图跑任意 token 数）；llama.cpp
+是库（批手动）、vLLM/SGLang 是服务（批自动）。`scheduler.py:716` vs `:5015` vs
+`llama-context.h:161` / notes/50
+
 ---
 
-## 附图索引（74 题 → 30 图）
+## 附图索引（76 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -333,6 +342,7 @@ bit/权重**；反量化 `dequantize_row_q4_0`。与 DeepSeek FP8 block scale �
 | Q51→图25+4 · Q52→图4 · Q53→图9 · Q54→图4 · Q55→图15+16 · Q56→图6 · Q57→图10 · Q58→图5 · Q59→图5 · Q60→图5 |
 | Q61→图6 · Q62→图27 · Q63→图27 · Q64→图29 · Q65→图29 · Q66→图29 · Q67→图29 · Q68→图23 · Q69→图6+23 · Q70→图28 |
 | Q71→图28+6 · Q72→图6 · Q73→图28 · Q74→图13+27+12 |
+| Q75→图17+29 · Q76→图17+29+21 |
 
 
 ## 使用建议
