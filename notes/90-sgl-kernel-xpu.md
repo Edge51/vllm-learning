@@ -5,7 +5,7 @@
 > 与 sgl-kernel-npu（notes/85）对照。
 > 学习方式：只走一条线：**定位（Intel XPU 官方 kernel）→ 按架构编译的算子 →
 > 与 sglang hardware_backend/xpu 接线 → 三硬件对照**。
-> 🖼 配图：[图 31](35-diagrams.md)（八框架总览）、[图 43](35-diagrams.md)（SGLang MoE 后端矩阵，对照用）
+> 🖼 配图：[图 31](35-diagrams.md)（八框架总览）、[图 13](35-diagrams.md)（FlashAttention，对照用）
 
 ---
 
