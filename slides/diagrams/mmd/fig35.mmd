@@ -1,0 +1,26 @@
+flowchart LR
+    subgraph 解释型["运行时解释（灵活，改模型快）"]
+        A1["vLLM<br>step 同步"]
+        A2["SGLang<br>事件循环"]
+        A3["lmdeploy<br>解释+C++"]
+    end
+    subgraph 图执行["图执行（设备无关）"]
+        B1["llama.cpp<br>GGML DAG"]
+    end
+    subgraph 编译型["编译型（性能优先）"]
+        C1["TRT-LLM<br>编译 engine"]
+        C2["mlc-llm<br>TVM 编译"]
+    end
+    subgraph 统一内存["统一内存（无拷贝）"]
+        D1["mlx-lm<br>MLX 懒执行"]
+    end
+    subgraph 服务["服务层（多后端）"]
+        E1["TGI<br>Rust router"]
+    end
+    A1 --> A2 --> A3
+    A3 --> B1
+    B1 --> C1
+    C1 --> C2
+    C2 --> D1
+    D1 --> E1
+    A1 -.->|"同属解释型"| A3
