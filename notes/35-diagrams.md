@@ -568,6 +568,67 @@ flowchart TD
 
 ---
 
+## 图 21：PP 1F1B 流水与气泡（对应 Q11，notes/05）
+
+> 🖼 渲染图：![图 21](</slides/diagrams/fig21.png>)
+
+```mermaid
+flowchart LR
+    subgraph W["① warmup（填充流水）"]
+        W1["Stage0: F0"] --> W2["F1"] --> W3["F2"] --> W4["F3"]
+    end
+    subgraph S["② steady state（1F1B 交错）"]
+        S1["F4 → B0"] --> S2["F5 → B1"] --> S3["F6 → B2"] --> S4["F7 → B3"]
+    end
+    subgraph C["③ cooldown（排空）"]
+        C1["B4"] --> C2["B5"] --> C3["B6"] --> C4["B7"]
+    end
+    W4 --> S1
+    S4 --> C1
+
+    subgraph BUB["气泡（Stage 等待上游/下游）"]
+        b1["head bubble：warmup 期间下游空等 = PP-1"]
+        b2["tail bubble：cooldown 期间上游空等 = PP-1"]
+        b3["气泡率 = (PP-1) / (PP-1+mb)"]
+    end
+    W1 -.-> b1
+    C4 -.-> b2
+```
+
+> 图读法：warmup 阶段只有 forward（下游还没数据 → 气泡 PP-1 步）；steady 阶段
+> 一 forward 一 backward 交错填满；cooldown 只剩 backward（上游已空闲 → 尾部气泡）。
+> mb（micro-batch）越大，气泡占比越小 —— `(PP-1)/(PP-1+mb)`。
+> 注：vLLM **推理**没有训练的反向 1F1B，但 PP stage 间 isend/irecv 的流水结构同构；
+> 推理的「warmup 气泡」表现为首个 token 延迟（TTFT）。
+
+> 气泡率 = `(PP-1)/(PP-1+mb)`（mb = micro-batch 数）。PP 越大气泡越多，靠增多 micro-batch 摊薄。
+> vLLM 推理**没有**训练那种 1F1B 交错调度（无梯度/无反向），但 stage 间 isend/irecv 流水同构。
+
+---
+
+## 图 22：FlashMLA REUSE_ROPE 显存复用（对应 notes/12 §A3，traits.h:24-26,83）
+
+> 🖼 渲染图：![图 22](</slides/diagrams/fig22.png>)
+
+```mermaid
+flowchart LR
+    subgraph K["KV tile：576 = 512 NoPE + 64 RoPE"]
+        K1["sK [64, 512] NoPE"] --> K2["sK 第 8 tile = RoPE 64 维"]
+    end
+    subgraph Q["Q tile 布局（同样 64 一 tile）"]
+        Q1["sQ tile 0-7 (512 维)"] --> Q2["sQ 第 8 tile = Q 的 RoPE 64 维"]
+    end
+    Q2 -->|"① 先预取进寄存器 rQ8"| R["rQ8（QKᵀ 用）"]
+    R -->|"② sQ 第 8 tile 不再被读"| S["sP1 复用这块 smem（[64,64] bf16 = 8KB）"]
+    S -->|"③ smem_sP 只需 1 块而非 2 块"| O["occupancy ↑"]
+```
+
+> 关键：`REUSE_ROPE = (TILE_SIZE_K == PAGE_BLOCK_SIZE) && (TILE_SIZE_K == HEAD_DIM_K - HEAD_DIM_V)`
+> → 64==64 && 64==64；因为 576-512=64 恰好一个 K tile，Q 的 RoPE 列与 P 矩阵第二缓冲
+> 同形状，预取进寄存器后 smem 可安全别名 —— 「576/512/64 的整除关系直接变成内存优化」。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）

@@ -1,0 +1,20 @@
+flowchart LR
+    subgraph W["① warmup（填充流水）"]
+        W1["Stage0: F0"] --> W2["F1"] --> W3["F2"] --> W4["F3"]
+    end
+    subgraph S["② steady state（1F1B 交错）"]
+        S1["F4 → B0"] --> S2["F5 → B1"] --> S3["F6 → B2"] --> S4["F7 → B3"]
+    end
+    subgraph C["③ cooldown（排空）"]
+        C1["B4"] --> C2["B5"] --> C3["B6"] --> C4["B7"]
+    end
+    W4 --> S1
+    S4 --> C1
+
+    subgraph BUB["气泡（Stage 等待上游/下游）"]
+        b1["head bubble：warmup 期间下游空等 = PP-1"]
+        b2["tail bubble：cooldown 期间上游空等 = PP-1"]
+        b3["气泡率 = (PP-1) / (PP-1+mb)"]
+    end
+    W1 -.-> b1
+    C4 -.-> b2

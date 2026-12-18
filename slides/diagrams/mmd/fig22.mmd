@@ -1,0 +1,10 @@
+flowchart LR
+    subgraph K["KV tile：576 = 512 NoPE + 64 RoPE"]
+        K1["sK [64, 512] NoPE"] --> K2["sK 第 8 tile = RoPE 64 维"]
+    end
+    subgraph Q["Q tile 布局（同样 64 一 tile）"]
+        Q1["sQ tile 0-7 (512 维)"] --> Q2["sQ 第 8 tile = Q 的 RoPE 64 维"]
+    end
+    Q2 -->|"① 先预取进寄存器 rQ8"| R["rQ8（QKᵀ 用）"]
+    R -->|"② sQ 第 8 tile 不再被读"| S["sP1 复用这块 smem（[64,64] bf16 = 8KB）"]
+    S -->|"③ smem_sP 只需 1 块而非 2 块"| O["occupancy ↑"]
