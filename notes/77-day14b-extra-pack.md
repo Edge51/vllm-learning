@@ -1,6 +1,6 @@
-# Day 14b 学习包（自包含，70 分钟）
+# Day 14b 学习包（自包含，80 分钟）
 
-> 与 Day 1-14 同格式，覆盖**新增题 Q81-Q92**（TRT-LLM / 投机解码 / DeepInfer / vLLM spec_decode）。
+> 与 Day 1-14 同格式，覆盖**新增题 Q81-Q94**（TRT-LLM / 投机解码 / DeepInfer / vLLM spec_decode / mlx-lm）。
 > 这 10 题是「广度 + 系统视角」加分项 —— 面试官问「还了解什么」时的答案来源。
 
 ---
@@ -14,7 +14,8 @@
 | 25-35min | **关掉这一页**，自己讲 Q81+Q82+Q83 |
 | 35-45min | 对照「参考答案」，漏 ≥2 点回读 |
 | 45-55min | 自己讲 Q85-90（速览即可，每题 1 分钟） |
-| 60-70min | 讲 Q91-Q92 + 写进 notes/07 复述记录区 |
+| 60-70min | 讲 Q91-Q92 |
+| 70-80min | 讲 Q93-Q94 + 写进 notes/07 复述记录区 |
 
 ---
 
@@ -61,6 +62,13 @@ target attn metadata，hidden_size 可不同）+ `RejectionSampler`（拒绝采�
 vLLM `speculative_config` 加载 + propose/verify；draft 是「小模型猜大模型」。
 notes/71 + notes/78 §4
 
+**Q93 mlx-lm KVCache**：MLX 统一内存（无 host↔device 拷贝）→ 无需分页；
+`KVCache.update_and_fetch` 预分配 + offset 追加（step=256 扩块）；`keys_and_values`
+返回 [:offset]。`cache.py:339-400`。
+
+**Q94 内存模型决定设计**：CUDA 系复杂度源于显存稀缺+多卡（分页/树/池/驱逐）；
+mlx-lm 统一内存单机 → 预分配+offset 就够 + 量化 KV（64 组 4-8bit）。notes/79 §4
+
 ---
 
 ## 🔍 必读源码位置
@@ -82,7 +90,7 @@ notes/71 + notes/78 §4
 
 ## 🚦 完成标准（新增 10 题）
 
-- [ ] 12 题都能各讲 1 分钟
+- [ ] 14 题都能各讲 1 分钟
 - [ ] Q81/Q82 能说出 TRT-LLM 的两个抽象（后端注册 + executor ABC）
 - [ ] Q85 能讲清拒绝采样为什么无损
 - [ ] Q87 能讲清 ZOS「处理上一步」的含义
@@ -90,4 +98,4 @@ notes/71 + notes/78 §4
 - [ ] Q90 能把 DeepInfer 组装的所有组件串起来
 - [ ] notes/07 复述记录区 新增记录
 
-> 这 12 题是「广度加分项」—— 不需要像 47-61 那样深，但每题要有 1 个行号/数字。
+> 这 14 题是「广度加分项」—— 不需要像 47-61 那样深，但每题要有 1 个行号/数字。
