@@ -534,7 +534,13 @@ third_party/vllm-cloud-main/
     - `fetch_expert_recv_count`：int64 打包 (count<<32|arrival) 轮询，device 侧同步 dispatch 结果
     - `create_task`：`__ballot`+`__ffs`+`ptx::exchange` 找 M 块的 owner 专家
     - L1/L2 交替调度 + 双 stage 流水（ping-pong 每 math warpgroup 一 stage）
-  - 📝 笔记：`notes/12` ~ `notes/23`（P8 十一份 + P6 三份）
+  - **Mega MoE Kernel**（2026-12-18 晚，kernel 主体）：
+    - 五类 warp：dispatch / TMA-A（激活）/ TMA-B（权重）/ MMA（utcmma）/ epilogue（L1 cast + L2 NVLink）
+    - 环形槽：`pool_block_idx % kNumRingBlocks`，l1_full_count（到达）/ l1_empty_count（复用）双计数
+    - L1 epilogue：SwiGLU + amax → UE8M0 scale + FP8 cast，`L2KBlockDependency::arrive` 通知 L2
+    - L2 epilogue：`src_metadata (rank, token, topk)` 指路，`sym_buffer.map` NVLink 远程写回原 rank
+    - combine：top-k ≤ 32 约束，3 槽 chunk 流水归约写回 y
+  - 📝 笔记：`notes/12` ~ `notes/24`（P8 十二份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
