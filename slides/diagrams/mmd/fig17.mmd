@@ -1,0 +1,22 @@
+sequenceDiagram
+    participant E as EngineCore
+    participant S as Scheduler
+    participant M as ModelExecutor
+    E->>S: has_requests()
+    alt 无请求
+        E-->>E: return ({}, False)
+    else 有请求
+        E->>S: schedule(throttle_prefills)
+        S-->>E: SchedulerOutput
+        E->>M: execute_model(output, non_block=True)
+        E->>S: get_grammar_bitmask(output)
+        E->>E: _process_aborts_queue()（执行期间的 abort）
+        E->>E: _wait_for_output(future)（阻塞等模型输出）
+        alt model_output is None
+            E->>M: sample_tokens(grammar_output)
+        end
+        E->>S: update_from_output(scheduler_output, model_output)
+        S-->>E: EngineCoreOutputs（新 token/EOS/停止）
+        E->>E: attach_iteration_details + weight_version
+        E-->>E: return (outputs, executed)
+    end

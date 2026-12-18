@@ -383,6 +383,94 @@ flowchart TD
 
 ---
 
+## 图 15：grid_sync 标签位翻转（对应 notes/26 §3，barrier.cuh:35-53）
+
+> 🖼 渲染图：![图 15](</slides/diagrams/fig15.png>)
+
+```mermaid
+sequenceDiagram
+    participant C as 计数槽 (grid_sync_count)
+    participant S0 as SM 0
+    participant S1 as SM 1
+    participant Sk as SM k (k≠0)
+    Note over C: 初始 0
+    S0->>C: 加 (0x80000000 - (kNumSMs-1))<br>→ 计数 = 0x80000001 起步
+    S1->>C: 加 1
+    Sk->>C: 加 1 (共 kNumSMs-1 个)
+    Note over C: 总和 = 0x80000000 + kNumSMs<br>→ 最高位翻转（tag bit 置位）
+    S0->>S0: 轮询 (new ^ old) & 0x80000000<br>= 标签翻转 = 全员到齐
+    S1->>S1: 各自等自己那次加之后的翻转
+    Sk->>Sk: 同上（幂等）
+```
+
+> 关键：SM0 加「带标签的负偏移」，其他 SM 各加 1 → 总贡献恰好翻转最高位。
+> 每个 SM 用自己的 old_value 判断「我加之后有没有翻」—— 不用 cooperative launch
+> 也能全网格同步。
+
+---
+
+## 图 16：nvlink_barrier 相位轮转（对应 notes/26 §4，barrier.cuh:55-94）
+
+> 🖼 渲染图：![图 16](</slides/diagrams/fig16.png>)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Phase0_Plus
+    Phase0_Plus: counter 低2位 = 00<br>phase=0, sign=0
+    Phase0_Plus --> Wait0: 每 rank 对 signal[0] +1
+    Wait0: 等 signal[0] == kNumRanks
+    Wait0 --> Phase1_Minus: counter++ → 01<br>phase=1, sign=0
+    Phase1_Minus: counter 低2位 = 01<br>phase=1, sign=0
+    Phase1_Minus --> Wait1: 每 rank 对 signal[1] +1
+    Wait1: 等 signal[1] == kNumRanks
+    Wait1 --> Phase2_Minus: counter++ → 10<br>phase=0, sign=1
+    Phase2_Minus: counter 低2位 = 10<br>phase=0, sign=1
+    Phase2_Minus --> Wait2: 每 rank 对 signal[0] -1
+    Wait2: 等 signal[0] == 0（减到 0）
+    Wait2 --> Phase3_Minus: counter++ → 11<br>phase=1, sign=1
+    Phase3_Minus: counter 低2位 = 11<br>phase=1, sign=1
+    Phase3_Minus --> Wait3: 每 rank 对 signal[1] -1
+    Wait3: 等 signal[1] == 0
+    Wait3 --> Phase0_Plus: counter++ → 00（回绕）
+```
+
+> 关键：`counter & 3` 编码 `(phase, sign)`，两个 signal 槽轮流用；
+> sign 翻转表示「这次是减到 0」—— **复用同一内存槽免清零**，和 L2KBlockDependency
+> 的 parity 是同一思想。
+
+---
+
+## 图 17：EngineCore.step() 一次迭代（对应 Q8，core.py:713-743）
+
+> 🖼 渲染图：![图 17](</slides/diagrams/fig17.png>)
+
+```mermaid
+sequenceDiagram
+    participant E as EngineCore
+    participant S as Scheduler
+    participant M as ModelExecutor
+    E->>S: has_requests()
+    alt 无请求
+        E-->>E: return ({}, False)
+    else 有请求
+        E->>S: schedule(throttle_prefills)
+        S-->>E: SchedulerOutput
+        E->>M: execute_model(output, non_block=True)
+        E->>S: get_grammar_bitmask(output)
+        E->>E: _process_aborts_queue()（执行期间的 abort）
+        E->>E: _wait_for_output(future)（阻塞等模型输出）
+        alt model_output is None
+            E->>M: sample_tokens(grammar_output)
+        end
+        E->>S: update_from_output(scheduler_output, model_output)
+        S-->>E: EngineCoreOutputs（新 token/EOS/停止）
+        E->>E: attach_iteration_details + weight_version
+        E-->>E: return (outputs, executed)
+    end
+```
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）

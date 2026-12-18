@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant C as 计数槽 (grid_sync_count)
+    participant S0 as SM 0
+    participant S1 as SM 1
+    participant Sk as SM k (k≠0)
+    Note over C: 初始 0
+    S0->>C: 加 (0x80000000 - (kNumSMs-1))<br>→ 计数 = 0x80000001 起步
+    S1->>C: 加 1
+    Sk->>C: 加 1 (共 kNumSMs-1 个)
+    Note over C: 总和 = 0x80000000 + kNumSMs<br>→ 最高位翻转（tag bit 置位）
+    S0->>S0: 轮询 (new ^ old) & 0x80000000<br>= 标签翻转 = 全员到齐
+    S1->>S1: 各自等自己那次加之后的翻转
+    Sk->>Sk: 同上（幂等）

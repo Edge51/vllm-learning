@@ -1,0 +1,18 @@
+stateDiagram-v2
+    [*] --> Phase0_Plus
+    Phase0_Plus: counter 低2位 = 00<br>phase=0, sign=0
+    Phase0_Plus --> Wait0: 每 rank 对 signal[0] +1
+    Wait0: 等 signal[0] == kNumRanks
+    Wait0 --> Phase1_Minus: counter++ → 01<br>phase=1, sign=0
+    Phase1_Minus: counter 低2位 = 01<br>phase=1, sign=0
+    Phase1_Minus --> Wait1: 每 rank 对 signal[1] +1
+    Wait1: 等 signal[1] == kNumRanks
+    Wait1 --> Phase2_Minus: counter++ → 10<br>phase=0, sign=1
+    Phase2_Minus: counter 低2位 = 10<br>phase=0, sign=1
+    Phase2_Minus --> Wait2: 每 rank 对 signal[0] -1
+    Wait2: 等 signal[0] == 0（减到 0）
+    Wait2 --> Phase3_Minus: counter++ → 11<br>phase=1, sign=1
+    Phase3_Minus: counter 低2位 = 11<br>phase=1, sign=1
+    Phase3_Minus --> Wait3: 每 rank 对 signal[1] -1
+    Wait3: 等 signal[1] == 0
+    Wait3 --> Phase0_Plus: counter++ → 00（回绕）
