@@ -33,12 +33,12 @@ P2 [████████░░] ✅  PagedAttention、block table、block �
 P3 [████████░░] ✅  连续批处理与调度细节
 P4 [█████████░] 🔧  function call（主干+核心算法+共享状态已覆盖）
 P5 [█████████░] 🔧  分布式推理（通信层✅已闭环、TP/PP复述✅、配置链✅；剩: 1F1B/气泡率 + 其余复述验证）
-P6 [██░░░░░░░░] 🔄  Ascend 适配与 CANN（插件架构+platform+KV builder+worker ✅ 2026-12-18；CANN 算子层 ✅；剩: NPU 版 MLA/FlashMLA 移植细节）
+P6 [██████░░░░] ✅  Ascend 适配与 CANN（插件架构+platform+KV builder+worker ✅；CANN 算子层 ✅；NPU MLA/FlashMLA ✅ 2026-12-18；剩: FIA prefill/QuantFlashMLA 细节）
 P7 [░░░░░░░░░░] ❌  面试准备与实战
 P8 [██████░░░░] ✅  DeepSeek 算子栈（FlashMLA/DSA×3/MoE×2/DeepJIT/TileKernels/CANN 全部源码核验）
 ```
 
-下一站：**P6 收尾（NPU 版 MLA/FlashMLA 移植对比）或 P7 面试复述（07-interview-prep.md 17 题待复述 + DeepSeek 栈新内容）**
+下一站：**P7 面试复述（07-interview-prep.md 17 题 + 笔记 12-21 费曼检查点）或 P5 1F1B/气泡率收尾**
 
 > 2026-12-18 更新：P8 已基本完成（8 份笔记）；P6 开荒完成（插件架构 + CANN 算子层）。
 > 剩余主线：P5 的 1F1B/气泡率公式 + P6 移植细节 + P7 面试复述。
@@ -513,7 +513,13 @@ third_party/vllm-cloud-main/
     - AscendKVCacheConfigBuilder：布局优先级链（Kimi/GLM/Qwen4/DSV4.1/SWA 双池）
     - NPUWorker(GPUWorker)：torch.npu 流/device、950 KEEP_DTYPE、sleep/wakeup、ACL graph
     - 三种适配方式：platform 接口 / 继承 / 最小 patch（patch 纪律：Why/How/性能/上游化计划）
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md` + `notes/16-grouped-gemm-moe.md` + `notes/17-deepjit-runtime.md` + `notes/18-tilekernels-multibackend.md` + `notes/19-cann-engram-op.md` + `notes/20-vllm-ascend-plugin.md`
+  - **NPU MLA backend + FlashMLA 移植**（2026-12-18 晚，P6 收尾）：
+    - decode 四选一：FlashMLA / QuantFlashMLA / A3 sink / FIA（group 内必须统一）
+    - `FlashMLAImpl`：从外部 wheel（flash_mla_ascend/vllm_ascend_kernels）拿 attention_op/metadata_op
+    - 算子名与 GPU 版一致（fused_norm_rope_attn_rope_cast_*），布局改 TND/NTD varlen
+    - 「移植」= 定义稳定接口 + 换后端实现，vLLM 侧调度逻辑零改动
+    - AscendMLAAttention：AscendMLAAttentionSpec 追加 SFA 量化变体/host 存储等字段
+  - 📝 笔记：`notes/12` ~ `notes/21`（P8 九份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
