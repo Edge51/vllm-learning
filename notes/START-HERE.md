@@ -5,10 +5,11 @@
 
 ---
 
-## 1. 先看这三样（10 分钟建立全局）
+## 1. 先看这四样（10 分钟建立全局）
 
 | 材料 | 看什么 |
 |---|---|
+| 📍 [86-project-status.md](86-project-status.md) | **项目状态总报告（材料/自测/审计/里程碑一页看全）** |
 | 📍 [LEARNING_ROADMAP.md](LEARNING_ROADMAP.md) | 材料总览 + 五阶段学习路径 + phase 进度 |
 | 🖼 图 28（[35-diagrams.md](35-diagrams.md) 全景） | 「我学到哪了、有什么」 |
 | 🖼 图 32（学习路径图） | 「按什么顺序学」 |
@@ -63,7 +64,7 @@
 | [83-spaced-repetition.md](83-spaced-repetition.md)（1/3/7/14/30 天复习） | 学完后长期巩固 |
 | [07-interview-prep.md](07-interview-prep.md)（90 题清单 + 双维度导航） | 选题 + 记录复述 |
 
-## 6. 五个框架速览（图 31）
+## 6. 八框架速览（图 31 + 图 35）
 
 | 框架 | 一句话定位 | 核心笔记 |
 |---|---|---|
@@ -72,6 +73,9 @@
 | llama.cpp | CPU-first + GGML 图 + 4-bit 量化 | 46-47 |
 | lmdeploy | 双引擎（TurboMind C++ / PyTorch）+ BlockTrie | 52 |
 | TensorRT-LLM | NVIDIA 官方引擎（attention 后端注册 + executor ABC） | 69 |
+| mlx-lm | Apple 统一内存 + QuantizedKVCache | 79 |
+| mlc-llm | TVM 编译系 + EngineAction | 80 |
+| TGI | HuggingFace Rust 服务 + block radix | 81 |
 
 ---
 
