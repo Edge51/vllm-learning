@@ -10,6 +10,9 @@
 > （function call 移到 `vllm/entrypoints/openai/chat_completion/` + `vllm/parser/`）。
 > **算法原理（XML 状态机、非流式 5 分支）仍有效**，但文件路径以 v0.34.0 为准
 > （对照见 notes/33 速测卡 Q15-16）。
+> 来源澄清：`ascend_vllm/`（当时叫 vllm-cloud-main）现归属 `third_party/mxllm`，
+> 但 `qwen35_tool_parser.py` 已随重构移除 —— 本页所有 `qwen35_tool_parser.py:NN` 均为
+> v0.20.2 历史引用（算法可读，路径不追）。
 
 ---
 
