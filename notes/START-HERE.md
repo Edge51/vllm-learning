@@ -60,7 +60,7 @@
 | [33-interview-flashcards.md](33-interview-flashcards.md)（90 题 Answer Key） | 复述后对照 |
 | [49-number-cheatsheet.md](49-number-cheatsheet.md)（关键数字） | 面试前夜/临场 |
 | [53-mock-interview.md](53-mock-interview.md)（3 轮模拟面试 + 评分卡） | 面试前 1-2 天全真演练 |
-| [82-feynman-selfcheck.md](82-feynman-selfcheck.md)（315 个理解自测） | 学完每篇后自测理解 |
+| [82-feynman-selfcheck.md](82-feynman-selfcheck.md)（345 个理解自测） | 学完每篇后自测理解 |
 | [83-spaced-repetition.md](83-spaced-repetition.md)（1/3/7/14/30 天复习） | 学完后长期巩固 |
 | [07-interview-prep.md](07-interview-prep.md)（90 题清单 + 双维度导航） | 选题 + 记录复述 |
 

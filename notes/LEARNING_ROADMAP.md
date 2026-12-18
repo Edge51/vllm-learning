@@ -36,7 +36,7 @@
 |---|---|---|
 | 主线 P0-P4 | [00-request-flow](00-request-flow.md)、[01-prefill-decode-basics](01-prefill-decode-basics.md)、[02-block-lifecycle](02-block-lifecycle.md)、[03-scheduler-knowledge-map](03-scheduler-knowledge-map.md)、[04-function-call](04-function-call.md)、[04-streaming-branches](04-streaming-branches.md)、[06-ascend-cann](06-ascend-cann.md) | 请求流/推理基础/PagedAttention/调度/function call/CANN |
 | 主线 P5 | [05-distributed-inference](05-distributed-inference.md) | 分布式推理（TP/PP/EP/PD） |
-| 面试 | [07-interview-prep](07-interview-prep.md)、[33-interview-flashcards](33-interview-flashcards.md)、[34-rehearsal-plan](34-rehearsal-plan.md)、[53-mock-interview](53-mock-interview.md)、[49-number-cheatsheet](49-number-cheatsheet.md)、[82-feynman-selfcheck](82-feynman-selfcheck.md)、[83-spaced-repetition](83-spaced-repetition.md)、[84-graduation-checklist](84-graduation-checklist.md) | **108 题 + 速测卡 + 计划 + 模拟面试 + 速查 + 315 自测 + 复习 + 验收** |
+| 面试 | [07-interview-prep](07-interview-prep.md)、[33-interview-flashcards](33-interview-flashcards.md)、[34-rehearsal-plan](34-rehearsal-plan.md)、[53-mock-interview](53-mock-interview.md)、[49-number-cheatsheet](49-number-cheatsheet.md)、[82-feynman-selfcheck](82-feynman-selfcheck.md)、[83-spaced-repetition](83-spaced-repetition.md)、[84-graduation-checklist](84-graduation-checklist.md) | **108 题 + 速测卡 + 计划 + 模拟面试 + 速查 + 345 自测 + 复习 + 验收** |
 | 早期补充 | [08-pd-separation](08-pd-separation.md)、[08-qwen-deepseek-interview-prep](08-qwen-deepseek-interview-prep.md)、[08-transformer-matrix-flow](08-transformer-matrix-flow.md)、[09-flash-attention](09-flash-attention.md)、[09-interview-prep-diagnosis](09-interview-prep-diagnosis.md)、[10-code-reading-skills](10-code-reading-skills.md)、[10-learning-session-qwen-deepseek](10-learning-session-qwen-deepseek.md)、[36-third_party-repos](36-third_party-repos.md) | PD 分离/Qwen-DeepSeek/Transformer/FlashAttention/读码方法/仓库导览 |
 | 工程 | [11-vllm-software-design](11-vllm-software-design.md) | 软件设计 |
 | **P8 DeepSeek 栈** | [12-flashmla-decode-path](12-flashmla-decode-path.md)、[13-deepselect-topk](13-deepselect-topk.md)、[14-sparse-mqa-logits](14-sparse-mqa-logits.md)、[15-deepep-ep-communication](15-deepep-ep-communication.md)、[16-grouped-gemm-moe](16-grouped-gemm-moe.md)、[17-deepjit-runtime](17-deepjit-runtime.md)、[18-tilekernels-multibackend](18-tilekernels-multibackend.md) | FlashMLA/DSA/DeepEP/DeepGEMM/DeepJIT/TileKernels |
@@ -201,7 +201,7 @@
 
 | 检查项 | 结果 |
 |---|---|
-| 86 报告数字（62/100/35/v2.3/315/8 框架） | ✅ 与实际一致 |
+| 86 报告数字（62/100/35/v2.3/315/8 框架） | ✅ 与 v2.3 时代一致（当前 345） |
 | 86 报告链接 | ✅ 0 破损 |
 
 > 「最终快照」已确认为当前真实状态。
