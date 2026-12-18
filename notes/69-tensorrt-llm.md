@@ -91,5 +91,5 @@ class GenerationExecutor(ABC):                     # :80
 
 - [ ] TRT-LLM 的 C++ engine（TRT engine + plugin）与 Python 前端的边界
 - [ ] `_torch/pyexecutor` 的调度实现
-- [ ] 五框架完整对照总结
+- [ ] 七框架完整对照总结
 - [ ] P7 面试复述
