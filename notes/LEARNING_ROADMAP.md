@@ -449,7 +449,12 @@ third_party/vllm-cloud-main/
     - online softmax：warp 内 shfl 归约 + 跨 warpgroup 归约，rL==0/NaN 置 1
     - `REUSE_ROPE`：Q 的 RoPE 64 维预取进寄存器 rQ8，sP1 别名 sQ 第 8 tile，省 8KB smem
     - PDL 收尾 `cudaTriggerProgrammaticLaunchCompletion()` 与 combine 尾首重叠
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`（含 §A split-KV 主 kernel 漫游）
+  - **稀疏 decode 路径**（2026-12-19，`sm100/decode/sparse/head64/kernel.cuh` 742 行）：
+    - top-k 索引语义 `block_idx * block_size + offset`，warp7 用 div/mod 转 TMA 坐标
+    - warp5 用 `tma_gather4` 按坐标随机 gather 交错 raw+scale；valid mask 清零无效 token
+    - dequant warpgroup fp8/fp4 → bf16；wg0 用 TMEM + utcmma dual-GEMM 覆盖全部 512 维
+    - sm90 dense vs sm100 sparse 对照表（网格/线程/GEMm 指令/PDL 差异）
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A split-KV 主 kernel + §B 稀疏 decode）
 
 ### 待学（按 deck 顺序）
 
@@ -457,7 +462,7 @@ third_party/vllm-cloud-main/
 |---|---|---|---|
 | 1 | MLA 结构 + 矩阵吸收 | vllm `deepseek_v2.py` | deck 已写，源码待核 |
 | 2 | FlashMLA decode 路径 | FlashMLA | ✅ 2026-12-18/19（含 split-KV 主 kernel） |
-| 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | 待学 |
+| 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | FlashMLA 稀疏 decode kernel ✅（top-k gather/valid mask）；DeepSelect 索引器待学 |
 | 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | 待学 |
 | 5 | 通信重叠 | DeepEP | 待学 |
 | 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | 待学 |

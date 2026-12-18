@@ -299,3 +299,106 @@ flash_mla_with_kvcache()                      interface.py:188-207
 ```
 
 
+
+---
+
+# 附 B：稀疏 decode 源码漫游（sm100/decode/sparse/head64/）
+
+> 2026-12-19 追加第二段。回答 §9 遗留问题「top-k 索引怎么转 block 地址」。
+> 文件：`csrc/cuda_kernels/sm100/decode/sparse/head64/kernel.cuh`（742 行）+ `config.h`（191 行）。
+> 这是 **SM100 架构**（Blackwell）：tensor memory (TMEM)、utcmma、TMA gather4、dual-GEMM ——
+> 和 sm90 dense 版（WGMMA + 双 warpgroup 流水线）是两套完全不同的实现。
+
+## B1. 入口与网格
+
+- 调度表：`sparse_decode.cpp:70-92` 的 `Decode_Sm100_Head64_Impl`，要求
+  `h_q == 64`（:86），只支持 V4.1 / V4.1+fp4 的 KV 格式对（`SupportedKVFormats` :73-76）。
+- `get_meta`（:79-83）：`num_sm_parts = max(num_sms / s_q, 1)`，`block_size_topk = 64`，
+  `fixed_overhead_num_blocks = 5`。
+- launcher（kernel.cuh:733）：`grid = (params.s_q, ENABLE_SPLITKV ? num_sm_parts : b, 1)`，
+  **384 线程 = 3 个 warpgroup**（config.h:82 注释）：
+  - wg0：exp/softmax（128 线程）+ utcmma 主计算（每个 warpgroup 有自己的活）
+  - wg1：raw KV 生产者 + 索引变换
+  - wg2：dequant（fp8→bf16）
+- ⚠️ **不用 PDL**（kernel.cuh:732 注释 "Don't use PDL because of potential compiler bugs!"）
+  —— 和 sm90 dense 版（PDL + combine）形成对照。
+
+## B2. top-k 索引 → TMA 坐标：warp 7（索引变换 warp）
+
+这是 §9 问题的正解。`kernel.cuh:535-616`：
+
+1. **索引的语义**（interface.py:94 docstring）：
+   ```
+   indices_in_kvcache[i][j][k] = (page block index) * block_size + (offset within the block)
+   ```
+2. 每个 lane 一次处理 2 个索引（`int2`，:553/569），**decode 用除法/取模**（:570-573）：
+   ```cpp
+   int kv_block_idx = (unsigned int)cur_idx / cur_block_size;   // 第几个 KV block
+   int idx_in_block = (unsigned int)cur_idx % cur_block_size;   // block 内第几个 token
+   ```
+3. 转成 **TMA 坐标**（:584）：
+   ```cpp
+   tma_coords[i] = block_idx_arr[i] * cur_tma_coords_step_per_block
+                 + idx_in_block_arr[i] * tma_coords_step_per_token;   // token 步长 = 1
+   ```
+   其中 `tma_coords_step_per_block = stride_kv_block / BYTES_PER_TOKEN`（:540）
+   —— 因为交错布局下每个 token 占一行 TMA（`tma_coords_step_per_token = 1`，:539），
+   一个 block 在 TMA 坐标里跨 `stride_kv_block / 每 token 字节数` 行。
+4. **valid mask**（:582-588）：`cur_idx == -1` 或位置超过 `topk_length` → 无效，
+   坐标填 -1（防 gather 拷入 NaN），同时把 2 bit valid mask 按 lane 归约后写入
+   `is_token_valid`。这个 mask 后面在 softmax 阶段被 `retrieve_mask_and_reduce_p`
+   消费（:202-214），把无效 token 的 P 清零。
+
+## B3. 消费坐标：warp 5（raw KV 生产者）
+
+`kernel.cuh:505-534`：等 `bar_valid_coord_ready` 后，按 `tma_coord` 数组逐个
+`ku::tma_gather4`（:520）把每个 token 的「交错 raw data + scales」整行 gather 进 smem
+`raw_quant` 缓冲，`arrive_and_expect_tx` 声明期望字节数（:530）。
+两个原始块缓冲（`NUM_BUFS=2`）轮流填，和索引缓冲（`NUM_INDEX_BUFS=4`）解耦。
+
+## B4. dequant warpgroup：fp8/fp4 → bf16 K tile
+
+`kernel.cuh:621-660` + `config.h:59-67` 的 `KVBlockDequantizer`：
+- 按 `RAW_TOKEN_SMEM_STRIDE`（fp8 576B、fp4 288B，每行 token 的 smem 步长带 pad 防 bank conflict）
+  读 raw 缓冲，反量化成 `[B_TOPK=64, D_FP8]` 的 bf16 tile。
+- `static_assert(ExtraKVFormat::D_FP8 + ExtraKVFormat::D_FP4 == D_FP8)`（config.h:62）：
+  主 kv 和 extra_kv 反量化后落进**同一个 bf16 tile**，方便 dual-GEMM 一次覆盖。
+
+## B5. 主计算 wg0：TMEM + dual-GEMM + online softmax
+
+`kernel.cuh:440-503`（utcmma 主循环）+ :190-299（softmax）：
+
+1. Q 用 UTCCP 搬进 **tensor memory**（:448 `SM100_UTCCP_128dp256bit_1cta`），
+   TMEM 列布局见 config.h:100-106（`O=0, Q=256, P=400`）。
+2. **dual-GEMM**（:473-481 注释）：RoPE 64 维是 D_Q=512 里的最后 64 维，和 NoPE 最后 64 维
+   耦合组成 dual GEMM 视图 —— `|0|2|4|6| / |1|3|5|7|`，一个 dual GEMM 覆盖全部 512 维，
+   QK 和 SV 都用 `ku::utcmma_*`（:490/:498）。
+3. **online softmax**（:190-299）：log2 域（`sm_scale_div_log2` 预计算），
+   `real_mi == -inf`（无有效索引）时 `li=0, mi=-inf`（:281-286）；rescale O 阈值
+   `cur_pi_max - mi > 6.0f`（:224）—— 超过 6 才重缩放 O，避免频繁 rescale。
+4. 每块算完 S 写 smem（:256-259）供 SV GEMM 用；`is_no_split` 直写 out/lse，
+   split 写 accum（:296-299 附近）。
+
+## B6. 完整对照表：sm90 dense decode vs sm100 sparse decode
+
+| 维度 | sm90 dense（V3/V3.2） | sm100 sparse（V4.1） |
+|---|---|---|
+| 文件 | `legacy/sm90/decode/dense/splitkv_mla.cuh` | `sm100/decode/sparse/head64/kernel.cuh` |
+| 网格 | `(num_m_block, h_k, num_sm_parts)` | `(s_q, num_sm_parts 或 b, 1)` |
+| 线程 | 256（2 warpgroup） | 384（3 warpgroup） |
+| KV 加载 | TMA 按 block 顺序预取（K0/K1 双缓冲） | TMA gather4 按 top-k 索引随机 gather |
+| GEMM | WGMMA（sm90 指令） | utcmma + TMEM（sm100） |
+| KV 格式 | bf16 / 656B fp8（V3.2） | 528B fp8 / 288B fp4 交错（V4.1） |
+| softmax | bf16 P 存 smem，两路归约 | TMEM P + valid mask 清零无效 token |
+| PDL | ✅ 与 combine 尾首重叠 | ❌（编译器 bug，kernel.cuh:732） |
+| 并行度来源 | split-KV 切 KV 长度 | split-KV + top-k 稀疏（只算 64 个选中的 KV） |
+
+## B7. 费曼检查点（B 部分）
+
+1. 一个 top-k 索引 `idx` 怎么变成 TMA 坐标？除法和取模各得到什么？
+2. `tma_coords_step_per_block` 为什么是 `stride_kv_block / BYTES_PER_TOKEN`？
+3. 无效索引（-1 / 超 topk_length）怎么处理？valid mask 在哪被消费？
+4. dual-GEMM 为什么能一次覆盖全部 512 维？RoPE 64 维在视图里排在哪？
+5. sm90 dense 和 sm100 sparse 的并行度来源分别是什么？为什么 sparse 版不用 PDL？
+
+> 遗留：§9 最后一个问题（DeepGEMM fp8_einsum 怎么消费 FlashMLA 输出）留到 DeepGEMM 笔记。
