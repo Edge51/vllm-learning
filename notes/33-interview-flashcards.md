@@ -147,7 +147,8 @@ eq_quota = 大于 pivot 全选、等于 pivot 按剩余配额选（防超 k）�
 
 **35. DeepEP 双 warp**：notify（全 grid 归约每 rank/专家 token 数 + `gin.put_value` 通知对端）
 + dispatch（TMA load + top-k 去重 + slot 分配 + NVLink tma_store / RDMA gin.put）。
-去重：同一 token 多个 top-k 命中同 rank 只算一次。`dispatch.cuh:78-232`
+去重：同一 token 多个 top-k 命中同 rank 只算一次。`dispatch.cuh`（去重 :102-104、notify 归约 :113、
+gin.put_value :155-175、dispatch slot 分配 :333-341，现 407 行）
 
 **36. defer_epilogue**：dispatch 立即返回 EventOverlap；计算流不阻塞；`event.current_stream_wait()`
 时才等通信 + 跑 copy epilogue；`previous_event` 做 ubatch 流水；PDL 尾首重叠。
@@ -157,9 +158,9 @@ eq_quota = 大于 pivot 全选、等于 pivot 按剩余配额选（防超 k）�
 `[num_experts]` 累计终点。取 `grouped_layout[m_block*BLOCK_M]`（块首）就够 —— contiguous
 保证块内同专家。`scheduler/gemm.cuh:167-195`
 
-**38. DeepJIT cache key 5 部分**：extra_signature + 编译器版本 + 编译器选项 + post hook
-+ 代码（含 include 递归哈希）；磁盘缓存「临时目录 → 写 .committed → fsync → 原子 rename」。
-`runtime.hpp:97-103`、`disk.hpp:47-74`
+**38. DeepJIT cache key 5 部分**：extra_signature + 编译器版本（hash_base，`runtime.hpp:36,52-53`）
+→ 编译器选项 → post hook → 代码（含 include 递归哈希）；磁盘缓存「临时目录 → 写
+`.committed` → fsync → 原子 rename」。`runtime.hpp:92-98`、`disk.hpp:19-51`
 
 **39. TileKernels 三文件**：`*_kernel.py`（算法 + `is_ascend()` 选后端）/ `*_cuda.py`（T.* 抽象）/
 `*_asc.py`（S.* SIMD intrinsic）；给 DCU 加后端 = 改 is_ascend 分支 + intrinsic 映射 + 编译配置。
