@@ -490,7 +490,14 @@ third_party/vllm-cloud-main/
     - 磁盘缓存：临时目录 + fsync + 原子 rename + `.committed` 标记，多进程/多节点安全共享
     - CUDA backend：nvcc --cubin → cuLibraryLoadData → cuLaunchKernelEx（cooperative/cluster/PDL attribute）
     - DeepEP/DeepGEMM 集成：外部 include（NCCL）放 nvcc_flags 参与 key，自家 include 由 parser 跟踪
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md` + `notes/16-grouped-gemm-moe.md` + `notes/17-deepjit-runtime.md`
+  - **TileKernels 多后端算子库**（2026-12-18 晚，新算子段）：
+    - 三文件结构：`*_kernel.py`（算法 + `is_ascend()` 选后端）/ `*_cuda.py`（T.* 抽象 API）/ `*_asc.py`（S.* SIMD intrinsic）
+    - topk_gate 算法：反复找最大→记索引→抹 -inf；tie 取 min 索引；PDL 是语言级原语 `T.pdl_sync`
+    - Ascend 后端：vreg 数组 + `S.vmax/S.vcmax/S.vsel`，多组慢路径分三阶段
+    - Engram：`engram_hash`（n-gram 哈希嵌入索引）+ gate + sinkhorn + grad_w_reduce（无论文，代码可观察）
+    - mHC：残差流 n 条 + Sinkhorn 双随机矩阵约束（不用 softmax 的原因）
+    - 对海光：移植 = 算法层复用（改 is_ascend 分支 + intrinsic 映射），不是逐行翻译 CUDA
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md` + `notes/16-grouped-gemm-moe.md` + `notes/17-deepjit-runtime.md` + `notes/18-tilekernels-multibackend.md`
 
 ### 待学（按 deck 顺序）
 
@@ -501,7 +508,7 @@ third_party/vllm-cloud-main/
 | 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | ✅ 2026-12-18：全链路三份笔记闭环（① DeepGEMM 稀疏 logits notes/14 → ② DeepSelect top-k notes/13 → ③ FlashMLA 稀疏 decode notes/12 §B） |
 | 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | ✅ 2026-12-18：DeepEP dispatch/combine + 异步重叠（notes/15）+ DeepGEMM grouped GEMM（notes/16）；FP8 kernel 内部细节待学 |
 | 5 | 通信重叠 | DeepEP | ✅ 2026-12-18：defer_epilogue + EventOverlap + PDL + DBO ubatch 流水（notes/15 §4-5） |
-| 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | ✅ 2026-12-18：DeepJIT 工程底座（notes/17）；Engram / mHC / TileKernels 待学 |
+| 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | ✅ 2026-12-18：DeepJIT 工程底座（notes/17）+ TileKernels 多后端/Engram/mHC（notes/18）；ops-transformer 的 CANN 实现待学 |
 | 7 | 海光移植 | vllm-ascend / DeepEp-Ascend | 待学 |
 
 ### 🗣 费曼检查点（P8）
