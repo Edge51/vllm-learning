@@ -58,7 +58,7 @@
 | [53-mock-interview.md](53-mock-interview.md)（3 轮模拟面试 + 评分卡） | 面试前 1-2 天全真演练 |
 | [07-interview-prep.md](07-interview-prep.md)（80 题清单 + 双维度导航） | 选题 + 记录复述 |
 
-## 6. 四个框架速览（图 31）
+## 6. 五个框架速览（图 31）
 
 | 框架 | 一句话定位 | 核心笔记 |
 |---|---|---|
@@ -66,6 +66,7 @@
 | SGLang | GPU serving + RadixCache 前缀复用 | 37-45 |
 | llama.cpp | CPU-first + GGML 图 + 4-bit 量化 | 46-47 |
 | lmdeploy | 双引擎（TurboMind C++ / PyTorch）+ BlockTrie | 52 |
+| TensorRT-LLM | NVIDIA 官方引擎（attention 后端注册 + executor ABC） | 69 |
 
 ---
 
