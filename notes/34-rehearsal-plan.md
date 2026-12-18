@@ -27,6 +27,21 @@
 - 源码：`vllm/v1/engine/core.py:713`、`vllm/v1/worker/gpu/model_runner.py:1810`
 - 复述：Q1 完整链路 / Q2 prefill vs decode / Q3 PagedAttention / Q4 连续批处理
 
+**Day 1 逐分钟执行单（示例，其余天照此节奏）：**
+
+| 时间 | 动作 | 产出 |
+|---|---|---|
+| 0-20 分钟 | 读 notes/00（请求流）+ notes/01（prefill/decode），对照配图（notes/35 图 17） | 能画出请求链路草图 |
+| 20-40 分钟 | 打开 `core.py:713`（step 函数）逐行看；再开 `model_runner.py:1810` 看 execute_model 入口 | 记住 4 个关键行号 |
+| 40-50 分钟 | **关掉材料**，自己讲 Q1（1 分钟）+ Q2（1 分钟），录音/打字 | 两段口头复述 |
+| 50-60 分钟 | 打开 notes/33 速测卡 Q1/Q2 对照，漏 ≥2 点 → 回读对应源码 | 检查漏点清单 |
+| 60-70 分钟 | 同上流程处理 Q3（PagedAttention，读 `kv_cache_utils.py:166`） | Q3 复述 |
+| 70-80 分钟 | 同上流程处理 Q4（连续批处理，读 `scheduler.py:716`） | Q4 复述 |
+| 80-90 分钟 | 把 4 题的「一句话回答 + 卡点」写进 notes/07 复述记录区；自测表 Day 1 涂 ✅ | **复述记录 4 条** |
+
+> 关键纪律：**先自己讲再对照**（40 分钟前不打开速测卡）；卡住 >5 分钟就记卡点跳过，
+> 晚上回炉。90 分钟必须完成 4 题，不贪多。
+
 ### Day 2：调度与内存（Q5-8）
 - 读：notes/03-scheduler-knowledge-map + LEARNING_ROADMAP P2-P3
 - 源码：`scheduler.py:716`（schedule）、`:1853`（_preempt_request）、`kv_cache_utils.py:166/254`
