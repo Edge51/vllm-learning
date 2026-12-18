@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学习图解画廊 · vllm-learning（25 张）</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --fg:#e6edf3; --dim:#8b949e; --acc:#58a6ff; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--fg); font-family: "PingFang SC","Microsoft YaHei",system-ui,sans-serif; padding: 32px 5vw; }
+  header h1 { font-size: 26px; margin-bottom: 6px; }
+  header p { color: var(--dim); font-size: 14px; line-height: 1.7; margin-bottom: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card h2 { font-size: 15px; margin-bottom: 4px; }
+  .card h2 .num { color: var(--acc); margin-right: 6px; }
+  .card .meta { color: var(--dim); font-size: 12px; margin-bottom: 12px; }
+  .card img { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  footer { margin-top: 28px; color: var(--dim); font-size: 12px; line-height: 1.8; }
+  footer code { background: var(--card); padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>学习图解画廊 · vllm-learning</h1>
+  <p>25 张图覆盖 vLLM 主线 / DeepSeek 算子栈 / Mega MoE 与 MMA 底层 / Ascend。每张图对应
+  <code>notes/35-diagrams.md</code> 中的 Mermaid 源码（可编辑）与对应学习笔记。原图在
+  <code>slides/diagrams/figN.png</code>（PNG 2× 渲染，可放大）。</p>
+</header>
+
+<div class="grid">
+  <div class="card"><h2><span class="num">01</span>MLA 结构与矩阵吸收</h2><div class="meta">notes/12 · deck §11-14 · fig1</div><img src="fig1.png" alt="MLA 结构"></div>
+  <div class="card"><h2><span class="num">02</span>split-KV decode 流水</h2><div class="meta">notes/12 §A/§5 · fig2</div><img src="fig2.png" alt="split-KV"></div>
+  <div class="card"><h2><span class="num">03</span>DSA 两段式稀疏全链路</h2><div class="meta">notes/13+14 · fig3</div><img src="fig3.png" alt="DSA"></div>
+  <div class="card"><h2><span class="num">04</span>Mega MoE 数据流</h2><div class="meta">notes/22-26 · fig4</div><img src="fig4.png" alt="Mega MoE"></div>
+  <div class="card"><h2><span class="num">05</span>TMEM / tcgen05 存储与拷贝</h2><div class="meta">notes/29-31 · fig5</div><img src="fig5.png" alt="TMEM"></div>
+  <div class="card"><h2><span class="num">06</span>三架构 MMA 对照</h2><div class="meta">notes/28-32 · fig6</div><img src="fig6.png" alt="三架构 MMA"></div>
+  <div class="card"><h2><span class="num">07</span>vLLM-Ascend 插件架构</h2><div class="meta">notes/20 · fig7</div><img src="fig7.png" alt="vLLM-Ascend"></div>
+  <div class="card"><h2><span class="num">08</span>DeepSelect 流式 TopK</h2><div class="meta">notes/13 · fig8</div><img src="fig8.png" alt="DeepSelect"></div>
+  <div class="card"><h2><span class="num">09</span>DeepEP 推模式 vs Mega MoE 拉模式</h2><div class="meta">notes/15 vs 25 · fig9</div><img src="fig9.png" alt="推 vs 拉"></div>
+  <div class="card"><h2><span class="num">10</span>64-bit 描述符位域</h2><div class="meta">notes/28/30 · fig10</div><img src="fig10.png" alt="描述符位域"></div>
+  <div class="card"><h2><span class="num">11</span>CUDA → Ascend 概念映射</h2><div class="meta">notes/19-21 · fig11</div><img src="fig11.png" alt="CUDA-Ascend"></div>
+  <div class="card"><h2><span class="num">12</span>KV cache 字节布局</h2><div class="meta">notes/12 §6 · fig12</div><img src="fig12.png" alt="KV 布局"></div>
+  <div class="card"><h2><span class="num">13</span>PagedAttention 逻辑块 → 物理块</h2><div class="meta">P2 · fig13</div><img src="fig13.png" alt="PagedAttention"></div>
+  <div class="card"><h2><span class="num">14</span>EP 分布式组关系</h2><div class="meta">notes/05 · fig14</div><img src="fig14.png" alt="EP 组"></div>
+  <div class="card"><h2><span class="num">15</span>grid_sync 标签位翻转</h2><div class="meta">notes/26 §3 · fig15</div><img src="fig15.png" alt="grid_sync"></div>
+  <div class="card"><h2><span class="num">16</span>nvlink_barrier 相位轮转</h2><div class="meta">notes/26 §4 · fig16</div><img src="fig16.png" alt="nvlink_barrier"></div>
+  <div class="card"><h2><span class="num">17</span>EngineCore.step() 一次迭代</h2><div class="meta">Q8 · fig17</div><img src="fig17.png" alt="EngineCore.step"></div>
+  <div class="card"><h2><span class="num">18</span>TP 切分 Column vs Row</h2><div class="meta">Q9 · fig18（下为 Row）</div><img src="fig18.png" alt="TP Column"><img src="fig18_2.png" alt="TP Row" style="margin-top:8px"></div>
+  <div class="card"><h2><span class="num">19</span>DeepEP dispatch 时序</h2><div class="meta">notes/15 §3-4 · fig19</div><img src="fig19.png" alt="DeepEP 时序"></div>
+  <div class="card"><h2><span class="num">20</span>CANN host tiling → device kernel</h2><div class="meta">notes/19 · fig20</div><img src="fig20.png" alt="CANN tiling"></div>
+  <div class="card"><h2><span class="num">21</span>PP 1F1B 流水与气泡</h2><div class="meta">Q11 · fig21</div><img src="fig21.png" alt="PP 1F1B"></div>
+  <div class="card"><h2><span class="num">22</span>FlashMLA REUSE_ROPE 显存复用</h2><div class="meta">notes/12 §A3 · fig22</div><img src="fig22.png" alt="REUSE_ROPE"></div>
+  <div class="card"><h2><span class="num">23</span>DeepGEMM grouped GEMM 调度</h2><div class="meta">notes/16 §3 · fig23</div><img src="fig23.png" alt="grouped GEMM"></div>
+  <div class="card"><h2><span class="num">24</span>DeepJIT 编译与磁盘缓存</h2><div class="meta">notes/17 · fig24</div><img src="fig24.png" alt="DeepJIT"></div>
+  <div class="card"><h2><span class="num">25</span>Mega MoE 环形槽生命周期</h2><div class="meta">notes/24 §3 · fig25</div><img src="fig25.png" alt="环形槽"></div>
+</div>
+
+<footer>
+  <p>图源：<code>notes/35-diagrams.md</code>（Mermaid 源码）→ <code>slides/diagrams/mmd/figN.mmd</code> → mermaid-cli 渲染。
+  重新渲染：<code>.tools/mmdc/node_modules/.bin/mmdc -i slides/diagrams/mmd/figN.mmd -o slides/diagrams/figN.png -p slides/diagrams/puppeteer.json -b white -s 2</code></p>
+  <p>⚠ 图是学习辅助 —— 铁律：没亲自读源码 + 复述 = 没学。有偏差以源码为准。</p>
+</footer>
+</body>
+</html>
