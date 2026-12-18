@@ -282,6 +282,21 @@ chunked prefill 每块发布）；`TokenToKVPoolAllocator` `page_size=1`（token
 free_kv_row 从 `cache_protected_len` 起 → unlock）；驱逐只碰**叶子 + lock_ref=0**，
 准入前 `evict_to_free_tokens` 不够才 retract。`common.py:443-520` / notes/40
 
+**68. SGLang × DeepGEMM**：`DeepGemmRunnerCore.run()` 四路分派（contiguous/masked ×
+bf16/fp8）；`scale_recipes`（scale 布局）+ `tma_align_input_scale`（TMA 对齐）；
+**SwiGLU+量化在 gateup 与 down 两次 GEMM 之间**（SGLang 侧做，非 DeepGEMM 融合
+epilogue）。`moe_runner/deep_gemm.py:435-660` / notes/42
+
+**69. SM120 路径**：SM120 的 contiguous GEMM 只吃 standard-layout（不用 swizzle，
+masked-standard 在 DSV4 失效 `D//8=64<256`）；`_eligible` 四条件 = SM120 + token≥1024
++ 非 bf16 + 非 EP；`ep_scatter` 连续散开 + `ep_gather` 收回替代 swizzle/masked。
+`deep_gemm_sm120.py:34-140` / notes/43
+
+**70. MoE 架构哲学**：vLLM = **MoeRunner+MoEKernel 框架**（monolithic 融合/modular
+分步，EP/PCP 在 MoE 层内 `_maybe_dispatch/combine`）；SGLang = **后端矩阵 + dispatcher
+分工**（通信在 dispatcher、计算在 runner，各后端声明能力 + 降级链）。
+`moe_runner.py:844-990` vs `moe_runner/` / notes/44
+
 ---
 
 ## 使用建议
@@ -289,4 +304,4 @@ free_kv_row 从 `cache_protected_len` 起 → unlock）；驱逐只碰**叶子 +
 1. **先自己讲**（1 分钟），再对照本卡；漏 2 个以上要点 = 该题重读源码
 2. 每题讲完，把「一句话回答 + 卡点」写进 [07-interview-prep.md](07-interview-prep.md) 复述记录区
 3. 状态推进：`未学` → `已学(能讲1分钟)` → `已学(能讲2分钟)` → `实战过`
-4. 47-61 是区分度最高的部分；62-67（SGLang）是「多框架视野」的加分项
+4. 47-61 是区分度最高的部分；62-70（SGLang/多框架）是「多框架视野」的加分项

@@ -28,8 +28,8 @@
 | 五、DeepSeek 算子栈 | 22-40 | notes/12-18, 22-32 | ⬜×19 |
 | 六、Ascend 与 CANN | 41-46 | notes/19-21 | ⬜⬜⬜⬜⬜⬜ |
 | 七、Mega MoE 与 MMA | 47-61 | notes/22-32 | ⬜×15 |
-| 八、SGLang | 62-67 | notes/37-41 | ⬜×6 |
-| **合计** | 1-67 | 29 份笔记 + 速测卡 notes/33 | **67 题待复述** |
+| 八、SGLang | 62-70 | notes/37-44 | ⬜×9 |
+| **合计** | 1-70 | 42 份笔记 + 速测卡 notes/33 | **70 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
@@ -155,6 +155,9 @@
 | 65 | in-batch prefix caching 解决什么问题？为什么用临时树而不是真实树？ | `planner.py:420-465` / notes/38 §4 | 未学 |
 | 66 | checkpoint 和最终 insert 的分界？`TokenToKVPoolAllocator` 为什么 page_size=1？ | `common.py:286-301` + `allocator/token.py:28-75` / notes/39 | 未学 |
 | 67 | `release_kv_cache` 的两条出路？驱逐为什么永远安全？ | `common.py:443-520` / notes/40 | 未学 |
+| 68 | SGLang 怎么把 DeepGEMM 当 MoE 计算后端？四路分派是什么？SwiGLU 为什么在两次 GEMM 之间？ | `moe_runner/deep_gemm.py:435-660` / notes/42 | 未学 |
+| 69 | SM120 的 DeepGEMM 路径为什么特殊？`_eligible` 四条件是什么？scatter/gather 替代了什么？ | `moe_runner/deep_gemm_sm120.py:34-140` / notes/43 | 未学 |
+| 70 | vLLM 和 SGLang 的 MoE 计算层架构哲学差在哪？（runner 框架 vs 后端矩阵 / EP 在层内 vs dispatcher） | `fused_moe/runner/moe_runner.py:844-990` vs `moe_runner/` / notes/44 | 未学 |
 
 ---
 

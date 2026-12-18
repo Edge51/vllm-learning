@@ -1,6 +1,6 @@
-# 面试复述冲刺计划（15 天 × 67 题）
+# 面试复述冲刺计划（15 天 × 70 题）
 
-> 目标：15 天内把 67 题全部过一遍，每题完成「读源码 → 自己讲 1 分钟 → 对照速测卡检查
+> 目标：15 天内把 70 题全部过一遍，每题完成「读源码 → 自己讲 1 分钟 → 对照速测卡检查
 > → 写进复述记录区 → 更新状态」闭环。
 > 配套材料：`notes/33-interview-flashcards.md`（Answer Key）+ `07-interview-prep.md`（清单/记录区）。
 > ⚠️ 铁律：没亲自读源码 + 复述 = 没学。本计划只排「读什么、讲什么」，不代替你读。
@@ -88,10 +88,10 @@
   `tmem_allocator_sm100.hpp:45-53`、`copy_sm100.hpp:618-636`、`mma/sm120.cuh`
 - 复述：Q56 swap A/B / Q57 GMMA 描述符 / Q58 tcgen05 / Q59 TMEM / Q60 16dp / Q61 三架构
 
-### Day 13：SGLang（Q62-67）
-- 读：notes/37（RadixCache）→ 38（调度）→ 39（写回）→ 40（释放）→ 41（对照）
-- 源码：`radix_cache.py:450-513,741-790`、`prefill_admission.py:1131-1145`、`planner.py:420-465`、`token.py:28-75`
-- 复述：Q62 RadixCache / Q63 match+split / Q64 准入+lock / Q65 in-batch 去重 / Q66 checkpoint+页池 / Q67 release+evict
+### Day 13：SGLang（Q62-70）
+- 读：notes/37（RadixCache）→ 38（调度）→ 39（写回）→ 40（释放）→ 41（对照）→ 42-44（DeepGEMM/MoE 后端/计算对照）
+- 源码：`radix_cache.py:450-513,741-790`、`prefill_admission.py:1131-1145`、`planner.py:420-465`、`token.py:28-75`、`moe_runner/deep_gemm.py:435-660`、`deep_gemm_sm120.py:34-140`、`fused_moe/runner/moe_runner.py:844-990`
+- 复述：Q62 RadixCache / Q63 match+split / Q64 准入+lock / Q65 in-batch 去重 / Q66 checkpoint+页池 / Q67 release+evict / Q68 DeepGEMM 集成 / Q69 SM120 路径 / Q70 MoE 架构哲学
 
 ### Day 14：开放题 + 复盘（Q19-21 + 全量抽查）
 - 读：全图 + notes/33 速测卡
@@ -122,7 +122,7 @@
 | 10 | 47-50 | ⬜ |
 | 11 | 51-55 | ⬜ |
 | 12 | 56-61 | ⬜ |
-| 13 | 62-67 | ⬜ |
+| 13 | 62-70 | ⬜ |
 | 14 | 19-21 | ⬜ |
 | 15 | 模拟 | ⬜ |
 
@@ -134,6 +134,6 @@
 
 ## 覆盖审计（2026-12-19）
 
-- ✅ **67/67 题全覆盖**：Day 1-15 排布完整（Q1-18 → 22-67 → 19-21 穿插），无遗漏
-- ✅ **速测卡 67 条 Answer Key 一一对应**（notes/33），无缺失、无重复
+- ✅ **70/70 题全覆盖**：Day 1-15 排布完整（Q1-18 → 22-70 → 19-21 穿插），无遗漏
+- ✅ **速测卡 70 条 Answer Key 一一对应**（notes/33），无缺失、无重复
 - ✅ 每题都有：源码位置 + 笔记引用 + 配图指引
