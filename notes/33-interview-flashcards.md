@@ -356,9 +356,17 @@ VANILLA/TRTLLM/FLASHINFER，每后端有 dense/sparse 变体；**延迟导入**�
 **GenerationExecutor(ABC) + submit/await（异步生成器）**；旧 executor 路径已成 compat shim。
 `engine_client/executor.py:80-114` / notes/69 §3
 
+**83. 前缀缓存谱系**：预分配池（llama.cpp，连续段）→ 块哈希（vLLM，16-token 块）→
+块树（lmdeploy，block_size 块）→ token 树（SGLang，任意前缀）；粒度越细共享越多、
+调度越复杂。notes/70 §2.1
+
+**84. 面试选型答法**：三维度 = 前缀缓存谱系（共享粒度）+ 调度形态（自动/手动）+
+量化坐标（位宽×目标）；核心句「**没有最优框架，只有最匹配场景**」。
+notes/70 §3
+
 ---
 
-## 附图索引（82 题 → 30 图）
+## 附图索引（84 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -374,6 +382,7 @@ VANILLA/TRTLLM/FLASHINFER，每后端有 dense/sparse 变体；**延迟导入**�
 | Q77→图12 · Q78→图12+6 |
 | Q79→图28 · Q80→图27+13 |
 | Q81→图28 · Q82→图31 |
+| Q83→图31+27+13 · Q84→图31 |
 
 
 ## 行号核验记录（第 101-102 轮）

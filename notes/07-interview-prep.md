@@ -32,7 +32,8 @@
 | 九、跨框架与 llama.cpp | 71-78 | notes/46-51 | ⬜×8 |
 | 十、lmdeploy | 79-80 | notes/52 | ⬜⬜ |
 | 十一、TensorRT-LLM | 81-82 | notes/69 | ⬜⬜ |
-| **合计** | 1-82 | 53 份笔记 + 速测卡 notes/33 | **82 题待复述** |
+| 十二、五框架收口 | 83-84 | notes/70 | ⬜⬜ |
+| **合计** | 1-84 | 54 份笔记 + 速测卡 notes/33 | **84 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
@@ -196,6 +197,8 @@
 | 80 | lmdeploy 的 BlockTrie 是什么？它在「块哈希 vs token 级树」谱系中处于什么位置？为什么选块树？ | `paging/block_trie/trie.py:128-261` / notes/52 | 未学 |
 | 81 | TensorRT-LLM 的 attention 后端怎么选择？字符串注册表和 vLLM 查表差在哪？ | `backends/utils.py:37-64` / notes/69 | 未学 |
 | 82 | 五框架的「引擎外壳」各是什么形态？（vLLM step / SGLang 事件循环 / llama.cpp 无 / lmdeploy 双引擎 / TRT-LLM ABC） | `engine_client/executor.py:80-114` / notes/69 §3 | 未学 |
+| 83 | 五框架的前缀缓存谱系从粗到细怎么排？各有什么代价？ | 预分配池→块哈希→块树→token 树 / notes/70 §2.1 | 未学 |
+| 84 | 「比较过哪些推理框架？」面试怎么答？（选型三维度 + 应答模板） | notes/70 §3 | 未学 |
 
 ---
 
