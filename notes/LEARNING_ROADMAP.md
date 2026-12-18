@@ -497,7 +497,13 @@ third_party/vllm-cloud-main/
     - Engram：`engram_hash`（n-gram 哈希嵌入索引）+ gate + sinkhorn + grad_w_reduce（无论文，代码可观察）
     - mHC：残差流 n 条 + Sinkhorn 双随机矩阵约束（不用 softmax 的原因）
     - 对海光：移植 = 算法层复用（改 is_ascend 分支 + intrinsic 映射），不是逐行翻译 CUDA
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md` + `notes/16-grouped-gemm-moe.md` + `notes/17-deepjit-runtime.md` + `notes/18-tilekernels-multibackend.md`
+  - **CANN 原生算子（ops-transformer）**（2026-12-18 晚，P6 桥）：
+    - CANN 算子 = host tiling（算核数/块数/尾块 + SetBlockDim）+ device AscendC kernel
+    - engram_fused_weight：`y = wh * we`（bf16→f32），UB 预算 16B/元素 推导 blockSize，持久核头尾循环不同
+    - device：`__VEC_SCOPE__` 寄存器级 SIMD（RegTensor/MaskReg/DIST_UNPACK_B16），双缓冲队列流水
+    - `KERNEL_TYPE_AIV_ONLY`：纯向量核；tiling key 分支 + binary.json dtype 实例化
+    - 对照 TileKernels：DSL 屏蔽后端 vs 手写后端；host/device 分离是 vLLM-Ascend 适配基础
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md` + `notes/16-grouped-gemm-moe.md` + `notes/17-deepjit-runtime.md` + `notes/18-tilekernels-multibackend.md` + `notes/19-cann-engram-op.md`
 
 ### 待学（按 deck 顺序）
 
@@ -508,7 +514,7 @@ third_party/vllm-cloud-main/
 | 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | ✅ 2026-12-18：全链路三份笔记闭环（① DeepGEMM 稀疏 logits notes/14 → ② DeepSelect top-k notes/13 → ③ FlashMLA 稀疏 decode notes/12 §B） |
 | 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | ✅ 2026-12-18：DeepEP dispatch/combine + 异步重叠（notes/15）+ DeepGEMM grouped GEMM（notes/16）；FP8 kernel 内部细节待学 |
 | 5 | 通信重叠 | DeepEP | ✅ 2026-12-18：defer_epilogue + EventOverlap + PDL + DBO ubatch 流水（notes/15 §4-5） |
-| 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | ✅ 2026-12-18：DeepJIT 工程底座（notes/17）+ TileKernels 多后端/Engram/mHC（notes/18）；ops-transformer 的 CANN 实现待学 |
+| 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | ✅ 2026-12-18：DeepJIT（notes/17）+ TileKernels 多后端（notes/18）+ CANN 原生算子（notes/19）；mHC CANN 实现待学 |
 | 7 | 海光移植 | vllm-ascend / DeepEp-Ascend | 待学 |
 
 ### 🗣 费曼检查点（P8）
