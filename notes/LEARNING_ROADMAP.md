@@ -51,7 +51,8 @@
 | | [44-vllm-vs-sglang-moe](44-vllm-vs-sglang-moe.md) | vLLM ↔ SGLang MoE 计算层完整对照 |
 | | [45-sglang-token-dispatcher](45-sglang-token-dispatcher.md) | SGLang Token Dispatcher（通信层，DP all-gather + 本地专家映射） |
 | **新线 llama.cpp** | [46-llamacpp-ggml](46-llamacpp-ggml.md) | GGML 计算图 + 量化优先 |
-| | [47-llamacpp-gguf-kvcache](47-llamacpp-gguf-kvcache.md) | **GGUF 格式 + KV cache（预分配 vs PagedAttention 对照）** |
+| | [47-llamacpp-gguf-kvcache](47-llamacpp-gguf-kvcache.md) | GGUF 格式 + KV cache（预分配 vs PagedAttention） |
+| **KV 收口** | [48-kvcache-three-frameworks](48-kvcache-three-frameworks.md) | **三框架 KV cache 三路对照（预分配/分块/树）** |
 
 ### 配套工具
 
