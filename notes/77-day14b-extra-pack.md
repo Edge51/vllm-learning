@@ -1,6 +1,6 @@
-# Day 14b 学习包（自包含，140 分钟）
+# Day 14b 学习包（自包含，150 分钟）
 
-> 与 Day 1-14 同格式，覆盖**新增题 Q81-Q106**（TRT-LLM / 投机解码 / DeepInfer / vLLM spec_decode / mlx-lm / mlc-llm / TGI / sgl-kernel-npu / DeepEP-Ascend / SGLang-Omni / deepseek-recipe）。
+> 与 Day 1-14 同格式，覆盖**新增题 Q81-Q108**（TRT-LLM / 投机解码 / DeepInfer / vLLM spec_decode / mlx-lm / mlc-llm / TGI / sgl-kernel-npu / DeepEP-Ascend / SGLang-Omni / deepseek-recipe / sgl-kernel-xpu）。
 > 这 10 题是「广度 + 系统视角」加分项 —— 面试官问「还了解什么」时的答案来源。
 
 ---
@@ -21,7 +21,8 @@
 | 100-110min | 讲 Q99-Q100 |
 | 110-120min | 讲 Q101-Q102 |
 | 120-130min | 讲 Q103-Q104 |
-| 130-140min | 讲 Q105-Q106 + 写进 notes/07 复述记录区 |
+| 130-140min | 讲 Q105-Q106 |
+| 140-150min | 讲 Q107-Q108 + 写进 notes/07 复述记录区 |
 
 ---
 
@@ -116,6 +117,13 @@ OpenAI 接口。
 **Q106 接口层两职责**：格式翻译（recipe）vs 端点编排（Omni）；vLLM api_server 直接
 暴露 OpenAI 格式，recipe 让后端「只懂一种格式」也能服务多种 API。
 
+**Q107 sgl-kernel-xpu**：SGLang 的 Intel XPU 官方 kernel 库；按 Xe20/Xe35 分架构编译
+（FMHA decode/prefill、GroupGEMM MXFP4/W4A16/W8A16、LoRA、Hadamard）；
+`hardware_backend/xpu` 用 scratchpad patch 兼容。
+
+**Q108 三硬件 kernel 矩阵**：NVIDIA=sgl-kernel(CUDA/SM90-100) / Ascend=sgl-kernel-npu
+(Ascend C) / Intel=sgl-kernel-xpu(SYCL/Xe20-35) —— 框架不变、kernel 全换（同移植范式）。
+
 ---
 
 ## 🔍 必读源码位置
@@ -137,7 +145,7 @@ OpenAI 接口。
 
 ## 🚦 完成标准（新增 10 题）
 
-- [ ] 26 题都能各讲 1 分钟
+- [ ] 28 题都能各讲 1 分钟
 - [ ] Q81/Q82 能说出 TRT-LLM 的两个抽象（后端注册 + executor ABC）
 - [ ] Q85 能讲清拒绝采样为什么无损
 - [ ] Q87 能讲清 ZOS「处理上一步」的含义
@@ -145,4 +153,4 @@ OpenAI 接口。
 - [ ] Q90 能把 DeepInfer 组装的所有组件串起来
 - [ ] notes/07 复述记录区 新增记录
 
-> 这 26 题是「广度加分项」—— 不需要像 47-61 那样深，但每题要有 1 个行号/数字。
+> 这 28 题是「广度加分项」—— 不需要像 47-61 那样深，但每题要有 1 个行号/数字。
