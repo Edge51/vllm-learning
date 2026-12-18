@@ -575,7 +575,12 @@ third_party/vllm-cloud-main/
     - `tcgen05.ld` 族：32x32b.x4 / 16dp256b1x；TMEM 地址 = 列号(高16) | DP偏移(低16)，DP=1<<16
     - Mega MoE epilogue：两次 16dp 调用（`|0x00100000` = 16 lane 偏移）凑 32 lane
     - 寄存器环预取隐藏 TMEM 读延迟；`fence_view_async_tmem_load` 保证读可见；最后一块读完即释放
-  - 📝 笔记：`notes/12` ~ `notes/31`（P8 十九份 + P6 三份）
+  - **SM120 MMA**（2026-12-18 晚，三架构收尾）：
+    - SM120 = 消费级 Blackwell（RTX 50），用 `mma.sync`（warp 级 16×8），累加器在寄存器
+    - `kind::mxf8f6f4.block_scale.scale_vec::{1X,2X}` + `ue8m0`，scale 从寄存器取（无 TMEM）
+    - FP8 k32 / FP4 k64；混合精度 kIsFP4/kBIsFP4/kAIsFP4；要求 CUDA 13.0+
+    - 三架构对照：WGMMA（Hopper）/ tcgen05+TMEM（数据中心 Blackwell）/ mma.sync（消费级）
+  - 📝 笔记：`notes/12` ~ `notes/32`（P8 二十份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
