@@ -1711,6 +1711,32 @@
         <div class="takeaway"><b>下一步</b>　七天不是读完，是每天能指着一个路径讲清一件事。</div>
       </section>
 
+      <section class="slide" data-chapter="加餐" data-title="跨框架视野">
+        <p class="kicker">加餐 · 面试官问「别的框架怎么做的」</p>
+        <h1>同一个问题，四个框架四种答案</h1>
+
+        <div class="s-body flow">
+          <div class="fit">
+        <table class="tbl">
+        <tr><th>维度</th><th>vLLM</th><th>SGLang</th><th>llama.cpp</th><th>lmdeploy</th></tr>
+        <tr><td>前缀缓存</td><td>块哈希表（16 token）</td><td>token 级基数树</td><td>预分配池 + cell 复用</td><td>块级基数树（BlockTrie）</td></tr>
+        <tr><td>调度</td><td>无相位 token 追平</td><td>forward_mode 合并</td><td>用户手动 llama_batch</td><td>PyTorch Scheduler</td></tr>
+        <tr><td>量化</td><td>FP8 per-tensor/block</td><td>MXFP8 recipe</td><td>q4_0（4.5 bit）</td><td>TurboMind/PyTorch</td></tr>
+        <tr><td>定位</td><td>GPU serving</td><td>serving + 前缀复用</td><td>CPU-first 本地</td><td>双引擎 serving</td></tr>
+        </table>
+        <p class="small">一句话：<span class="accent">KV 设计是场景的函数</span> —— 单用户预分配、多用户分块、多用户+共享前缀用树。</p>
+        <a class="diag-link" href="../diagrams/fig31.png" target="_blank">🗺 四框架 × 四维度总览图</a>
+        <div class="src-note">notes/48, 50, 51, 52 · third_party 真实源码核验</div>
+          </div>
+        </div>
+
+        <div class="takeaway"><b>用法</b>　被问「为什么不用 X」时，先给谱系位置，再讲该框架的目标场景。</div>
+
+        <aside class="notes"><p>这一页是加餐，专门应对「你只用过 vLLM 吗」「SGLang 的前缀缓存怎么做的」这类问题。</p>
+      <p>核心不是背四个框架，而是讲清「谱系」：前缀缓存的共享粒度从粗到细是 —— vLLM 的固定块哈希、lmdeploy 的块级树、SGLang 的 token 级树、llama.cpp 的预分配池。每个设计的复杂度都对应该框架的目标场景。</p>
+      <p>最后一句话是加分点：<strong>KV 设计是场景的函数</strong>。单用户用预分配（简单），多用户用分块（动态），多用户+共享前缀用树（复用）。没有最优，只有最匹配。</p></aside>
+      </section>
+
     </div>
 
     <div id="bar"><i></i></div>
