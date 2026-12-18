@@ -85,7 +85,8 @@
 | [54-day1-pack](54-day1-pack.md) | Day 1 自包含学习包（零跳转，90 分钟） |
 | [82-feynman-selfcheck](82-feynman-selfcheck.md) | 深度自测卡（315 个费曼检查点，考理解） |
 | [83-spaced-repetition](83-spaced-repetition.md) | 间隔重复复习表（1/3/7/14/30 天，对抗遗忘） |
-| [84-graduation-checklist](84-graduation-checklist.md) | **毕业验收清单（三级验收 + 5 硬性实验 + 毕业判定）** |
+| [84-graduation-checklist](84-graduation-checklist.md) | 毕业验收清单（三级验收 + 5 硬性实验 + 毕业判定） |
+| [86-project-status](86-project-status.md) | **项目状态总报告（材料/自测/审计/里程碑一页看全）** |
 | [55-day2-pack](55-day2-pack.md) | Day 2 自包含学习包（Q5-8 调度与内存） |
 | [56-day3-pack](56-day3-pack.md) | Day 3 自包含学习包（Q9-14 分布式） |
 | [57-day4-pack](57-day4-pack.md) | Day 4 自包含学习包（Q15-18 function call/Ascend） |
