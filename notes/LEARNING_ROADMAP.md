@@ -433,7 +433,7 @@ third_party/vllm-cloud-main/
 
 ### 已覆盖内容（源码核验）
 
-- **FlashMLA decode 路径**（2026-12-18）：
+- **FlashMLA decode 路径**（2026-12-18 ~ 2026-12-19）：
   - 4 forward 算子 + 2 融合算子在 `csrc/api/api.cpp:8-14`，torch.ops 注册
   - Python 分派在 `flash_mla_interface.py:188-207`（topk 有无 → sparse/dense）
   - dense decode 入口 `dense_decode.cpp`：SM90a 限制、576/512 head、split 数公式（:79）
@@ -441,14 +441,22 @@ third_party/vllm-cloud-main/
   - combine 的 192/224/256 split 桶阶梯 `combine.cu:189-220`
   - KV cache 布局 `kv_cache_format.h`：V3.2 656B / V4 584B / V4.1 528B 交错 / fp4 288B
   - 融合 kernel：norm→rope→attn→rope→cast 五合一，输出直喂 DeepGEMM fp8
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`
+  - **split-KV 主 kernel 内部**（2026-12-19，`splitkv_mla.cuh` 1376 行）：
+    - launcher 3D 网格 `(num_m_block, h_k, num_sm_parts)`，每 CTA 一个 partition
+    - 请求循环：首尾被切开的 request 写 accum，中间整段直写 out（`is_no_split`）
+    - 因果 mask 拆公共长度 + 每 token 右边界，只对最后两块 KV 做 mask
+    - 双 warpgroup 软件流水线（WG0 QK^T+softmax → sP；WG1 PV GEMM），NamedBarrier 同步
+    - online softmax：warp 内 shfl 归约 + 跨 warpgroup 归约，rL==0/NaN 置 1
+    - `REUSE_ROPE`：Q 的 RoPE 64 维预取进寄存器 rQ8，sP1 别名 sQ 第 8 tile，省 8KB smem
+    - PDL 收尾 `cudaTriggerProgrammaticLaunchCompletion()` 与 combine 尾首重叠
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`（含 §A split-KV 主 kernel 漫游）
 
 ### 待学（按 deck 顺序）
 
 | 顺序 | 主题 | 仓库 | 状态 |
 |---|---|---|---|
 | 1 | MLA 结构 + 矩阵吸收 | vllm `deepseek_v2.py` | deck 已写，源码待核 |
-| 2 | FlashMLA decode 路径 | FlashMLA | ✅ 2026-12-18 |
+| 2 | FlashMLA decode 路径 | FlashMLA | ✅ 2026-12-18/19（含 split-KV 主 kernel） |
 | 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | 待学 |
 | 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | 待学 |
 | 5 | 通信重叠 | DeepEP | 待学 |

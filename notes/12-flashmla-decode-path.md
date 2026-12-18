@@ -192,7 +192,110 @@ static_assert(!IS_INTERLEAVED || BYTES_PER_TOKEN == QUANT_BYTES + NUM_SCALES_EAC
 
 ## 9. 遗留问题（下次继续）
 
-- [ ] `run_flash_splitkv_mla_kernel` 内部：主 kernel 怎么按 `DecodingSchedMeta` 分段、每段
-      用多少个 CTA（`legacy/sm90/decode/dense/splitkv_mla.h`）
+- [x] `run_flash_splitkv_mla_kernel` 内部：主 kernel 怎么按 `DecodingSchedMeta` 分段、每段
+      用多少个 CTA（`legacy/sm90/decode/dense/splitkv_mla.cuh`）→ ✅ 2026-12-19 已读
 - [ ] 稀疏 decode 的 `sm100/decode/sparse/head64/kernel.h`：top-k 索引怎么转 block 地址
 - [ ] DeepGEMM 的 `fp8_einsum` 怎么消费 FlashMLA 的 fp8 输出（跨仓库接口对齐）
+
+---
+
+# 附：split-KV 主 kernel 源码漫游（legacy/sm90/decode/dense/splitkv_mla.cuh）
+
+> 2026-12-19 追加。1376 行，只走一条线：**launcher 网格 → 调度元数据消费 → 请求循环 →
+> 双 warpgroup 流水线 → no_split/split 两路写出**。行号全部对照核验。
+
+## A1. Launcher：3D 网格把「分段 × KV 头 × Q 块」铺满 SM
+
+`run_flash_splitkv_mla_kernel`（:1290-1374）：
+
+- 三张 TMA 描述符（Q/K/O）各建一次（:1303-1349），Q 的 tile 是
+  `[BLOCK_SIZE_M=64, HEAD_DIM_K]`，K 的 tile 是 `[PAGE_BLOCK_SIZE=64, 64]`（K 按 64 维一 tile 切，
+  方便后面只取 RoPE 那 64 维）。
+- 网格（:1365）：`dim3(num_m_block, params.h_k, params.num_sm_parts)`
+  - **z = 哪个 SM 分段**（partition），y = 哪个 KV 头，x = 哪一坨 64 个 Q 行
+  - 每个 CTA 对应 kernel 注释（:971）里的「一个 request 的一段 [start_block_idx, end_block_idx) 的 KV」
+- 用 `cudaLaunchKernelEx` + ProgrammaticStreamSerialization（:1359-1372）—— 与 combine kernel
+  同一个 PDL 机制，两个 kernel 在流上串行启动但免 launch 间隙。
+
+## A2. 主 kernel 骨架（:965-1287）
+
+```cpp
+DecodingSchedMeta sched_meta = params.tile_scheduler_metadata_ptr[partition_idx];  // :1033
+if (sched_meta.begin_req_idx >= params.b) return;                                   // :1034
+
+for (int batch_idx = sched_meta.begin_req_idx; batch_idx <= sched_meta.end_req_idx; ++batch_idx) {
+    // 每个 request 的块范围：首/尾 request 用 sched_meta 切出来的边界，中间整段
+    int start_block_idx = batch_idx == begin ? sched_meta.begin_block_idx : 0;      // :1044
+    int end_block_idx   = batch_idx == end   ? sched_meta.end_block_idx : ceil_div(seqlen_k, 64); // :1045
+    bool is_no_split = batch_idx 不是首尾被切开的 request;                          // :1046
+    ...QK^T + softmax + PV 流水线...
+    if (is_no_split) store 到 out/lse 最终位置; else store 到 oaccum/lseaccum;       // :1245-1277
+}
+```
+
+要点：
+
+1. **一个 CTA 串行处理一段里的多个 request**：循环从 `begin_req_idx` 到 `end_req_idx`
+   （:1040）。中间 request 独占整个 KV（`is_no_split=true`），只有被 partition 边界切开的
+   首尾 request 才产生 partial（写到 accum 缓冲）。
+2. **因果 mask 优化**（:1048-1077）：把 mask 拆成「公共长度 common_mask_len（所有 token 都有的
+   部分）+ 每个 token 自己的右边界 rRightBorderForQSeq」。公共部分直接缩短 `end_block_idx`
+   （少算整块），只对最后两块 KV 做逐 token 的 mask —— 注释（:1063-1064）说得很清楚。
+3. **双 warpgroup 软件流水线**：
+   - WG0（:1120-1162）：`P = Q @ K^T` → softmax → 把 P 存 smem（sP0/sP1），并做
+     `rO += P @ V` 的本地部分
+   - WG1（:1164-1198）：消费 WG0 产出的 sP，做 `rO += P @ V` 的远端部分
+   - 两个 warpgroup 用 `NamedBarrier`（traits.h:109-115）同步，形成
+     「K TMA 预取 ↔ QK^T ↔ softmax ↔ PV GEMM」的 2-4 block 流水（`wg0_subroutine` :746-836
+     里 K0/K1 双缓冲轮流推进）。
+4. **online softmax 累积**：rL 先 warp 内 `__shfl_xor_sync` 归约（:1201-1204），再跨 warpgroup
+   归约（:1206-1224）；`rL == 0.0f 或 NaN 时置 1.0f`（:1226-1233，注释解释 QK^T 里 ~1e12 的
+   大值会让 exp2 下溢成 0，置 1 对齐旧版 MLA kernel 行为）。
+5. **两路写出**（:1244-1277）：
+   - `is_no_split`：直接写最终 `out/lse`，`lse = logf(L) + M/log2e`（:1251）
+   - split：`split_idx = num_splits_ptr[batch_idx] + n_split_idx`（:1257），写进
+     `oaccum/lseaccum` 的对应 split 槽，`lse = log2f(L) + M`（:1273）—— 用 log2 域存，
+     combine kernel 那边直接用 exp2 合并，省一次换底。
+6. **PDL 收尾**：最后一个 request 处理完调 `cudaTriggerProgrammaticLaunchCompletion()`
+   （:1241）—— 告诉硬件「主 kernel 快完了，combine 可以启动」，实现两 kernel 尾首重叠。
+
+## A3. REUSE_ROPE：把 576 维里的「最后 64 维」白嫖掉
+
+`traits.h:24-26`：
+
+```cpp
+static constexpr int TILE_SIZE_K = 64;
+static constexpr int REUSE_ROPE = (TILE_SIZE_K == PAGE_BLOCK_SIZE)
+                              && (TILE_SIZE_K == (HEAD_DIM_K - HEAD_DIM_V));   // 64==64 && 64==64 → true
+```
+
+- 576 = 512 (NoPE) + 64 (RoPE)，而 K 的 TMA tile 就是 64 维 —— 所以 **RoPE 那 64 维恰好是
+  一个独立 tile**。
+- 主 kernel 里（:990-996）：`sP1`（P 矩阵的第二缓冲，形状 `[64, 64]`）直接
+  `flat_divide(sQ, [64,64])(_, _, _0, _8)` 别名 **sQ 的第 8 个 tile**（即 Q 的最后 64 列 =
+  RoPE 部分）的共享内存。
+- 为什么安全？QK^T 计算每个 KV block 都要用 Q 的 RoPE 列，但 Q 的 RoPE tile 只在 QK^T
+  GEMM 里被读 —— 内核在 :1115-1118 把它 **预取进寄存器 `rQ8`**（`retrieve_rP_from_sP(rQ8,
+  local_tile(sQ, [64,64], Coord<_0,_8>))`），之后 sQ 那块 smem 就没人读了，可以安全地
+  当作 sP1 复用。
+- 效果：`smem_sP[REUSE_ROPE ? 1 : 2]`（traits.h:83）—— 省一块 `[64,64]` bf16 smem
+  （8 KB），换来更高 occupancy。这是「576/512/64 的整除关系直接变成内存优化」的教科书例子。
+
+> 🔎 读代码注意：主 kernel 在 `legacy/sm90/`，当前主线是 sm100 V4.1（`sparse_decode.cpp` 里
+> V4.1 走 `sm100/decode/sparse/head64/`）。sm90 版是 V3/V3.2 时代的主力，结构最经典，
+> 适合先读它把「split-KV 怎么在 kernel 里落地」讲清楚。
+
+## A4. 这条链路的完整闭环（对照 §3-§7 拼起来）
+
+```
+flash_mla_with_kvcache()                      interface.py:188-207
+  → dense_decode_fwd (torch.ops)              api.cpp:9
+  → dense_attn_decode_interface               dense_decode.cpp:11
+    → get_decoding_sched_meta_kernel          get_decoding_sched_meta.cu（1 warp 贪心分块）
+    → run_flash_splitkv_mla_kernel            splitkv_mla.cuh:1291（3D 网格，见 A1-A3）
+      每个 partition 写 oaccum/lseaccum       splitkv_mla.cuh:1255-1277
+    → run_flash_mla_combine_kernel            combine.cu:223（log-sum-exp 合并）
+  → (out, lse) 回传
+```
+
+
