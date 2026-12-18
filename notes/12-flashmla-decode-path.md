@@ -12,6 +12,34 @@ FlashMLA 对外暴露 **4 个 forward 算子 + 2 个融合算子**（`api.cpp`�
 **split-KV**：把 KV 序列按 SM 数量切成多段、每段独立算 partial output/LSE，再用
 log-sum-exp 合并 —— 因为 decode 的并行度不在 batch 而在 KV 长度上。
 
+### 0.1 全景图（先看图建立直觉，再读下文）
+
+```mermaid
+flowchart LR
+    subgraph 调度["get_decoding_sched_meta（1 warp 贪心）"]
+        S1["每 request 算 num_blocks"] --> S2["按比例分到 num_sm_parts 段"]
+        S2 --> S3["DecodingSchedMeta (32B)"]
+    end
+    S3 --> G["3D 网格 (m_block, h_k, num_sm_parts)"]
+
+    subgraph 主kernel["splitkv_mla.cuh"]
+        G --> K1["每个 partition 串行处理一段 request"]
+        K1 --> K2["WG0: QKᵀ + softmax → sP"]
+        K1 --> K3["WG1: PV GEMM"]
+        K2 --> K4["online softmax（log2 域 LSE）"]
+        K3 --> K4
+        K4 --> K5{"is_no_split?"}
+        K5 -->|是| OUT["直写 out/lse"]
+        K5 -->|否| ACC["写 oaccum/lseaccum（split 槽）"]
+    end
+
+    ACC --> CB["combine kernel: log-sum-exp 合并"]
+    OUT --> FIN["最终 out, lse"]
+    CB --> FIN
+```
+
+> 完整图集见 `notes/35-diagrams.md`（MLA 结构 / DSA 三段 / Mega MoE / TMEM / 三架构 / vLLM-Ascend）。
+
 ---
 
 ## 1. 算子清单：csrc/api/api.cpp（全部行号已核验）

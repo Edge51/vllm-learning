@@ -16,6 +16,27 @@ Mega MoE kernel 是**一台完整的 MoE 流水线工厂**：dispatch warp 做 E
 最后 combine 段按 top-k 权重归约。整条流水由 `MegaMoEScheduler`（notes/23）驱动，
 L1→L2 的依赖用 64-bit mask 追踪，L1 的空槽计数管理**环形缓冲复用**。
 
+### 0.1 数据流图（先看图，再读下文）
+
+```mermaid
+flowchart TD
+    subgraph EP["dispatch warps（拉模式）"]
+        P1["计数打包 (1<<32)|count 广播"] --> P2["rank 轮转 min-peeling"]
+        P2 --> P3["TMA 从远端 input 拉到本地 L1 环槽"]
+    end
+    P3 --> A["TMA-A: 激活 → smem"]
+    W["TMA-B: 专家权重 → smem"] --> B["utcmma（TMEM 累加）"]
+    A --> B
+    B --> E1["L1 epilogue: SwiGLU + FP8 cast"]
+    E1 --> E2["L2 输入（l2_acts + UE8M0 scale）"]
+    E2 --> B2["L2 utcmma（等 l2_full_mask）"]
+    B2 --> E3["L2 epilogue: src_metadata 指路"]
+    E3 --> E4["NVLink 写回原 rank combine 缓冲"]
+    E4 --> C["combine: top-k 加权归约 → y"]
+```
+
+> 完整图集见 `notes/35-diagrams.md`。
+
 ---
 
 ## 1. Warp 角色分工（kernel 入口附近）
