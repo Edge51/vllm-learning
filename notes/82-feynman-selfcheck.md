@@ -1,4 +1,4 @@
-# 深度自测卡（315 个费曼检查点）
+# 深度自测卡（345 个费曼检查点）
 
 > 用法：与速测卡（notes/33，考知识点）互补 —— 本卡考**理解**：能不看笔记把每问讲清 1 分钟
 > 才算真正学会该篇。按主题分组，题目来自各笔记的「🗣 费曼检查点」小节。
@@ -417,3 +417,43 @@
 - [ ] `find` 返回 NodeId 的用途？（refcount++）
 - [ ] 为什么 TGI 选 block 对齐而不是 token 级？（简化 + 块式 KV 一致）
 - [ ] 这佐证了什么？（共享粒度是场景选择）
+
+## sgl-kernel-npu：SGLang 的 Ascend NPU kernel 集合（算子层导览（85-sgl-kernel-npu）
+- [ ] sgl-kernel-npu 的定位？（SGLang 的 Ascend CANN 算子库）
+- [ ] `csrc/` 下算子覆盖哪些类？（attention/activation/norm/rope/mem_cache/sampler…）
+- [ ] SGLang 的 `hardware_backend/npu/` 怎么用它？（按需 import 黑盒）
+- [ ] `dsv4_*` 系列是什么？（DeepSeek V4 的 NPU 专用实现）
+- [ ] 和 vllm-ascend 的分工差在哪？（框架不同：SGLang vs vLLM）
+- [ ] 这与 GPU 的 runner 矩阵（notes/43）什么关系？（kernel 矩阵的 Ascend 版）
+
+## DeepEP-Ascend：EP 通信的昇腾移植（HCOMM/UBMEM/URMA + DeepJI（87-deepep-ascend）
+- [ ] DeepEP-Ascend 的定位？（DeepEP 的昇腾移植，API 对齐）
+- [ ] 用什么昇腾原语？（HCOMM/UBMEM/URMA）
+- [ ] dispatch/combine 语义和 DeepEP 一样吗？（是 —— all-to-all 发/收加权）
+- [ ] DeepJIT 在这里干什么？（运行时编译 Ascend C 内核）
+- [ ] 移植的核心思路？（API 不变、原语全换）
+- [ ] 这佐证了什么？（算子库跨硬件移植的范式）
+
+## SGLang-Omni：多阶段 serving runtime（omni/语音/TTS）（88-sglang-omni）
+- [ ] SGLang-Omni 的定位？（多阶段 serving runtime）
+- [ ] 多阶段解码是什么？（异构阶段：ASR→LLM→TTS）
+- [ ] runtime 拥有的五样东西？（拓扑/生命周期/传输/集成层/接口）
+- [ ] 它怎么和 SGLang 组合？（编排 + 引擎分工）
+- [ ] 支持哪些方向？（TTS/音乐/语音指令/全双工）
+- [ ] 和纯文本 serving 差在哪？（多模型流水 vs 单模型自回归）
+
+## deepseek-recipe：请求/响应格式转换层（服务接口的胶水层）（89-deepseek-recipe）
+- [ ] deepseek-recipe 的定位？（请求/响应格式转换层）
+- [ ] 统一中间格式是什么？（Conversation）
+- [ ] 流水是什么？（请求 → Conversation → prompt → tokenize → 输出转回）
+- [ ] 调用方负责什么？（模型推理/工具执行/HTTP 传输）
+- [ ] 和 SGLang-Omni 的接口层差在哪？（格式翻译 vs 端点编排）
+- [ ] 这补全了推理服务的哪一环？（服务接口层）
+
+## sgl-kernel-xpu：SGLang 的 Intel XPU kernel 库（硬件后端矩阵第（90-sgl-kernel-xpu）
+- [ ] sgl-kernel-xpu 的定位？（SGLang 的 Intel XPU 官方 kernel 库）
+- [ ] 为什么按 Xe20/Xe35 分架构编译？（不同代际 ISA 不同）
+- [ ] 覆盖哪些算子？（FMHA/GroupGEMM/LoRA/Hadamard）
+- [ ] SGLang 怎么接它？（hardware_backend/xpu + scratchpad patch 兼容）
+- [ ] 三硬件矩阵是什么？（NVIDIA/Ascend/XPU 三套 kernel 库）
+- [ ] 和 notes/87 的移植范式什么关系？（框架不变、kernel 全换）
