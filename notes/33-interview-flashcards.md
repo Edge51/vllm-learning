@@ -364,9 +364,16 @@ VANILLA/TRTLLM/FLASHINFER，每后端有 dense/sparse 变体；**延迟导入**�
 量化坐标（位宽×目标）；核心句「**没有最优框架，只有最匹配场景**」。
 notes/70 §3
 
+**85. 投机解码**：draft 猜 k 个 → target 一次验证 k+1 → **拒绝采样**保证分布与 target
+一致（无损）；接受率越高加速越大（2-3× 常见）。`notes/71 §1`
+
+**86. DSpark 机制**：`block_size=7`（一次猜 7 个）+ `num_anchors=512`（并行预测，
+非自回归 7 步）；`target_layer_ids` 复用 target 中间层隐藏态（省重新编码）；
+Markov/confidence head 提升接受率。`config/dspark/dspark_qwen3_4b.py:10-29` / notes/71 §3
+
 ---
 
-## 附图索引（84 题 → 30 图）
+## 附图索引（86 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -383,6 +390,7 @@ notes/70 §3
 | Q79→图28 · Q80→图27+13 |
 | Q81→图28 · Q82→图31 |
 | Q83→图31+27+13 · Q84→图31 |
+| Q85→图2 · Q86→图28 |
 
 
 ## 行号核验记录（第 101-102 轮）

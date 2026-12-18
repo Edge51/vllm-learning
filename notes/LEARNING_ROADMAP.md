@@ -28,7 +28,7 @@
 
 ## 📚 学习材料总览（2026-12-19 更新）
 
-**全部材料 = 49 篇配图笔记 + 84 题面试清单 + 30 张图 + 7 篇复述范本 + 15 天计划 + 数字速查单**
+**全部材料 = 49 篇配图笔记 + 86 题面试清单 + 30 张图 + 7 篇复述范本 + 15 天计划 + 数字速查单**
 
 ### 笔记索引（按学习顺序）
 
@@ -36,7 +36,7 @@
 |---|---|---|
 | 主线 P0-P4 | [00-request-flow](00-request-flow.md)、[01-prefill-decode-basics](01-prefill-decode-basics.md)、[02-block-lifecycle](02-block-lifecycle.md)、[03-scheduler-knowledge-map](03-scheduler-knowledge-map.md)、[04-function-call](04-function-call.md)、[04-streaming-branches](04-streaming-branches.md)、[06-ascend-cann](06-ascend-cann.md) | 请求流/推理基础/PagedAttention/调度/function call/CANN |
 | 主线 P5 | [05-distributed-inference](05-distributed-inference.md) | 分布式推理（TP/PP/EP/PD） |
-| 面试 | [07-interview-prep](07-interview-prep.md)、[33-interview-flashcards](33-interview-flashcards.md)、[34-rehearsal-plan](34-rehearsal-plan.md)、[53-mock-interview](53-mock-interview.md)、[49-number-cheatsheet](49-number-cheatsheet.md) | **84 题清单 + 速测卡 + 计划 + 模拟面试 + 数字速查** |
+| 面试 | [07-interview-prep](07-interview-prep.md)、[33-interview-flashcards](33-interview-flashcards.md)、[34-rehearsal-plan](34-rehearsal-plan.md)、[53-mock-interview](53-mock-interview.md)、[49-number-cheatsheet](49-number-cheatsheet.md) | **86 题清单 + 速测卡 + 计划 + 模拟面试 + 数字速查** |
 | 早期补充 | [08-pd-separation](08-pd-separation.md)、[08-qwen-deepseek-interview-prep](08-qwen-deepseek-interview-prep.md)、[08-transformer-matrix-flow](08-transformer-matrix-flow.md)、[09-flash-attention](09-flash-attention.md)、[09-interview-prep-diagnosis](09-interview-prep-diagnosis.md)、[10-code-reading-skills](10-code-reading-skills.md)、[10-learning-session-qwen-deepseek](10-learning-session-qwen-deepseek.md)、[36-third_party-repos](36-third_party-repos.md) | PD 分离/Qwen-DeepSeek/Transformer/FlashAttention/读码方法/仓库导览 |
 | 工程 | [11-vllm-software-design](11-vllm-software-design.md) | 软件设计 |
 | **P8 DeepSeek 栈** | [12-flashmla-decode-path](12-flashmla-decode-path.md)、[13-deepselect-topk](13-deepselect-topk.md)、[14-sparse-mqa-logits](14-sparse-mqa-logits.md)、[15-deepep-ep-communication](15-deepep-ep-communication.md)、[16-grouped-gemm-moe](16-grouped-gemm-moe.md)、[17-deepjit-runtime](17-deepjit-runtime.md)、[18-tilekernels-multibackend](18-tilekernels-multibackend.md) | FlashMLA/DSA/DeepEP/DeepGEMM/DeepJIT/TileKernels |
@@ -171,7 +171,7 @@ P3 [████████░░] ✅  连续批处理与调度细节
 P4 [█████████░] 🔧  function call（主干+核心算法+共享状态已覆盖）
 P5 [██████████] ✅  分布式推理（通信层✅已闭环、TP/PP复述✅、配置链✅、气泡率推导✅ 08-12；剩: 仅个人复述验证）
 P6 [██████████] ✅  Ascend 适配与 CANN（插件架构+platform+KV builder+worker ✅；CANN 算子层 ✅；NPU MLA/FlashMLA ✅；FIA prefill + QuantFlashMLA ✅ 2026-12-19 notes/36）
-P7 [░░░░░░░░░░] 🔄  面试准备与实战（材料齐备：84 题清单 + 速测卡 + 复述范本 + 15 天计划；复述待用户执行）
+P7 [░░░░░░░░░░] 🔄  面试准备与实战（材料齐备：86 题清单 + 速测卡 + 复述范本 + 15 天计划；复述待用户执行）
 P8 [████████░░] ✅  DeepSeek 算子栈（FlashMLA/DSA×3/MoE×2/DeepJIT/TileKernels/CANN 全部源码核验）
 ```
 
