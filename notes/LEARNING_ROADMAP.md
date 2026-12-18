@@ -73,7 +73,8 @@
 | [55-day2-pack](55-day2-pack.md) | Day 2 自包含学习包（Q5-8 调度与内存） |
 | [56-day3-pack](56-day3-pack.md) | Day 3 自包含学习包（Q9-14 分布式） |
 | [57-day4-pack](57-day4-pack.md) | Day 4 自包含学习包（Q15-18 function call/Ascend） |
-| [58-day5-pack](58-day5-pack.md) | **Day 5 自包含学习包（Q22-27 MLA 主线）** |
+| [58-day5-pack](58-day5-pack.md) | Day 5 自包含学习包（Q22-27 MLA 主线） |
+| [59-day6-pack](59-day6-pack.md) | **Day 6 自包含学习包（Q28-33 split-KV/DeepSelect）** |
 
 ### 里程碑审计（第 100 轮，2026-12-19）
 
