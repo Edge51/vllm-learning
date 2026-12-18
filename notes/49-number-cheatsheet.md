@@ -65,6 +65,22 @@
 | QK4_0 = 32 | 每块权重数 | 同 |
 | GGUF_VERSION 3 | 文件格式版本 | gguf.h:43 |
 
+## 七、lmdeploy（Q79-80）
+
+| 数字 | 含义 | 出处 |
+|---|---|---|
+| 双引擎 | TurboMind（C++ 高性能）+ PyTorch（灵活） | turbomind.py:107,572 |
+| block_size | BlockTrie 节点 = 一个定长块 | trie.py:153 |
+| kv_size = n_ctx×层 | PyTorch 引擎 KV 预分配 | llama-kv-cache 同构 |
+
+## 八、TensorRT-LLM（Q81-82）
+
+| 数字 | 含义 | 出处 |
+|---|---|---|
+| 3 后端 | VANILLA / TRTLLM / FLASHINFER（字符串注册） | backends/utils.py:37-64 |
+| sparse 变体 | 每后端 dense/sparse 两实现 | 同 |
+| submit → GenerationResult | executor 异步生成器模型 | engine_client/executor.py:80-114 |
+
 ---
 
 ## 复述前自测（30 秒抽查）
@@ -77,3 +93,5 @@
 6. SGLang KV 池粒度？（page_size=1）
 7. tcgen05 的 2x1SM 是什么？（双 SM 共享 TMEM）
 8. GGUF 版本？（3）
+9. TRT-LLM 的 attention 后端有几个？（3：VANILLA/TRTLLM/FLASHINFER）
+10. lmdeploy 的双引擎是什么？（TurboMind C++ / PyTorch）
