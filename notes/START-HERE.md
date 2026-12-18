@@ -57,4 +57,7 @@
 
 ---
 
-**开始方式**：打开 [LEARNING_ROADMAP.md](LEARNING_ROADMAP.md) → 图 32 选阶段 → 读该阶段第一篇笔记 → 对照源码 → 自己讲 → 记录。第一个 90 分钟从 Day 1（Q1-4）开始。
+**开始方式**：打开 [LEARNING_ROADMAP.md](LEARNING_ROADMAP.md) → 图 32 选阶段 → 读该阶段第一篇笔记 → 对照源码 → 自己讲 → 记录。
+
+> 🚀 **第一天零门槛**：直接打开 [54-day1-pack.md](54-day1-pack.md) —— 90 分钟自包含学习包，
+> 不用跳转任何文件。

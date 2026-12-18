@@ -68,7 +68,8 @@
 | [35-diagrams](35-diagrams.md) | **30 张图**（PNG + Mermaid 源码；画廊在 `slides/diagrams/index.html`） |
 | 07 复述记录区 | 每题复述写这里（一句话回答 + 卡点） |
 | [49-number-cheatsheet](49-number-cheatsheet.md) | 面试关键数字速查（一页浓缩，临场扫） |
-| [53-mock-interview](53-mock-interview.md) | **模拟面试套装（3 轮 × 5 题 + 评分卡）** |
+| [53-mock-interview](53-mock-interview.md) | 模拟面试套装（3 轮 × 5 题 + 评分卡） |
+| [54-day1-pack](54-day1-pack.md) | **Day 1 自包含学习包（零跳转，90 分钟）** |
 
 ### 里程碑审计（第 100 轮，2026-12-19）
 
