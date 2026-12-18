@@ -122,10 +122,10 @@ V4 是「page 数据行在前、scale 行在后」（584B）。字节数没变 �
 **28. split-KV 主 kernel**：3D 网格 `(num_m_block, h_k, num_sm_parts)`；REUSE_ROPE 把 Q 的
 RoPE 64 维预取进寄存器 rQ8，sP1 别名 sQ 第 8 tile，省 8KB smem。`splitkv_mla.cuh:1365,990-996`
 
-**29. top-k 索引→TMA 坐标**：索引 = `block_idx * block_size + offset`；warp7 用
-`cur_idx/block_size`、`%block_size` 拆出 block 和块内偏移，乘 `stride_kv_block/BYTES_PER_TOKEN`
-得 TMA 行坐标；无效索引（-1/超 topk_length）填 -1 防 NaN，2bit valid mask 归约。
-`kernel.cuh:570-584`
+**29. top-k 索引→TMA 坐标**：索引 = `block_idx * block_size + offset`；warp7（索引转换，
+现在 `kernel.cuh:638+`）用 `cur_idx / block_size`、`cur_idx % block_size` 拆出 block 和块内
+偏移（`:687-689`），乘 `tma_coords_step_per_block`（= `stride_kv_block / TMA_K_STRIDE`）得
+TMA 行坐标（`:716`）；无效索引（-1/超 topk_length）填 -1 防 NaN，2bit valid mask 归约。
 
 **30. 并行度来源**：sm90 dense = split-KV 切 KV 长度（batch 1 时靠 split 喂满 SM）；
 sm100 sparse = split-KV + top-k 稀疏（只算选中的 64 个 KV）。notes/12 §B6
