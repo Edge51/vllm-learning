@@ -5,7 +5,7 @@
 > 学习方式：只走一条线：**投机解码原理 → DeepSpec 三种 draft 模型（DSpark/DFlash/Eagle3）
 > → DSpark 配置字段 → 与推理引擎的配合**。
 > 行号全部对照 `config/dspark/dspark_qwen3_4b.py` + `modeling/dspark/` 核验。
-> 🖼 配图：[图 28](35-diagrams.md)（项目全景）、[图 2](35-diagrams.md)（decode 流水，对比用）
+> 🖼 配图：[图 33](35-diagrams.md)（投机解码流程）、[图 2](35-diagrams.md)（decode 流水，对比用）
 
 ---
 

@@ -1,0 +1,21 @@
+flowchart LR
+    subgraph draft["draft 模型（小）"]
+        D1["猜 k 个 token<br>（block 并行 / 自回归）"]
+    end
+    subgraph target["target 模型（大）"]
+        T1["一次前向验证 k+1 个位置"]
+        T2["按序比较 p_target vs p_draft"]
+    end
+    subgraph accept["拒绝采样（无损）"]
+        A1["接受前缀：min(1, p_t/p_d)"]
+        A2["首个被拒 token → 用 target 采样补"]
+        A3["被拒点之后全部丢弃"]
+    end
+    D1 --> T1 --> T2 --> A1
+    A1 -->|"接受 ≥1 → 一步多 token"| OUT["输出 n 个新 token"]
+    A1 --> A2 --> A3
+    A3 -.->|"被拒丢弃（保分布一致）"| OUT
+
+    style D1 fill:#e3f2fd
+    style T1 fill:#fff3e0
+    style A1 fill:#e8f5e9

@@ -990,6 +990,40 @@ flowchart LR
 
 ---
 
+## 图 33：投机解码流程（draft 猜 → target 验证 → 拒绝采样）
+
+> 🖼 渲染图：![图 33](</slides/diagrams/fig33.png>)
+
+```mermaid
+flowchart LR
+    subgraph draft["draft 模型（小）"]
+        D1["猜 k 个 token<br>（block 并行 / 自回归）"]
+    end
+    subgraph target["target 模型（大）"]
+        T1["一次前向验证 k+1 个位置"]
+        T2["按序比较 p_target vs p_draft"]
+    end
+    subgraph accept["拒绝采样（无损）"]
+        A1["接受前缀：min(1, p_t/p_d)"]
+        A2["首个被拒 token → 用 target 采样补"]
+        A3["被拒点之后全部丢弃"]
+    end
+    D1 --> T1 --> T2 --> A1
+    A1 -->|"接受 ≥1 → 一步多 token"| OUT["输出 n 个新 token"]
+    A1 --> A2 --> A3
+    A3 -.->|"被拒丢弃（保分布一致）"| OUT
+
+    style D1 fill:#e3f2fd
+    style T1 fill:#fff3e0
+    style A1 fill:#e8f5e9
+```
+
+> 读法：小模型猜 k 个 → 大模型一次验证 k+1 个 → 拒绝采样（min(1,p_t/p_d)）决定接受
+> 前缀 → 一步产出 ≥1 个 token。接受率越高加速越大（2-3×）。
+> 训练侧 = DeepSpec（notes/71），推理侧 = vLLM spec_decode（notes/78）。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）
