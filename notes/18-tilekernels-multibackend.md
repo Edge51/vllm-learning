@@ -4,6 +4,7 @@
 > 定位：基于 **TileLang** 的算子库 —— MoE 路由、Engram、量化、mHC（流形超连接）。
 > 学习方式：只走一条线：**三文件结构（kernel/cuda/asc）→ 运行时后端选择 → topk_gate 双后端对比 → Engram hash → 对海光移植的意义**。
 > 行号全部对照 `third_party/TileKernels/` 实际源码核验。
+> 🖼 配图：[图 11](35-diagrams.md)（CUDA→Ascend 映射）、[图 20](35-diagrams.md)（CANN tiling 流程）
 
 ---
 
