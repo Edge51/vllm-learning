@@ -156,4 +156,60 @@
 卡点：
 ```
 
-<!-- 从下面开始追加复述记录 -->
+### ✍️ 复述范本（2026-12-19，参考格式，非你的回答）
+
+> 这两篇是「参考回答」，演示模板怎么填、2 分钟版该有多少细节。
+> **铁律不变：没亲自读源码 = 没学。** 请对照 `sym_buffer.cuh` / `tcgen05.cuh` 核验后，
+> 用自己的话重写，再追加到下方。
+
+---
+
+## 2026-12-19: #54 SymBuffer.map 为什么是「指针 + 地址差」？
+
+**一句话回答**：Mega MoE 所有 rank 分配**同样大小、同样布局**的对称内存，所以
+「本地指针 + (目标 rank 基址 − 本 rank 基址)」就是目标 rank 上的同一逻辑位置 ——
+一次指针运算完成跨 rank 寻址，不需要 send/recv 协议。
+
+**面试版本**：
+- 背景：Mega MoE 把 EP 通信融进 kernel，中间激活放「对称缓冲」。
+- 构造：host 侧用 `symm_mem` 给每个 rank 分配 `num_bytes` 的缓冲区（布局相同），
+  `rendezvous` 把各 rank 的基址互相登记；device 侧 `SymBuffer` 存 `base`（自己）+ `offsets[]`
+  （别人 − 自己）。（`sym_buffer.cuh:20-29`）
+- 映射：`map(ptr, dst_rank) = offsets[dst_rank] + ptr`。因为对任意逻辑偏移 x，
+  在 rank r 的物理地址 = base_r + x = base_self + offsets[r] + x，而 ptr 已经是
+  base_self + x。（`sym_buffer.cuh:32-38`）
+- 效果：`*sym_buffer.map(dst_ptr, dst_rank) = value` 直接写对端显存（NVLink 可达），
+  所以 dispatch 的「写源索引」「广播计数」、L2 的「结果写回」全是普通赋值，零通信协议。
+- 前提：布局对称 + NVLink 地址空间互通；换 RDMA 多机要扩展（没有共享地址空间）。
+
+**卡点**：offsets 是「地址差」而不是「每个 rank 的绝对基址」—— 为什么只存差？
+因为 map 是「本地 ptr 出发」，差 = 目标基址 − 本基址，一次加法就够；存绝对基址反而要两次运算。
+
+---
+
+## 2026-12-19: #58 tcgen05 的 cta_group::2 是什么？为什么 scale 住 TMEM？
+
+**一句话回答**：`cta_group::2` 是 2x1SM 集群模式（两个 SM 共享一个 TMEM 累加器），
+Mega MoE 用它把 128 行权重的 MMA 分给两个 SM；scale 因为 block_scale 指令要求，由
+UTCCP 预拷进 TMEM 的专用列，MMA 按 SF id 引用。
+
+**面试版本**：
+- 指令骨架：`tcgen05.mma.cta_group::2.kind::mxf8f6f4.block_scale [tmem_c], desc_a, desc_b, desc, [tmem_sfa], [tmem_sfb], p`。
+  （`tcgen05.cuh:76-84`）
+- `cta_group::2`：两个 CTA（SM）协作，共享 TMEM 的累加器区 —— A/B 从各自 smem 读，
+  写同一个 tmem_c；累加跨 SM 可见。对比 `cta_group::1`（单 SM）。
+- 累加器：`[tmem_c]` 是 **TMEM 列地址**（不是寄存器）—— 这是 SM100 与 WGMMA 最大的差别。
+- scale 住 TMEM：`kind::mxf8f6f4.block_scale` 需要 block scale 参与 MMA；
+  Mega MoE 里 SFA/SFB 先 UTCCP（`tcgen05.cp`）拷进 TMEM 专用列（`kTmemStartColOfSFA/SFB`），
+  指令用 `[tmem_sfa]/[tmem_sfb]` 引用 —— scale 不在 smem 描述符里。
+- `p`：`setp.ne.b32 p, scale_c, 0` —— 是否启用累加缩放（scale_c 非零才缩）。
+- 为什么：2x1SM 让两个 SM 分担 128 行权重（每 SM 64 行），配合 TMEM 共享累加器，
+  比单 SM 吞吐翻倍；代价是集群间 barrier/fence 同步（tcgen05.fence 对）。
+
+**卡点**：为什么 scale 不留在 smem 让 MMA 直接读，而要 UTCCP 进 TMEM？—— block_scale
+的 utcmma 指令操作数只有 smem 描述符（A/B）+ TMEM 地址（C/SF），scale 是 TMEM 里的
+独立资源，UTCCP 拷入后 MMA 按 id 取；这是指令集设计，不是可选项。
+
+---
+
+<!-- 从下面开始追加你的复述记录 -->
