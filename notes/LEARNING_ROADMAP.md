@@ -557,7 +557,12 @@ third_party/vllm-cloud-main/
     - `kTokensOnM` 特例：FP8 路由权重 + BLOCK_M=128 时不 swap，token 当 A
     - SM90 FP32 128x128 block scale（非 UE8M0）；FP4 需 clamp 指数 + 重排
     - 算法（调度/环/依赖）两代共享，DeepJIT arch_major 分派换计算内核
-  - 📝 笔记：`notes/12` ~ `notes/27`（P8 十五份 + P6 三份）
+  - **WGMMA 指令 + GMMA 描述符**（2026-12-18 晚，SM90 MMA 底层）：
+    - 四条异步原语：`wgmma.fence`（操作数可见）→ `fma` 发射 → `commit_group`（成组）→ `wait_group N`
+    - GMMA 描述符 64-bit：start 14bit / LBO 14bit / SBO 14bit / base_offset 3bit / layout 2bit（均右移 4）
+    - swizzle 模式：0/16=INTERLEAVE、32=B32、64=B64、128=B128；16B 时 LBO/SBO 互换
+    - 描述符地址推进：mn_idx 步 BLOCK_K、k_idx 步 stride_k（K-major 为 1）
+  - 📝 笔记：`notes/12` ~ `notes/28`（P8 十六份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
