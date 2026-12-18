@@ -58,7 +58,8 @@
 | **调度收口** | [50-scheduling-three-frameworks](50-scheduling-three-frameworks.md) | 三框架调度对照（无相位/forward_mode/ubatch） |
 | **量化收口** | [51-quantization-three-frameworks](51-quantization-three-frameworks.md) | 三框架量化对照（FP8/MXFP8/q4_0） |
 | **新线 lmdeploy** | [52-lmdeploy-blocktrie](52-lmdeploy-blocktrie.md) | lmdeploy 双引擎 + BlockTrie（第四框架，块级树） |
-| **新线 TRT-LLM** | [69-tensorrt-llm](69-tensorrt-llm.md) | **TensorRT-LLM（第五框架：attention 后端注册 + executor 分层）** |
+| **新线 TRT-LLM** | [69-tensorrt-llm](69-tensorrt-llm.md) | TensorRT-LLM（第五框架：attention 后端注册 + executor 分层） |
+| **五框架收口** | [70-five-frameworks-summary](70-five-frameworks-summary.md) | **五框架完整对照（架构/前缀/调度/量化/引擎，面试应答模板）** |
 
 ### 配套工具
 
