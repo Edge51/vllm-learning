@@ -87,7 +87,7 @@ EngineCore（scheduler → model_runner）→ 采样 → detokenize → 流式�
 ## 🚦 完成标准
 
 - [ ] 4 题都能在 **不看书** 的情况下各讲 1 分钟
-- [ ] 每题至少报出 **1 个行号或数字**（core.py:713 / 16 token / 2048 budget）
+- [ ] 每题至少报出 **1 个行号或数字**（core.py:713 / 16-token block / 2048 budget）
 - [ ] 卡点写下来了（卡点比答案更有价值）
 - [ ] notes/34 打卡表 Day 1 涂 ✅
 
