@@ -567,7 +567,11 @@ third_party/vllm-cloud-main/
     - 2x1SM 集群共享 TMEM（Mega MoE 用）；`InstrDescriptorBlockScaled` 编码 SF id + N 维（>>3）
     - SM100 描述符多 version/lbo_mode；`kPackFactor` 处理 FP8/FP4 打包（仅 K-major）
     - 异步：`tcgen05.commit` 自动到达 mbarrier（vs WGMMA wait_group 计数）；before/after fence 对
-  - 📝 笔记：`notes/12` ~ `notes/29`（P8 十七份 + P6 三份）
+  - **TMEM 分配 + UTCCP**（2026-12-18 晚，SM100 存储/拷贝底层）：
+    - TMEM 几何 128DP×512COL×32bit；`tcgen05.alloc/dealloc` 按 32 列片分配，2x1SM 共享分配权
+    - `InstrDescriptorBlockScaled` 32-bit：m_dim=M>>4 / n_dim=N>>3 / a,b_sf_id=TMEM 地址高 2 位 / a_format 枚举
+    - UTCCP `tcgen05.cp.128x256b`：smem 描述符 → TMEM 列（SF 进 TMEM 的机制）
+  - 📝 笔记：`notes/12` ~ `notes/30`（P8 十八份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
