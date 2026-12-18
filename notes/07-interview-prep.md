@@ -329,4 +329,36 @@ cache / speculative decode 都是这个统一框架的特例。面试能讲出�
 
 ---
 
+## 2026-12-19: #62 SGLang RadixCache 和 vLLM prefix cache 的本质区别
+
+**一句话回答**：vLLM 是「固定块 + 哈希 + 引用计数」的块级复用，SGLang 是「基数树 +
+变长段共享」的 token 级复用 —— SGLang 任意公共前缀都能命中，命中段中间还自动分裂。
+
+**面试版本**：
+- 背景：两个框架都要解决「多请求共享 prompt 前缀」—— 相同前缀的 KV 只算一次。
+- vLLM（v0.34.0）：KV cache 按**固定块**（默认 16 token）分配，prefix cache 把块的
+  「内容哈希」当 key 查表，命中即 `ref_cnt++` 共享（`kv_cache_utils.py:166` KVCacheBlock）。
+  代价：**命中必须整块对齐** —— 前缀差 1 个 token 也得从块边界开始，尾部浪费。
+- SGLang：`RadixCache`（radix_cache.py）是**基数树**，每个节点是一段变长 token
+  （TreeNode.key），共享前缀 = 树上的公共路径。
+  - `match_prefix`（:450）沿树贪心下钻，`child.key.match(key)` 得公共前缀长。
+  - 命中段中间 → `_split_node`（:767）把节点一分为二：A'（共享前缀，继承 priority/
+    lock_ref）+ B'（剩余段）—— **从此任意请求都能从更深的 A' 续算**，无块边界损失。
+  - 驱逐只碰叶子 + `lock_ref=0`（:642）—— 活跃请求引用的前缀安全。
+- 对照总结（notes/41 §2）：
+  | | vLLM | SGLang |
+  |---|---|---|
+  | 结构 | 块哈希表 | 基数树 |
+  | 共享粒度 | 16-token 块 | 任意前缀长度 |
+  | 命中 | 查表 + ref_cnt | 树遍历 + 分裂 |
+  | 释放 | ref_cnt→0 回池 | 叶子驱逐 |
+- 一句话：**vLLM 简单可预测，SGLang 细粒度更省** —— 相同多轮对话/共享 prompt
+  workload，SGLang 的复用率高；代价是调度器复杂度（分裂/合并/驱逐策略）。
+
+**卡点**：面试官追问「为什么 vLLM 不直接用树」—— 答：vLLM 优先保证 block 管理简单
+和 CUDA graph 可预测（固定块形状），块级复用对多数场景够用；SGLang 把前缀复用当
+头等特性（RadixAttention 论文核心），愿意为它付出调度复杂度。
+
+---
+
 <!-- 从下面开始追加你的复述记录 -->
