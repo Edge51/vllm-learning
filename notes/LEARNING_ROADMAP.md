@@ -459,7 +459,13 @@ third_party/vllm-cloud-main/
       正好是 DeepGEMM Section 3 预变换布局（stride(-2)=1 / stride(-1)=align(mn,4)）→ 零 repack
     - `fp8_einsum('bhr,hdr->bhd')` 内部 permute(1,0,2) 成 (h,b,d,r)，SFA 一起 permute
     - vLLM 生产调用点 `flash_mla_mega_attn.py:307`：FlashMLA 输出直接喂 wo_a einsum
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A split-KV 主 kernel + §B 稀疏 decode + §C DeepGEMM 衔接）
+  - **DeepSelect TopK kernel**（2026-12-18 晚，`third_party/DeepSelect` v1.0.0）：
+    - 算法三阶段：Scan（块读）→ Filter（阈值 T 过滤）→ Compact（radix-select 缩回 k），块按伪随机序
+    - 期望上界 `O((1+k/B2)(k+B+B2) log(N/B))`；distort 把 IEEE 序转无符号整数序
+    - hit_mask：`set.gtu.bf16x2`+`prmt`+`dp4a` 一次比较 16 元素；`__ffs`+`mask&=mask-1` 逐位取出
+    - 两段式 radix-select（MSB 256 桶 + LSB 精化）+ eq_quota 处理 tie；`add.f32` 代替整数加
+    - vLLM 接线：V4.1 DSA indexer 强制用 DeepSelect 做 bf16 top-k（sparse_indexer.py:127-151）
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md`
 
 ### 待学（按 deck 顺序）
 
@@ -467,7 +473,7 @@ third_party/vllm-cloud-main/
 |---|---|---|---|
 | 1 | MLA 结构 + 矩阵吸收 | vllm `deepseek_v2.py` | deck 已写，源码待核 |
 | 2 | FlashMLA decode 路径 | FlashMLA | ✅ 2026-12-18/19（含 split-KV 主 kernel + 稀疏 decode + DeepGEMM 衔接） |
-| 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | FlashMLA 稀疏 decode kernel ✅（top-k gather/valid mask）；DeepSelect 索引器待学 |
+| 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | ✅ 2026-12-18：FlashMLA 稀疏 decode kernel（top-k gather）+ DeepSelect indexer（notes/13） |
 | 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | 待学 |
 | 5 | 通信重叠 | DeepEP | 待学 |
 | 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | 待学 |
