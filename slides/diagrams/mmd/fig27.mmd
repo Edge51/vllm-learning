@@ -1,0 +1,13 @@
+flowchart TD
+    Root["root"] --> A["A（token 段）"]
+    A --> AB["AB（A+B 共享段）"]
+    AB --> ABC["ABC"]
+    AB --> ABD["ABD"]
+
+    subgraph 分裂前["match(AX...) 命中 AB 段中间（只匹配 A）"]
+        X1["新请求 AX..."] -.->|"match 到 A 为止"| AB
+    end
+    subgraph 分裂后["_split_node：AB 分成 A' + B'"]
+        A2["A'（共享前缀，继承 priority）"] --> B2["B'（原 AB 剩余段）"]
+        B2 --> B2C["B'C / B'D"]
+    end

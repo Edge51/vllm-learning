@@ -739,6 +739,32 @@ flowchart TD
 
 ---
 
+## 图 27：SGLang Radix 树 match 与节点分裂（对应 notes/37）
+
+> 🖼 渲染图：![图 27](</slides/diagrams/fig27.png>)
+
+```mermaid
+flowchart TD
+    Root["root"] --> A["A（token 段）"]
+    A --> AB["AB（A+B 共享段）"]
+    AB --> ABC["ABC"]
+    AB --> ABD["ABD"]
+
+    subgraph 分裂前["match(AX...) 命中 AB 段中间（只匹配 A）"]
+        X1["新请求 AX..."] -.->|"match 到 A 为止"| AB
+    end
+    subgraph 分裂后["_split_node：AB 分成 A' + B'"]
+        A2["A'（共享前缀，继承 priority）"] --> B2["B'（原 AB 剩余段）"]
+        B2 --> B2C["B'C / B'D"]
+    end
+```
+
+> 读法：上部分是原树（root→A→AB→ABC/ABD）；下两框是「命中段中间」时发生的事 ——
+> 新请求 AX 只匹配到 A，`_split_node` 把 AB 拆成 A'（共享前缀，继承 priority/lock_ref）
+> 和 B'（原剩余段），B'C/B'D 挂在 B' 下。下次请求就能从更深的 A' 处续算。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）

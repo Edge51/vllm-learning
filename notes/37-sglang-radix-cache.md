@@ -6,6 +6,7 @@
 > 学习方式：只走一条线：**调度器事件循环 → RadixCache 结构 → match_prefix（最长前缀匹配）→
 > insert → _split_node（节点分裂）→ evict（LRU 风格）**。
 > 行号全部对照 `python/sglang/srt/mem_cache/radix_cache.py`（922 行）核验。
+> 🖼 配图：[图 27](35-diagrams.md)（Radix 树 match 与分裂）
 
 ---
 
