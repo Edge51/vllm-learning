@@ -26,12 +26,14 @@
 | 五、DeepSeek 算子栈 | 22-40 | notes/12-18, 22-32 | ⬜×19 |
 | 六、Ascend 与 CANN | 41-46 | notes/19-21 | ⬜⬜⬜⬜⬜⬜ |
 | 七、Mega MoE 与 MMA | 47-61 | notes/22-32 | ⬜×15 |
-| **合计** | 1-61 | 22 份笔记 + 速测卡 notes/33 | **61 题待复述** |
+| 八、SGLang | 62-67 | notes/37-41 | ⬜×6 |
+| **合计** | 1-67 | 29 份笔记 + 速测卡 notes/33 | **67 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
 2. 再 22-30（FlashMLA/DSA/DeepSelect）→ 31-40（MoE/工程底座）→ 41-46（Ascend）
-3. 47-61（Mega MoE + MMA 底层）最后 —— 最深，也最加分
+3. 47-61（Mega MoE + MMA 底层）—— 最深，也最加分
+7. 62-67（SGLang）穿插在框架对照时看
 4. 19-21（开放题）穿插，作为综合检验
 5. **每题复述后对照 `notes/33-interview-flashcards.md`（Answer Key）检查漏点**
 6. **节奏参考 [`notes/34-rehearsal-plan.md`](34-rehearsal-plan.md)（14 天 × 61 题冲刺计划）**
@@ -138,6 +140,19 @@
 | 59 | TMEM 的几何是什么？`InstrDescriptorBlockScaled` 的 m_dim/n_dim 为什么移位？ | `tmem_allocator_sm100.hpp:45-53` / notes/30 | 未学 |
 | 60 | `tcgen05.ld` 的 16dp256b1x 为什么要两次调用？`\|0x00100000` 是什么？ | `copy_sm100.hpp:618-636` / notes/31 §2 | 未学 |
 | 61 | 三架构 MMA（WGMMA/tcgen05/mma.sync）各是什么？DeepGEMM 怎么统一？ | `mma/sm{90,100,120}.cuh` / notes/32 §4 | 未学 |
+
+## 八、SGLang（2026-12 新增，第二个 serving 框架）
+
+> SGLang 线（notes/37-41）的面试题。核心：RadixCache 前缀复用 + 调度接入 + 生命周期。
+
+| # | 问题 | 源码位置 | 状态 |
+|---|------|---------|------|
+| 62 | SGLang 的 RadixCache 是什么？和 vLLM prefix cache 本质区别？ | `radix_cache.py:361-765` / notes/37 | 未学 |
+| 63 | `match_prefix` 的遍历逻辑？`_split_node` 什么时候触发、做了什么？ | `radix_cache.py:450-513, 741-790` / notes/37 §3-4 | 未学 |
+| 64 | SGLang 调度怎么用前缀命中做准入？`lock_node` 为什么必须？ | `prefill_admission.py:1131-1145, 1291-1312` / notes/38 §3 | 未学 |
+| 65 | in-batch prefix caching 解决什么问题？为什么用临时树而不是真实树？ | `planner.py:420-465` / notes/38 §4 | 未学 |
+| 66 | checkpoint 和最终 insert 的分界？`TokenToKVPoolAllocator` 为什么 page_size=1？ | `common.py:286-301` + `allocator/token.py:28-75` / notes/39 | 未学 |
+| 67 | `release_kv_cache` 的两条出路？驱逐为什么永远安全？ | `common.py:443-520` / notes/40 | 未学 |
 
 ---
 

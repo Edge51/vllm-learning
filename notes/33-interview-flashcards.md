@@ -256,9 +256,37 @@ TMEM + 2x1SM）→ mma.sync（消费级 Blackwell 16×8，寄存器 + scale_vec�
 
 ---
 
+## 八、SGLang（62-67）
+
+**62. RadixCache vs vLLM prefix cache**：基数树（变长段共享、任意前缀长度命中）vs
+固定块哈希（16-token 边界 + ref_cnt）；SGLang 命中段中间会**分裂节点**。
+`radix_cache.py:361-765` / notes/37 §2 + 41 §2
+
+**63. match_prefix + _split_node**：贪心下钻（`child.key.match`），整段命中吞掉、
+段中命中 `_split_node` 一分为二（共享段继承 priority + lock_ref + hash 切片）。
+`radix_cache.py:450-513, 741-790`
+
+**64. 调度准入 + lock_node**：`match_kv_cache` 把 `prefix_len/last_node` 写进 req；
+`add_one_req` 用 **total_tokens + state_slots 双预算**；`_lock_node` 准入期间临时锁
+命中节点防驱逐。`prefill_admission.py:1131-1145, 1291-1312` / notes/38
+
+**65. in-batch prefix caching**：一批里共享前缀的请求只跑一个（leader），其余
+`temporary_deprioritized` 下轮跑 —— 用**临时树** `_in_batch_prefix_tree` 记录本批
+已计划前缀（真实树是历史缓存，不能预知本批）。`planner.py:420-465`
+
+**66. checkpoint vs insert + token 级页池**：未 finish → `checkpoint`（中途发布，
+chunked prefill 每块发布）；`TokenToKVPoolAllocator` `page_size=1`（token 级，任意
+前缀粒度共享需要；vLLM 16-token block 是块级）。`common.py:286-301` + `allocator/token.py:28-75`
+
+**67. release + evict**：`claim_kv_row`（流式会话保留行）vs 普通（checkpoint 入树 →
+free_kv_row 从 `cache_protected_len` 起 → unlock）；驱逐只碰**叶子 + lock_ref=0**，
+准入前 `evict_to_free_tokens` 不够才 retract。`common.py:443-520` / notes/40
+
+---
+
 ## 使用建议
 
 1. **先自己讲**（1 分钟），再对照本卡；漏 2 个以上要点 = 该题重读源码
 2. 每题讲完，把「一句话回答 + 卡点」写进 [07-interview-prep.md](07-interview-prep.md) 复述记录区
 3. 状态推进：`未学` → `已学(能讲1分钟)` → `已学(能讲2分钟)` → `实战过`
-4. 47-61 是区分度最高的部分 —— 优先拿下
+4. 47-61 是区分度最高的部分；62-67（SGLang）是「多框架视野」的加分项
