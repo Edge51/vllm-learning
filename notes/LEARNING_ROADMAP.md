@@ -62,6 +62,7 @@
 | [34-rehearsal-plan](34-rehearsal-plan.md) | **14 天 × 61 题复述计划**（每天读什么讲什么） |
 | [35-diagrams](35-diagrams.md) | **25 张图**（PNG + Mermaid 源码；画廊在 `slides/diagrams/index.html`） |
 | 07 复述记录区 | 每题复述写这里（一句话回答 + 卡点） |
+| [49-number-cheatsheet](49-number-cheatsheet.md) | **面试关键数字速查（一页浓缩，临场扫）** |
 
 ### 一句话状态
 
