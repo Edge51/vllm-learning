@@ -70,7 +70,8 @@
 | [49-number-cheatsheet](49-number-cheatsheet.md) | 面试关键数字速查（一页浓缩，临场扫） |
 | [53-mock-interview](53-mock-interview.md) | 模拟面试套装（3 轮 × 5 题 + 评分卡） |
 | [54-day1-pack](54-day1-pack.md) | Day 1 自包含学习包（零跳转，90 分钟） |
-| [55-day2-pack](55-day2-pack.md) | **Day 2 自包含学习包（Q5-8 调度与内存）** |
+| [55-day2-pack](55-day2-pack.md) | Day 2 自包含学习包（Q5-8 调度与内存） |
+| [56-day3-pack](56-day3-pack.md) | **Day 3 自包含学习包（Q9-14 分布式）** |
 
 ### 里程碑审计（第 100 轮，2026-12-19）
 
