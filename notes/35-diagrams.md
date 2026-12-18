@@ -895,17 +895,18 @@ stateDiagram-v2
 
 ---
 
-## 图 31：四框架 × 四维度总览（架构/前缀缓存/调度/量化）
+## 图 31：五框架 × 四维度总览（架构/前缀缓存/调度/量化）
 
 > 🖼 渲染图：![图 31](</slides/diagrams/fig31.png>)
 
 ```mermaid
 flowchart TB
-    subgraph 框架["四框架总览"]
+    subgraph 框架["五框架总览"]
         F1["vLLM"]
         F2["SGLang"]
         F3["llama.cpp"]
         F4["lmdeploy"]
+        F5["TensorRT-LLM"]
     end
 
     subgraph 前缀缓存["前缀缓存谱系"]
@@ -913,13 +914,15 @@ flowchart TB
         P2["块级基数树<br>（lmdeploy: block_size 块）"]
         P3["token 级基数树<br>（SGLang: 任意前缀）"]
         P4["预分配池 + cell 复用<br>（llama.cpp: n_ctx×层）"]
+        P5["（TRT-LLM: engine 内规划）"]
     end
 
-    subgraph 调度["调度"]
+    subgraph 调度["调度/引擎"]
         S1["无相位 token 追平<br>（vLLM）"]
         S2["forward_mode 合并<br>（SGLang）"]
         S3["用户手动 llama_batch<br>（llama.cpp）"]
         S4["PyTorch Scheduler<br>（lmdeploy）"]
+        S5["GenerationExecutor ABC<br>（TRT-LLM submit/await）"]
     end
 
     subgraph 量化["量化"]
@@ -927,16 +930,18 @@ flowchart TB
         Q2["MXFP8 recipe 驱动<br>（SGLang）"]
         Q3["q4_0 每32元素 fp16 scale<br>（llama.cpp）"]
         Q4["TurboMind/PyTorch 量化<br>（lmdeploy）"]
+        Q5["（TRT-LLM: 引擎内 FP8/FP4）"]
     end
 
     F1 --> P1 & S1 & Q1
     F2 --> P3 & S2 & Q2
     F3 --> P4 & S3 & Q3
     F4 --> P2 & S4 & Q4
+    F5 --> P5 & S5 & Q5
 ```
 
 > 读法：一个框架一行 —— 它的前缀缓存结构、调度方式、量化选择各是什么。
-> 这是四框架学习（notes/41,44,46-52）的一页收口。
+> 这是五框架学习（notes/41,44,46-52,69）的一页收口。
 
 ---
 

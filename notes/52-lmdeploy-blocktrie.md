@@ -5,7 +5,7 @@
 > 学习方式：只走一条线：**双引擎结构（TurboMind C++ / PyTorch）→ PyTorch 引擎的
 > paging 层 → BlockTrie（块级基数树）→ 在「块哈希 vs token 级树」谱系中的位置**。
 > 行号全部对照 `lmdeploy/pytorch/paging/block_trie/trie.py` 核验。
-> 🖼 配图：[图 31](35-diagrams.md)（四框架总览）、[图 27](35-diagrams.md)（SGLang Radix 树，对照用）、[图 13](35-diagrams.md)（PagedAttention 块映射）、[图 28](35-diagrams.md)（项目全景）
+> 🖼 配图：[图 31](35-diagrams.md)（五框架总览）、[图 27](35-diagrams.md)（SGLang Radix 树，对照用）、[图 13](35-diagrams.md)（PagedAttention 块映射）、[图 28](35-diagrams.md)（项目全景）
 
 ---
 

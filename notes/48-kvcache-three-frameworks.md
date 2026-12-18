@@ -4,7 +4,7 @@
 > 面试价值：被问「PagedAttention 是什么」之后几乎必然追问「别的框架怎么做的」。
 > 对照基于：llama.cpp（`llama-kv-cache.h`，预分配）+ vLLM v0.34.0（PagedAttention，
 > notes/03）+ SGLang（RadixCache + token 级页池，notes/37-40）。
-> 🖼 配图：[图 31](35-diagrams.md)（四框架总览）、[图 13](35-diagrams.md)（PagedAttention 映射）、[图 27](35-diagrams.md)（Radix 树）、[图 12](35-diagrams.md)（KV 布局）
+> 🖼 配图：[图 31](35-diagrams.md)（五框架总览）、[图 13](35-diagrams.md)（PagedAttention 映射）、[图 27](35-diagrams.md)（Radix 树）、[图 12](35-diagrams.md)（KV 布局）
 
 ---
 
