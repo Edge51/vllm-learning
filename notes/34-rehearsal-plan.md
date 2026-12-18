@@ -113,10 +113,11 @@
 - 复述：Q19 加新模型 / Q20 QPS 瓶颈 / Q21 vLLM 优势 / Q71 llama.cpp GGML / Q72 q4_0 / Q73 GGUF / Q74 三框架 KV / Q75 llama_batch / Q76 三框架调度 / Q77 FP8 粒度 / Q78 三框架量化 / Q81 TRT-LLM 后端 / Q82 五框架引擎外壳 / Q83 前缀缓存谱系 / Q84 选型答法 / Q85 投机解码 / Q86 DSpark / Q87 DeepInfer 调度 / Q88 YoCo / Q89 batch-invariant / Q90 DeepInfer 定位 / Q91 vLLM spec_decode / Q92 训练推理分工 / Q93 mlx-lm KVCache / Q94 内存模型 / Q95 mlc-llm / Q96 引擎内核 / Q97 TGI RadixTrie / Q98 执行模型
 - 🧪 抽 5 题（随机）：每题的 2 分钟版，务必带一个具体数字或行号
 
-### Day 15：模拟面试 + 输出
-- 形式：把 90 题打乱，自己抽 10 题，每题 2 分钟讲完
-- 重点抽：vLLM vs SGLang（Q21/41 对照）、RadixCache（Q62-63）、Mega MoE（Q47-55）
+### Day 15：模拟面试 + 毕业验收
+- 形式：把 **98 题**打乱，自己抽 10 题，每题 2 分钟讲完
+- 重点抽：vLLM vs SGLang（Q21/41 对照）、RadixCache（Q62-63）、Mega MoE（Q47-55）、八框架对照（Q83/98）
 - 输出：07 复述记录区补全所有「一句话回答」；自测进度表全部 ✅
+- **毕业验收**：按 [84-graduation-checklist.md](84-graduation-checklist.md) 逐项勾选（三级 + 5 硬性实验）
 - 产出可选：把 47-61 题写成一篇「Mega MoE + MMA 底层」长文（notes/ 下）验证闭环
 
 ---
