@@ -213,4 +213,54 @@ UTCCP 预拷进 TMEM 的专用列，MMA 按 SF id 引用。
 
 ---
 
+## 2026-12-19: #1 vLLM 处理一次请求的完整链路
+
+**一句话回答**：请求从 OpenAI API 进来，在 async_llm 排队进 EngineCore，每步
+「调度 → 执行模型 → 更新状态 → 采样输出」循环，直到 EOS 后返回并清理。
+
+**面试版本**：
+- 入口：`api_server.py` 收到 HTTP 请求 → chat 路由 → `ServingChat` 调 LLM 接口；
+  `AsyncLLM.add_request()`（async_llm.py:411）把 prompt + SamplingParams 包成
+  `EngineCoreRequest`，发给 EngineCore（v1 架构，独立进程/线程）。
+- 主循环：`EngineCore.step()`（core.py:713）每步做四件事 ——
+  `scheduler.schedule()` 决定这步跑哪些请求（running 优先、waiting 首分配）、
+  `model_executor.execute_model()` 实际跑前向、`update_from_output()` 把新 token 写回
+  request 状态、返回 `EngineCoreOutputs`。
+- 输出回传：新 token 经异步通道送回 `RequestOutputCollector` → async_llm 更新生成器 →
+  ServingChat 流式回传（SSE）。
+- 结束：EOS/停止条件触发 → 从 scheduler 移除（finished+清理）→ 释放 KV block
+  （ref_cnt 递减回池）。
+- 一句话收尾：**请求生命周期 = 进队 → 每步调度/执行/更新 → 出队**，vLLM 的全部机制
+  （PagedAttention、连续批处理、prefix cache）都挂在这个循环上。
+
+**卡点**：v1 里「调度」和「执行」是分离的 —— schedule 在 CPU 侧同步做，execute 在
+GPU 侧异步（`non_block=True`），所以 grammar bitmask 可以在执行期间并行取。这个
+「调度不等执行」是 v1 比 v0 吞吐高的核心。
+
+---
+
+## 2026-12-19: #3 PagedAttention：block table 怎么工作
+
+**一句话回答**：KV cache 按固定大小 block 分配，每个请求维护一张 block table
+（逻辑块 → 物理块），物理块可以不连续、可以共享 —— 像操作系统的分页。
+
+**面试版本**：
+- 为什么：连续 KV cache 会有**内部碎片**（预分配整段但只用了部分）+ **外部碎片**
+  （多请求交错）。按块分配后，碎片只发生在块边界。
+- 数据结构：`KVCacheBlock`（kv_cache_utils.py:166）每块记录 `block_id`、
+  `ref_cnt`（引用计数）、`block_hash`（prefix cache 用）。请求的 `block table`
+  是「逻辑块下标 → 物理块 id」的映射。
+- 分配：调度时按需要 `num_new_tokens` 逐块分配，`FreeKVCacheBlockQueue` 管理空闲块
+  （按 hash 排序，优先复用被释放的）；preempt 时整块回收。
+- 共享：prefix cache 让多个请求的相同前缀块**共享同一物理块**（ref_cnt++）；
+  任一个请求不再需要才递减 ref_cnt，减到 0 才回池 —— 这就是「copy-on-write 和
+  引用计数」在 KV 缓存上的应用。
+- 效果：内存利用率接近 100%（只浪费块内尾部），且 swap/recompute 只搬块不搬 token。
+
+**卡点**：block 大小（`block_size`）是 16 tokens —— 太小则 block table 开销大、
+太大则尾部碎片多；vLLM 用「块内 16 token」在两者间折中。prefix cache 的 hash 是
+**内容 hash + group id**，不是地址 hash，所以相同内容天然可共享。
+
+---
+
 <!-- 从下面开始追加你的复述记录 -->
