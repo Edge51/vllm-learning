@@ -26,7 +26,7 @@
 
 ## 📚 学习材料总览（2026-12-19 更新）
 
-**全部材料 = 29 份源码核验笔记 + 74 题面试清单 + 25 张图 + 6 篇复述范本 + 14 天计划**
+**全部材料 = 46 篇配图笔记 + 74 题面试清单 + 30 张图 + 7 篇复述范本 + 15 天计划 + 数字速查单**
 
 ### 笔记索引（按学习顺序）
 
@@ -59,8 +59,8 @@
 | 材料 | 用途 |
 |---|---|
 | [33-interview-flashcards](33-interview-flashcards.md) | **61 题 Answer Key**（复述后对照检查） |
-| [34-rehearsal-plan](34-rehearsal-plan.md) | **14 天 × 61 题复述计划**（每天读什么讲什么） |
-| [35-diagrams](35-diagrams.md) | **25 张图**（PNG + Mermaid 源码；画廊在 `slides/diagrams/index.html`） |
+| [34-rehearsal-plan](34-rehearsal-plan.md) | **15 天 × 74 题复述计划**（每天读什么讲什么） |
+| [35-diagrams](35-diagrams.md) | **30 张图**（PNG + Mermaid 源码；画廊在 `slides/diagrams/index.html`） |
 | 07 复述记录区 | 每题复述写这里（一句话回答 + 卡点） |
 | [49-number-cheatsheet](49-number-cheatsheet.md) | **面试关键数字速查（一页浓缩，临场扫）** |
 
@@ -87,7 +87,7 @@ P8 [████████░░] ✅  DeepSeek 算子栈（FlashMLA/DSA×3/Mo
 
 下一站：**P7 复述执行（07-interview-prep.md 61 题 + 34-rehearsal-plan.md 14 天计划）**
 
-> 2026-12-19 更新：**图解集完成** —— `notes/35-diagrams.md` 25 张 Mermaid 图（PNG + 源码双形态，
+> 2026-12-19 更新：**图解集完成** —— `notes/35-diagrams.md` 30 张 Mermaid 图（PNG + 源码双形态，
 > 21 篇笔记头部均已嵌入配图指引）；材料面收官：23 份源码核验笔记 + 61 题清单 + Answer Key 速测卡
 > （notes/33）+ 复述范本（07 复述记录区）+ 14 天计划（notes/34）。剩余主线：P7 复述（唯一未闭环）。
 
