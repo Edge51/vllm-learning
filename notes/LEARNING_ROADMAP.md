@@ -528,7 +528,13 @@ third_party/vllm-cloud-main/
     - `transform_weights_for_mega_moe` 必做：gate/up interleave（8 行粒度）+ SF UTCCP 转置
     - shared experts 拼成大矩阵一次 GEMM；situ/swiglustep 激活 SM100 专用
     - vLLM gate：SM100 独占 + 128 对齐；对照分步 MoE（DeepEP+grouped）的取舍
-  - 📝 笔记：`notes/12` ~ `notes/22`（P8 十份 + P6 三份）
+  - **Mega MoE Scheduler**（2026-12-18 晚，kernel 调度内部）：
+    - L1 warmup 波：防「L2 先拿到任务但 L1 没发」死锁；环形池容量上界 = warmup+前沿增长+余量
+    - `L2KBlockDependency`：64-bit mask 追踪 L1 N 块就绪，parity 翻转免清零
+    - `fetch_expert_recv_count`：int64 打包 (count<<32|arrival) 轮询，device 侧同步 dispatch 结果
+    - `create_task`：`__ballot`+`__ffs`+`ptx::exchange` 找 M 块的 owner 专家
+    - L1/L2 交替调度 + 双 stage 流水（ping-pong 每 math warpgroup 一 stage）
+  - 📝 笔记：`notes/12` ~ `notes/23`（P8 十一份 + P6 三份）
 
 ### 待学（按 deck 顺序）
 
