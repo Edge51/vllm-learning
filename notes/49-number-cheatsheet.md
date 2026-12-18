@@ -81,6 +81,16 @@
 | sparse 变体 | 每后端 dense/sparse 两实现 | 同 |
 | submit → GenerationResult | executor 异步生成器模型 | engine_client/executor.py:80-114 |
 
+## 九、mlx-lm / mlc-llm / TGI（Q93-98）
+
+| 数字/概念 | 含义 | 出处 |
+|---|---|---|
+| step = 256 | mlx-lm KVCache 预分配步长 | cache.py:341 |
+| quant 64 组 4-8bit | QuantizedKVCache 量化粒度 | cache.py:257 |
+| EngineAction.Step | mlc-llm 每步动作对象 | action.h:32-44 |
+| block_size 对齐 | TGI RadixTrie 前缀按块对齐 | radix.rs:249 |
+| leaves BTreeSet | TGI 叶子按 recency 驱逐 | radix.rs:240 |
+
 ---
 
 ## 复述前自测（30 秒抽查）
