@@ -442,9 +442,16 @@ OpenAI 接口。notes/88 §1-2
 **104. Omni vs SGLang**：Omni 编排多模型协作、SGLang 执行单模型；支持 TTS/音乐/语音
 指令/全双工/端侧 MLX；统一 `/v1/audio/*`。notes/88 §2-3
 
+**105. deepseek-recipe**：请求/响应格式转换层 —— 多格式（Messages/Chat Completions/
+Responses）→ **统一 Conversation** → 渲染 prompt → tokenize → 输出转回；调用方负责
+推理/工具/HTTP。`core/src/conversation.rs` / notes/89
+
+**106. 接口层两职责**：格式翻译（recipe）vs 端点编排（Omni）；vLLM api_server 直接
+暴露 OpenAI 格式，recipe 让后端「只懂一种格式」也能服务多种 API。notes/89 §3
+
 ---
 
-## 附图索引（104 题 → 30 图）
+## 附图索引（106 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -470,6 +477,7 @@ OpenAI 接口。notes/88 §1-2
 | Q99→图7 · Q100→图28 |
 | Q101→图9+24 · Q102→图24 |
 | Q103→图28+34 · Q104→图28 |
+| Q105→图1 · Q106→图1+28 |
 
 
 ## 行号核验记录（第 101-102 轮）
