@@ -99,3 +99,6 @@
 12. YoCo 截断默认保留多少 token？（140）
 13. DeepInfer 的「零开销调度」两个机制？（DeferredRelease + ZOS）
 14. mxllm 的 PAQ 按什么分组？（prompt 前缀 block_hashes）
+15. mlx-lm 的 KVCache 预分配步长？（256）
+16. mlc-llm 的引擎动作抽象叫什么？（EngineAction，Step 接口）
+17. TGI 的 v3 radix 按什么对齐？源自谁？（block_size 对齐 / 源自 SGLang）
