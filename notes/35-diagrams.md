@@ -870,6 +870,20 @@ stateDiagram-v2
 
 ---
 
+## 图内容准确性抽查记录（2026-12-19）
+
+| 图 | 核验内容 | 结论 |
+|---|---|---|
+| fig12 KV 布局 | 528/584/656/288 字节数 + V41 tile=32 | ✅ 与 `kv_cache_format.h` 一致 |
+| fig27 Radix 分裂 | priority 继承 / 新节点=前缀段 / 原节点=剩余段 / lock_ref 继承 | ✅ 与 `_split_node` 一致 |
+| fig25 环形槽 | `l1_full_count`/`l1_empty_count` 双计数 | ✅ 与 kernel 一致 |
+| fig4 Mega MoE | `src_metadata` 三元组 = rank/token/topk | ✅ 与 `layout/mega_moe.cuh:47-50` 一致 |
+| fig17 EngineCore | wait 在 process 之前 | ✅ 之前已修正 |
+
+> 抽检方法：图表里的每个数字/字段名/顺序都回源码 grep 确认，不靠记忆。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）
