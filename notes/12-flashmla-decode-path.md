@@ -402,3 +402,91 @@ flash_mla_with_kvcache()                      interface.py:188-207
 5. sm90 dense 和 sm100 sparse 的并行度来源分别是什么？为什么 sparse 版不用 PDL？
 
 > 遗留：§9 最后一个问题（DeepGEMM fp8_einsum 怎么消费 FlashMLA 输出）留到 DeepGEMM 笔记。
+
+---
+
+# 附 C：跨仓库衔接 — FlashMLA fp8 输出 → DeepGEMM fp8_einsum
+
+> 2026-12-19 追加第三段，收掉 §9 最后一个遗留问题。
+> 一句话结论：**FlashMLA 融合 kernel 写出的 scale 就是 DeepGEMM 要求的「预变换 int32 MN-major」
+> 布局，所以 fp8_einsum 直接消费、零 repack**。
+
+## C1. FlashMLA 侧：out_sf 的布局契约
+
+`flash_mla/fused_norm_rope_attn_rope_cast.py:67-84`（docstring，核验过）：
+
+```python
+out_fp8: [s_q, n_wv_group, wv_group_size * d_v], fp8_e4m3, contiguous
+out_sf:  [s_q, n_wv_group, wv_group_size * d_v / (32*4)], int32,
+         with stride 1 along the token dim (MN-major)
+```
+
+- 融合 kernel **恒以 per-32 粒度**产出 scale（docstring 明说 "ALWAYS stored in the per-32
+  scaled format, even if num_per_channels is 128"）。
+- 可写进共享缓冲区的一段：`torch.empty((n_wv_group, wv_group_size*d_v//128,
+  ceil4(N)), dtype=torch.int32).permute(2, 0, 1)[start:end]` —— prefill 和 decode 段各写
+  一段互不重叠的 token 范围，最后**一次 fp8_einsum 消费全部 N 个 token**。
+
+## C2. DeepGEMM 侧：fp8_einsum 的输入契约
+
+`csrc/apis/einsum.hpp:307-365`（核验过）：
+
+- 只支持 4 个硬编码表达式（:203-215）；`bhr,hdr->bhd` 是 MLA 的 O 投影形状：
+  A=`[b,h,r]`（attention 输出）、B=`[h,d,r]`（wo_a 权重）、D=`[b,h,d]`（z）。
+- 内部把 A 和 SFA 一起 `permute(1,0,2)` 成 `(batch, m, n, k)` 顺序（:325-326）——
+  `(h, b, d, r)`，即 batch=h（组）、m=b（token）、n=d、k=r。
+- 预变换 SF 的 Section 3 契约（`docs/scaling-factor-format.md`）：
+  ```
+  dtype: int32 (4×UE8M0 packed), shape: [·, mn, ceil_div(k, gran_k*4)]
+  stride(-2): 1            ← MN-major（MN 维连续）
+  stride(-1): align(mn,4)  ← TMA 16 字节对齐
+  ```
+- `fp8_bmm` 里对 SF 只做 `check_sf_layout` 校验（einsum.hpp:270），**不 repack** ——
+  生产路径走「预变换」分支。
+
+## C3. 为什么两边天然对齐（对照）
+
+| 契约点 | FlashMLA out_sf | DeepGEMM 要求 | 结论 |
+|---|---|---|---|
+| dtype | int32（packed UE8M0，per-32） | int32（packed UE8M0） | ✅ |
+| token 维连续（MN-major） | stride 1 along token dim | stride(-2) == 1 | ✅ |
+| head 维 stride | `ceil4(N)`（缓冲区例子里的 permute 后 stride） | stride(-1) == align(mn,4) | ✅ |
+| 粒度 | per-32 | gran_k = 32（recipe=(1,1,32)） | ✅ |
+
+- FlashMLA 的 `out_sf` docstring 甚至直接写了这条约束（:74-76 注释）：
+  "DeepGEMM requires the scale buffer's head-dim stride to equal ceil4(N) for the N
+  it is finally called with" —— 两个仓库的作者互相知道对方的布局，接口是**共同设计**的。
+
+## C4. vLLM 生产调用点（真实接线）
+
+`third_party/vllm/vllm/models/deepseek_v41/nvidia/flash_mla_mega_attn.py:280-321`
+（`_o_proj`，核验过）：
+
+```python
+fp8_einsum(
+    "bhr,hdr->bhd",
+    (attn_out.data[:, :groups], attn_out.scale[:, :groups]),   # FlashMLA 融合 kernel 输出
+    (self.wo_a.weight, self.wo_a.weight_scale),                # wo_a 权重（预变换并缓存）
+    (z, z_scale) if quantize else z,
+    recipe=self._einsum_recipe,
+    use_128x4_sfd_layout=quantize,
+)
+```
+
+- docstring（:283-289）明说：inverse RoPE 和 FP8 cast 已经在 attention kernel 里做完，
+  **scale 已经是 DeepGEMM 的 packed-ue8m0 MN-major 布局，einsum 无需 repack**。
+- `compute_fp8_einsum_recipe`（`deepseek_v4/nvidia/ops/o_proj.py:29-42`）：
+  SM90 → `recipe=(1,128,128)` + FP32 块 scale；SM100 → `recipe=(1,1,block_size)` +
+  packed E8M0 —— 架构决定 recipe 和 scale 布局。
+- 输出 z 再经 `wo_b`（可含 GEMM-RS reduce-scatter 融合，:318-321）完成 O 投影。
+
+## C5. 费曼检查点（C 部分）
+
+1. FlashMLA 融合 kernel 的 out_sf 长什么样？为什么 DeepGEMM 能直接吃、不用 repack？
+2. `bhr,hdr->bhd` 里 b/h/r 各代表 MLA 的什么？内部 permute 后 (batch,m,n,k) 是什么？
+3. Section 3 契约的三个要点（dtype/shape/stride）分别对应 FlashMLA 的什么？
+4. 一个混合 step 里 prefill 和 decode 段怎么共享一块 scale 缓冲区？
+
+> ✅ §9 三个遗留问题全部闭环：split-KV 主 kernel（§A）、稀疏 top-k 寻址（§B）、
+> DeepGEMM 衔接（§C）。FlashMLA 仓库的 decode 路径学习告一段落，下一步转 DeepGEMM
+> 主战（grouped GEMM / FP8 kernel）或 DSA/DeepSelect。

@@ -454,14 +454,19 @@ third_party/vllm-cloud-main/
     - warp5 用 `tma_gather4` 按坐标随机 gather 交错 raw+scale；valid mask 清零无效 token
     - dequant warpgroup fp8/fp4 → bf16；wg0 用 TMEM + utcmma dual-GEMM 覆盖全部 512 维
     - sm90 dense vs sm100 sparse 对照表（网格/线程/GEMm 指令/PDL 差异）
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A split-KV 主 kernel + §B 稀疏 decode）
+  - **跨仓库衔接 DeepGEMM**（2026-12-19）：
+    - FlashMLA 融合 kernel 的 `out_sf`（int32 packed UE8M0、token 维连续、head stride ceil4(N)）
+      正好是 DeepGEMM Section 3 预变换布局（stride(-2)=1 / stride(-1)=align(mn,4)）→ 零 repack
+    - `fp8_einsum('bhr,hdr->bhd')` 内部 permute(1,0,2) 成 (h,b,d,r)，SFA 一起 permute
+    - vLLM 生产调用点 `flash_mla_mega_attn.py:307`：FlashMLA 输出直接喂 wo_a einsum
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A split-KV 主 kernel + §B 稀疏 decode + §C DeepGEMM 衔接）
 
 ### 待学（按 deck 顺序）
 
 | 顺序 | 主题 | 仓库 | 状态 |
 |---|---|---|---|
 | 1 | MLA 结构 + 矩阵吸收 | vllm `deepseek_v2.py` | deck 已写，源码待核 |
-| 2 | FlashMLA decode 路径 | FlashMLA | ✅ 2026-12-18/19（含 split-KV 主 kernel） |
+| 2 | FlashMLA decode 路径 | FlashMLA | ✅ 2026-12-18/19（含 split-KV 主 kernel + 稀疏 decode + DeepGEMM 衔接） |
 | 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | FlashMLA 稀疏 decode kernel ✅（top-k gather/valid mask）；DeepSelect 索引器待学 |
 | 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | 待学 |
 | 5 | 通信重叠 | DeepEP | 待学 |
