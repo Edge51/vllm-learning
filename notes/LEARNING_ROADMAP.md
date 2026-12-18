@@ -67,6 +67,18 @@
 | 07 复述记录区 | 每题复述写这里（一句话回答 + 卡点） |
 | [49-number-cheatsheet](49-number-cheatsheet.md) | **面试关键数字速查（一页浓缩，临场扫）** |
 
+### 学习路径（五阶段，详见 [图 32](35-diagrams.md)）
+
+| 阶段 | 内容 | 笔记 | 建议周期 |
+|---|---|---|---|
+| 一、入门 | vLLM 主线（请求流/推理基础/块/调度/分布式/function call/Ascend 概览） | 00-06 | 1-2 周 |
+| 二、核心算子 | FlashMLA / DeepSelect / DSA / DeepEP / grouped GEMM / DeepJIT / TileKernels | 12-18 | 2-3 周 |
+| 三、Ascend 深潜 | CANN 算子 / vllm-ascend / NPU MLA / FIA | 19-21, 36 | 1-2 周 |
+| 四、硬核 | Mega MoE 五篇 + SM90/WGMMA/tcgen05/TMEM/SM120 | 22-32 | 3-4 周 |
+| 五、跨框架 | SGLang 四篇 + MoE 对照 + llama.cpp + 三路对照 + lmdeploy | 37-52 | 2 周 |
+
+> 每阶段结束做一次复述（notes/34 计划），**没复述不算学完**。
+
 ### 一句话状态
 
 > **材料面 100% 完成**（笔记/题/图/范本/计划全齐，引用对齐当前源码）。全景见 [图 28](35-diagrams.md)。

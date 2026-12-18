@@ -940,6 +940,41 @@ flowchart TB
 
 ---
 
+## 图 32：学习路径图（五阶段 × 49 篇笔记）
+
+> 🖼 渲染图：![图 32](</slides/diagrams/fig32.png>)
+
+```mermaid
+flowchart LR
+    subgraph 阶段1["阶段一：入门（1-2 周）"]
+        A1["00 请求流 → 01 prefill/decode → 02 block 生命周期 → 03 调度"]
+        A2["04 function call → 05 分布式 → 06 Ascend 概览"]
+    end
+    subgraph 阶段2["阶段二：核心算子（2-3 周）"]
+        B1["12 FlashMLA decode → 13 DeepSelect → 14 DSA"]
+        B2["15 DeepEP → 16 grouped GEMM → 17 DeepJIT → 18 TileKernels"]
+    end
+    subgraph 阶段3["阶段三：Ascend 深潜（1-2 周）"]
+        C1["19 CANN 算子 → 20 vllm-ascend → 21 NPU MLA"]
+        C2["36 FIA/QuantFlashMLA"]
+    end
+    subgraph 阶段4["阶段四：硬核（3-4 周）"]
+        D1["22-26 Mega MoE 五篇"]
+        D2["27 SM90 → 28 WGMMA → 29 tcgen05 → 30 TMEM → 31 epilogue → 32 SM120"]
+    end
+    subgraph 阶段5["阶段五：跨框架（2 周）"]
+        E1["37-40 SGLang 四篇 → 41-45 对照/MoE"]
+        E2["46-47 llama.cpp → 48-51 跨框架对照 → 52 lmdeploy"]
+    end
+    A1 --> A2 --> B1 --> B2 --> C1 --> C2 --> D1 --> D2 --> E1 --> E2
+```
+
+> 读法：一条主线五个阶段 —— 先 vLLM 主线（建立框架感），再 DeepSeek 算子（核心），
+> 然后 Ascend（工作相关），硬核 MMA/Mega MoE（深度），最后跨框架（广度）。
+> 每阶段后做一次复述（notes/34 计划）。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）
