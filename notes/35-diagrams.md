@@ -995,8 +995,9 @@ flowchart LR
     subgraph 阶段5["阶段五：跨框架+系统（2-3 周）"]
         E1["37-45 SGLang → 46-47 llama.cpp → 48-52 对照/lmdeploy"]
         E2["69 TRT-LLM → 70 八框架总表 → 71 投机解码 → 72-75 DeepInfer"]
+        E3["78 vLLM spec_decode → 79 mlx-lm → 80 mlc-llm → 81 TGI"]
     end
-    A1 --> A2 --> B1 --> B2 --> C1 --> C2 --> D1 --> D2 --> E1 --> E2
+    A1 --> A2 --> B1 --> B2 --> C1 --> C2 --> D1 --> D2 --> E1 --> E2 --> E3
 ```
 
 > 读法：一条主线五个阶段 —— 先 vLLM 主线（建立框架感），再 DeepSeek 算子（核心），
