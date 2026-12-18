@@ -1,12 +1,15 @@
 [submodule "third_party/vllm-ascend"]
 	path = third_party/vllm-ascend
 	url = https://github.com/vllm-project/vllm-ascend.git
+	branch = releases/v0.34.0
 [submodule "third_party/vllm"]
 	path = third_party/vllm
 	url = https://github.com/vllm-project/vllm.git
+	branch = releases/v0.34.0
 [submodule "third_party/mxllm"]
 	path = third_party/mxllm
 	url = https://gitcode.com/InferTurbo/mxllm.git
+	branch = main
 [submodule "third_party/ops-transformer"]
 	path = third_party/ops-transformer
 	url = https://gitcode.com/cann/ops-transformer.git
@@ -34,3 +37,55 @@
 [submodule "third_party/TileKernels"]
 	path = third_party/TileKernels
 	url = https://github.com/deepseek-ai/TileKernels.git
+[submodule "third_party/DeepEp-Ascend"]
+	path = third_party/DeepEp-Ascend
+	url = https://github.com/deepseek-ai/DeepEp-Ascend.git
+	branch = main
+[submodule "third_party/deepseek-recipe"]
+	path = third_party/deepseek-recipe
+	url = https://github.com/deepseek-ai/deepseek-recipe.git
+	branch = main
+[submodule "third_party/sglang"]
+	path = third_party/sglang
+	url = https://github.com/sgl-project/sglang.git
+	branch = main
+[submodule "third_party/sglang-omni"]
+	path = third_party/sglang-omni
+	url = https://github.com/sgl-project/sglang-omni.git
+	branch = main
+[submodule "third_party/sgl-kernel-npu"]
+	path = third_party/sgl-kernel-npu
+	url = https://github.com/sgl-project/sgl-kernel-npu.git
+	branch = main
+[submodule "third_party/sgl-kernel-xpu"]
+	path = third_party/sgl-kernel-xpu
+	url = https://github.com/sgl-project/sgl-kernel-xpu.git
+	branch = main
+[submodule "third_party/sgl-flash-attn"]
+	path = third_party/sgl-flash-attn
+	url = https://github.com/sgl-project/sgl-flash-attn.git
+	branch = main
+[submodule "third_party/TensorRT-LLM"]
+	path = third_party/TensorRT-LLM
+	url = https://github.com/NVIDIA/TensorRT-LLM.git
+	branch = main
+[submodule "third_party/llama.cpp"]
+	path = third_party/llama.cpp
+	url = https://github.com/ggml-org/llama.cpp.git
+	branch = master
+[submodule "third_party/lmdeploy"]
+	path = third_party/lmdeploy
+	url = https://github.com/InternLM/lmdeploy.git
+	branch = main
+[submodule "third_party/text-generation-inference"]
+	path = third_party/text-generation-inference
+	url = https://github.com/huggingface/text-generation-inference.git
+	branch = main
+[submodule "third_party/mlc-llm"]
+	path = third_party/mlc-llm
+	url = https://github.com/mlc-ai/mlc-llm.git
+	branch = main
+[submodule "third_party/mlx-lm"]
+	path = third_party/mlx-lm
+	url = https://github.com/ml-explore/mlx-lm.git
+	branch = main
