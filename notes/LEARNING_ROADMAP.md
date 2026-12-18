@@ -181,7 +181,7 @@ P7 [░░░░░░░░░░] 🔄  面试准备与实战（材料齐备�
 P8 [████████░░] ✅  DeepSeek 算子栈（FlashMLA/DSA×3/MoE×2/DeepJIT/TileKernels/CANN 全部源码核验）
 ```
 
-下一站：**P7 复述执行（07-interview-prep.md 61 题 + 34-rehearsal-plan.md 14 天计划）**
+下一站：**P7 复述执行（07-interview-prep.md 90 题 + 34-rehearsal-plan.md 15 天计划）**
 
 > 2026-12-19 更新：**图解集完成** —— `notes/35-diagrams.md` 30 张 Mermaid 图（PNG + 源码双形态，
 > 21 篇笔记头部均已嵌入配图指引）；材料面收官：23 份源码核验笔记 + 61 题清单 + Answer Key 速测卡
