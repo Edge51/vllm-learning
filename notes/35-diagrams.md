@@ -895,6 +895,51 @@ stateDiagram-v2
 
 ---
 
+## 图 31：四框架 × 四维度总览（架构/前缀缓存/调度/量化）
+
+> 🖼 渲染图：![图 31](</slides/diagrams/fig31.png>)
+
+```mermaid
+flowchart TB
+    subgraph 框架["四框架总览"]
+        F1["vLLM"]
+        F2["SGLang"]
+        F3["llama.cpp"]
+        F4["lmdeploy"]
+    end
+
+    subgraph 前缀缓存["前缀缓存谱系"]
+        P1["块哈希表<br>（vLLM: 16-token block）"]
+        P2["块级基数树<br>（lmdeploy: block_size 块）"]
+        P3["token 级基数树<br>（SGLang: 任意前缀）"]
+        P4["预分配池 + cell 复用<br>（llama.cpp: n_ctx×层）"]
+    end
+
+    subgraph 调度["调度"]
+        S1["无相位 token 追平<br>（vLLM）"]
+        S2["forward_mode 合并<br>（SGLang）"]
+        S3["用户手动 llama_batch<br>（llama.cpp）"]
+        S4["PyTorch Scheduler<br>（lmdeploy）"]
+    end
+
+    subgraph 量化["量化"]
+        Q1["FP8 per-tensor/block<br>（vLLM）"]
+        Q2["MXFP8 recipe 驱动<br>（SGLang）"]
+        Q3["q4_0 每32元素 fp16 scale<br>（llama.cpp）"]
+        Q4["TurboMind/PyTorch 量化<br>（lmdeploy）"]
+    end
+
+    F1 --> P1 & S1 & Q1
+    F2 --> P3 & S2 & Q2
+    F3 --> P4 & S3 & Q3
+    F4 --> P2 & S4 & Q4
+```
+
+> 读法：一个框架一行 —— 它的前缀缓存结构、调度方式、量化选择各是什么。
+> 这是四框架学习（notes/41,44,46-52）的一页收口。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）
