@@ -845,6 +845,31 @@ flowchart LR
 
 ---
 
+## 图 30：function call 流式状态机（对应 Q15 / notes/04）
+
+> 🖼 渲染图：![图 30](</slides/diagrams/fig30.png>)
+
+```mermaid
+stateDiagram-v2
+    [*] --> 等待tool_call: 每次收到 delta_text
+    等待tool_call --> 检测到开始: 含 <tool_call>
+    检测到开始 --> in_function: 含 <function=name>
+    in_function --> 解析参数: 含 <parameter=name>
+    解析参数 --> in_function: </parameter> 结束<br>param_count++
+    解析参数 --> JSON构建: json_started
+    JSON构建 --> JSON构建: 累积片段<br>（streamed_args_for_tool）
+    JSON构建 --> in_function: json_closed<br>参数完成
+    in_function --> 检测到开始: 下一个 <function=...>
+    检测到开始 --> [*]: delta_text 空（EOS）<br>检查完整 → 返回/清空
+```
+
+> 读法：每次新 token 都推进状态机 —— 7 个状态变量（is_tool_call_started /
+> in_function / in_param / json_started / json_closed / param_count / accumulated_params）
+> 决定「现在在解析哪个 XML 段」。JSON 参数是流式累积的（streamed_args_for_tool），
+> EOS 时检查完整性再决定返回还是清空。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）

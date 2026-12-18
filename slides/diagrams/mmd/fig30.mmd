@@ -1,0 +1,11 @@
+stateDiagram-v2
+    [*] --> 等待tool_call: 每次收到 delta_text
+    等待tool_call --> 检测到开始: 含 <tool_call>
+    检测到开始 --> in_function: 含 <function=name>
+    in_function --> 解析参数: 含 <parameter=name>
+    解析参数 --> in_function: </parameter> 结束<br>param_count++
+    解析参数 --> JSON构建: json_started
+    JSON构建 --> JSON构建: 累积片段<br>（streamed_args_for_tool）
+    JSON构建 --> in_function: json_closed<br>参数完成
+    in_function --> 检测到开始: 下一个 <function=...>
+    检测到开始 --> [*]: delta_text 空（EOS）<br>检查完整 → 返回/清空

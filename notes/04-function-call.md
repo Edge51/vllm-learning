@@ -13,7 +13,7 @@
 
 ---
 
-> 🖼 配图：[图 7](35-diagrams.md)（vLLM-Ascend 插件（tool parser 接线））
+> 🖼 配图：[图 7](35-diagrams.md)（vLLM-Ascend 插件）、[图 30](35-diagrams.md)（function call 流式状态机）
 
 ## 目录
 
