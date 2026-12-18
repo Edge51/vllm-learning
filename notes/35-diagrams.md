@@ -809,6 +809,42 @@ mindmap
 
 ---
 
+## 图 29：SGLang 调度骨架 + RadixCache 准入（对应 notes/38）
+
+> 🖼 渲染图：![图 29](</slides/diagrams/fig29.png>)
+
+```mermaid
+flowchart LR
+    subgraph 决策["get_next_batch_to_run 骨架"]
+        direction TB
+        G1["① 合并上轮 prefill"]
+        G2["② 弹性缩容过渡？"]
+        G3["③ get_new_batch_prefill"]
+        G4{"新 prefill?"}
+        G5["跑 prefill"]
+        G6["update_running_batch → decode"]
+        G1 --> G2 --> G3 --> G4
+        G4 -->|"有"| G5
+        G4 -->|"无"| G6
+    end
+    subgraph 准入["RadixCache 参与准入"]
+        direction TB
+        A1["① match_kv_cache<br>prefix_len / last_node"]
+        A2["② in-batch 去重<br>同前缀只留 leader"]
+        A3["③ add_one_req<br>双预算"]
+        A4["④ _lock_node 防 evict"]
+        A5["can_run_list → run_batch"]
+        A1 --> A2 --> A3 --> A4 --> A5
+    end
+    G3 --> A1
+    A5 --> G5
+```
+
+> 读法：左列是批决策骨架（合并→尝试 prefill→否则 decode），右列是 RadixCache 如何
+> 参与准入（match 落库→in-batch 去重→双预算→加锁→运行）。
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）

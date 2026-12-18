@@ -6,6 +6,8 @@
 
 ---
 
+> 🖼 配图：[图 27](35-diagrams.md)（Radix 树）、[图 13](35-diagrams.md)（PagedAttention 对照）
+
 ## 0. 一句话结论
 
 两者都是「连续批处理 + KV 缓存复用」的 serving 引擎，**核心差异在共享粒度与调度哲学**：

@@ -11,6 +11,8 @@
 
 ---
 
+> 🖼 配图：[图 29](35-diagrams.md)（调度骨架+准入）、[图 27](35-diagrams.md)（Radix 树）
+
 ## 0. 一句话结论
 
 SGLang 的调度把 RadixCache 当**准入的第一道信息源**：每个候选请求先 `match_kv_cache`
