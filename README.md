@@ -22,14 +22,14 @@ experiments/   # 深入实验
 
 ## 材料规模
 
-61 篇配图笔记 + 102 题面试清单（Answer Key + 附图索引 + 双维度导航）+ 35 张图 + 7 篇复述范本 + 15 天计划 + 关键数字速查单 + 315 费曼自测 + 间隔重复复习表 + 毕业验收清单
+61 篇配图笔记 + 104 题面试清单（Answer Key + 附图索引 + 双维度导航）+ 35 张图 + 7 篇复述范本 + 15 天计划 + 关键数字速查单 + 315 费曼自测 + 间隔重复复习表 + 毕业验收清单
 
 ## 目录
 
 - 路线图：[notes/LEARNING_ROADMAP.md](notes/LEARNING_ROADMAP.md)
 - 入口：[notes/START-HERE.md](notes/START-HERE.md)
-- 面试清单：[notes/07-interview-prep.md](notes/07-interview-prep.md)（102 题 + 双维度导航 + 复述记录区）
-- 速测卡：[notes/33-interview-flashcards.md](notes/33-interview-flashcards.md)（102 题 Answer Key + 附图索引）
+- 面试清单：[notes/07-interview-prep.md](notes/07-interview-prep.md)（104 题 + 双维度导航 + 复述记录区）
+- 速测卡：[notes/33-interview-flashcards.md](notes/33-interview-flashcards.md)（104 题 Answer Key + 附图索引）
 - 深度自测：[notes/82-feynman-selfcheck.md](notes/82-feynman-selfcheck.md)（315 费曼检查点，考理解）
 - 复述计划：[notes/34-rehearsal-plan.md](notes/34-rehearsal-plan.md)（15 天 + 学习包）
 - 间隔复习：[notes/83-spaced-repetition.md](notes/83-spaced-repetition.md)（1/3/7/14/30 天）
