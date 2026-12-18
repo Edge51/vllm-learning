@@ -465,7 +465,13 @@ third_party/vllm-cloud-main/
     - hit_mask：`set.gtu.bf16x2`+`prmt`+`dp4a` 一次比较 16 元素；`__ffs`+`mask&=mask-1` 逐位取出
     - 两段式 radix-select（MSB 256 桶 + LSB 精化）+ eq_quota 处理 tie；`add.f32` 代替整数加
     - vLLM 接线：V4.1 DSA indexer 强制用 DeepSelect 做 bf16 top-k（sparse_indexer.py:127-151）
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md`
+  - **DeepGEMM 稀疏 MQA logits**（2026-12-18 晚，DSA 第一段上游）：
+    - `fp8_fp4_(paged_)sparse_mqa_logits` 只对候选块算 QK^T，32 头 → ReLU+加权 → 单值 bf16 logits
+    - split-KV：fp8 512 / fp4 640 token 一 split，`num_math_warpgroups = split_kv/128`
+    - metadata kernel 先建调度（KVSplitHeader/KVBlockInfo/ScheduleEntry + 按 split 数负载均衡）
+    - 输出列映射 `(q_slot_base+q_slot_offset)*SPARSE_BLOCK_KV + token_in_kv_block` 即 DeepSelect 输入
+    - vLLM：candidate-source 层发布候选块，indexer 层共享调度（sparse_indexer.py:3-11,38-60）
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md`
 
 ### 待学（按 deck 顺序）
 
@@ -473,7 +479,7 @@ third_party/vllm-cloud-main/
 |---|---|---|---|
 | 1 | MLA 结构 + 矩阵吸收 | vllm `deepseek_v2.py` | deck 已写，源码待核 |
 | 2 | FlashMLA decode 路径 | FlashMLA | ✅ 2026-12-18/19（含 split-KV 主 kernel + 稀疏 decode + DeepGEMM 衔接） |
-| 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | ✅ 2026-12-18：FlashMLA 稀疏 decode kernel（top-k gather）+ DeepSelect indexer（notes/13） |
+| 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | ✅ 2026-12-18：全链路三份笔记闭环（① DeepGEMM 稀疏 logits notes/14 → ② DeepSelect top-k notes/13 → ③ FlashMLA 稀疏 decode notes/12 §B） |
 | 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | 待学 |
 | 5 | 通信重叠 | DeepEP | 待学 |
 | 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | 待学 |
