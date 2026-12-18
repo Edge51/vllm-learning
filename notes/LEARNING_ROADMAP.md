@@ -35,9 +35,13 @@ P4 [█████████░] 🔧  function call（主干+核心算法+�
 P5 [█████████░] 🔧  分布式推理（通信层✅已闭环、TP/PP复述✅、配置链✅；剩: 1F1B/气泡率 + 其余复述验证）
 P6 [░░░░░░░░░░] ❌  Ascend 适配与 CANN
 P7 [░░░░░░░░░░] ❌  面试准备与实战
+P8 [██░░░░░░░░] 🔄  DeepSeek 算子栈（FlashMLA decode 路径✅源码核验；DeepEP/DeepGEMM/DSA 待学）
 ```
 
-下一站：**Phase 5 收尾（1F1B/气泡率公式 + EP/AsyncLLM/Mooncake 复述验证）→ Phase 6 Ascend，或从面试清单复述开始**
+下一站：**P8 DeepSeek 算子栈 —— 从 FlashMLA decode 路径（notes/12）继续：splitkv 主 kernel 内部 → 稀疏 top-k 寻址 → DeepGEMM fp8_einsum 衔接；或回 P5 收尾/面试验收**
+
+> 2026-12-18 注：third_party 已扩到 DeepSeek 全套（FlashMLA / DeepEP / DeepGEMM / DeepJIT / DeepInfer / DeepSpec / DeepSelect / DeepEp-Ascend / deepseek-recipe / ops-transformer / TileKernels），
+> 并产出了 `slides/deepseek-operator-interview/`（37 页，面试用）。本文 phase 表保持 vLLM 主线；DeepSeek 算子栈作为 P8 补充线推进。
 
 ---
 
@@ -412,6 +416,48 @@ third_party/vllm-cloud-main/
 2. **写一个最小调度器** — 模拟 prefill/decode 调度决策
 3. **分析一次推理的显存分布** — 用 `nvidia-smi` 或 CANN 工具观察
 4. **对比 vLLM 和 ascend-vLLM 的代码差异** — 找出所有适配点
+
+---
+
+## Phase 8：DeepSeek 算子栈（补充线，🔧 面试用）🔄 进行中
+
+> 主线 vLLM 之外的补充线：以 DeepSeek 推理算子栈为目标（海光 DCU 算子岗面试准备）。
+> 学习资源：`slides/deepseek-operator-interview/` 37 页 deck + `third_party/` 各仓库源码。
+
+### 学习目标
+
+- 能讲清 MLA 的结构与 FlashMLA 的实现（decode 的 split-KV、矩阵吸收、KV cache 布局）
+- 能讲清 DSA 两段式稀疏 + DeepSelect 索引
+- 能讲清 MoE 的 EP、grouped GEMM、FP8 GEMM 与 DeepEP 通信重叠
+- 能对照真实仓库文件说出每个概念的出处（面试可答「这里我看过源码」）
+
+### 已覆盖内容（源码核验）
+
+- **FlashMLA decode 路径**（2026-12-18）：
+  - 4 forward 算子 + 2 融合算子在 `csrc/api/api.cpp:8-14`，torch.ops 注册
+  - Python 分派在 `flash_mla_interface.py:188-207`（topk 有无 → sparse/dense）
+  - dense decode 入口 `dense_decode.cpp`：SM90a 限制、576/512 head、split 数公式（:79）
+  - 调度元数据 kernel（单 warp 贪心分块）→ split-KV 主 kernel → combine kernel（log-sum-exp）
+  - combine 的 192/224/256 split 桶阶梯 `combine.cu:189-220`
+  - KV cache 布局 `kv_cache_format.h`：V3.2 656B / V4 584B / V4.1 528B 交错 / fp4 288B
+  - 融合 kernel：norm→rope→attn→rope→cast 五合一，输出直喂 DeepGEMM fp8
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`
+
+### 待学（按 deck 顺序）
+
+| 顺序 | 主题 | 仓库 | 状态 |
+|---|---|---|---|
+| 1 | MLA 结构 + 矩阵吸收 | vllm `deepseek_v2.py` | deck 已写，源码待核 |
+| 2 | FlashMLA decode 路径 | FlashMLA | ✅ 2026-12-18 |
+| 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | 待学 |
+| 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | 待学 |
+| 5 | 通信重叠 | DeepEP | 待学 |
+| 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | 待学 |
+| 7 | 海光移植 | vllm-ascend / DeepEp-Ascend | 待学 |
+
+### 🗣 费曼检查点（P8）
+
+> "MLA 为什么能省 57 倍 KV？decode 为什么必须 split-KV？V4.1 的 KV cache 布局和 V4 差在哪、为什么写错不报错？"
 
 ---
 
