@@ -6,7 +6,7 @@
 > executor 分层（GenerationExecutor）→ 与 vLLM/SGLang 的对照**。
 > 行号全部对照 `tensorrt_llm/_torch/attention/backends/utils.py` +
 > `tensorrt_llm/llmapi/engine_client/executor.py` 核验。
-> 🖼 配图：[图 31](35-diagrams.md)（四框架×四维度，可延伸为五框架）、[图 28](35-diagrams.md)（项目全景）
+> 🖼 配图：[图 31](35-diagrams.md)（六框架×四维度）、[图 28](35-diagrams.md)（项目全景）
 
 ---
 
