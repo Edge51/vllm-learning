@@ -1,6 +1,6 @@
-# Day 14b 学习包（自包含，120 分钟）
+# Day 14b 学习包（自包含，130 分钟）
 
-> 与 Day 1-14 同格式，覆盖**新增题 Q81-Q102**（TRT-LLM / 投机解码 / DeepInfer / vLLM spec_decode / mlx-lm / mlc-llm / TGI / sgl-kernel-npu / DeepEP-Ascend）。
+> 与 Day 1-14 同格式，覆盖**新增题 Q81-Q104**（TRT-LLM / 投机解码 / DeepInfer / vLLM spec_decode / mlx-lm / mlc-llm / TGI / sgl-kernel-npu / DeepEP-Ascend / SGLang-Omni）。
 > 这 10 题是「广度 + 系统视角」加分项 —— 面试官问「还了解什么」时的答案来源。
 
 ---
@@ -19,7 +19,8 @@
 | 80-90min | 讲 Q95-Q96 |
 | 90-100min | 讲 Q97-Q98 |
 | 100-110min | 讲 Q99-Q100 |
-| 110-120min | 讲 Q101-Q102 + 写进 notes/07 复述记录区 |
+| 110-120min | 讲 Q101-Q102 |
+| 120-130min | 讲 Q103-Q104 + 写进 notes/07 复述记录区 |
 
 ---
 
@@ -101,6 +102,13 @@ DeepJIT 运行时编译；ep 内核 = dispatch/combine/prefetch_weights/reduce_g
 **Q102 移植范式**：API 不变、原语全换（CUDA→Ascend C、NVLink→HCOMM、手写→DeepJIT）；
 上层零改动、底层全重写 —— 算子库跨硬件移植的范式。
 
+**Q103 SGLang-Omni 多阶段解码**：omni/语音/TTS 的 serving runtime，生成拆到**异构
+阶段**（ASR→LLM→TTS，计算模式/依赖/资源不同）；runtime 管拓扑/生命周期/传输/集成层/
+OpenAI 接口。
+
+**Q104 Omni vs SGLang**：Omni 编排多模型协作、SGLang 执行单模型；支持 TTS/音乐/语音
+指令/全双工/端侧 MLX；统一 `/v1/audio/*`。
+
 ---
 
 ## 🔍 必读源码位置
@@ -122,7 +130,7 @@ DeepJIT 运行时编译；ep 内核 = dispatch/combine/prefetch_weights/reduce_g
 
 ## 🚦 完成标准（新增 10 题）
 
-- [ ] 22 题都能各讲 1 分钟
+- [ ] 24 题都能各讲 1 分钟
 - [ ] Q81/Q82 能说出 TRT-LLM 的两个抽象（后端注册 + executor ABC）
 - [ ] Q85 能讲清拒绝采样为什么无损
 - [ ] Q87 能讲清 ZOS「处理上一步」的含义
@@ -130,4 +138,4 @@ DeepJIT 运行时编译；ep 内核 = dispatch/combine/prefetch_weights/reduce_g
 - [ ] Q90 能把 DeepInfer 组装的所有组件串起来
 - [ ] notes/07 复述记录区 新增记录
 
-> 这 22 题是「广度加分项」—— 不需要像 47-61 那样深，但每题要有 1 个行号/数字。
+> 这 24 题是「广度加分项」—— 不需要像 47-61 那样深，但每题要有 1 个行号/数字。
