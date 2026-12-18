@@ -478,7 +478,13 @@ third_party/vllm-cloud-main/
     - `src_token_global_idx` 元数据让 combine 还原；NCCL Gin 设备侧通信 + DeepJIT 运行时编译
     - 异步重叠：`defer_epilogue` + `EventOverlap` + PDL，计算流不等通信流
     - vLLM 接线：deepep_v2.py（prepare_async/finalize_async + do_expand + num_max_tokens 取 2 幂防 JIT 风暴）
-  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md`
+  - **DeepGEMM Grouped GEMM**（2026-12-18 晚，MoE 计算层）：
+    - `[M,K] @ [G,N,K].mT`：token 按专家连续排列，一次 launch 算完所有专家
+    - `grouped_layout` 两语义：contiguous `[M]` 每行专家 id（-1 padding）/ psum `[num_experts]` 累计终点
+    - Scheduler：1D 块索引 swizzle 成 (m_block,n_block)（L2 友好）；`grouped_layout[m_block*BLOCK_M]` 取块专家 id
+    - kernel：TMA load warp + utcmma MMA warp + 计算 warpgroup；SF TMA 先发与 A/B 重叠
+    - vLLM：ep_scatter 两次 Triton kernel 做 permute（M 对齐 + inv_perm），两次 grouped GEMM（gate/up + down），unpermute 加权累加
+  - 📝 笔记：`notes/12-flashmla-decode-path.md`（§A/§B/§C）+ `notes/13-deepselect-topk.md` + `notes/14-sparse-mqa-logits.md` + `notes/15-deepep-ep-communication.md` + `notes/16-grouped-gemm-moe.md`
 
 ### 待学（按 deck 顺序）
 
@@ -487,7 +493,7 @@ third_party/vllm-cloud-main/
 | 1 | MLA 结构 + 矩阵吸收 | vllm `deepseek_v2.py` | deck 已写，源码待核 |
 | 2 | FlashMLA decode 路径 | FlashMLA | ✅ 2026-12-18/19（含 split-KV 主 kernel + 稀疏 decode + DeepGEMM 衔接） |
 | 3 | DSA 两段式稀疏 | DeepSelect / FlashMLA sparse | ✅ 2026-12-18：全链路三份笔记闭环（① DeepGEMM 稀疏 logits notes/14 → ② DeepSelect top-k notes/13 → ③ FlashMLA 稀疏 decode notes/12 §B） |
-| 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | ✅ 2026-12-18：DeepEP dispatch/combine + 异步重叠 + vLLM 接线（notes/15）；grouped GEMM / FP8 kernel 内部待学 |
+| 4 | MoE / EP / grouped GEMM / FP8 | DeepGEMM / DeepEP | ✅ 2026-12-18：DeepEP dispatch/combine + 异步重叠（notes/15）+ DeepGEMM grouped GEMM（notes/16）；FP8 kernel 内部细节待学 |
 | 5 | 通信重叠 | DeepEP | ✅ 2026-12-18：defer_epilogue + EventOverlap + PDL + DBO ubatch 流水（notes/15 §4-5） |
 | 6 | 新算子 Engram / mHC / TileKernels / DeepJIT | ops-transformer 等 | 待学 |
 | 7 | 海光移植 | vllm-ascend / DeepEp-Ascend | 待学 |
