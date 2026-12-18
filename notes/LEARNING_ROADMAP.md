@@ -59,7 +59,7 @@
 | **量化收口** | [51-quantization-three-frameworks](51-quantization-three-frameworks.md) | 三框架量化对照（FP8/MXFP8/q4_0） |
 | **新线 lmdeploy** | [52-lmdeploy-blocktrie](52-lmdeploy-blocktrie.md) | lmdeploy 双引擎 + BlockTrie（第四框架，块级树） |
 | **新线 TRT-LLM** | [69-tensorrt-llm](69-tensorrt-llm.md) | TensorRT-LLM（第五框架：attention 后端注册 + executor 分层） |
-| **五框架收口** | [70-five-frameworks-summary](70-five-frameworks-summary.md) | 五框架完整对照（架构/前缀/调度/量化/引擎，面试应答模板） |
+| **框架收口** | [70-five-frameworks-summary](70-five-frameworks-summary.md) | **七框架完整对照**（架构/前缀/调度/量化/引擎，面试应答模板） |
 | **新线 投机解码** | [71-speculative-decoding](71-speculative-decoding.md) | DeepSpec 投机解码（DSpark/DFlash/Eagle3 draft 训练） |
 | | [78-vllm-spec-decode](78-vllm-spec-decode.md) | vLLM 侧投机解码（Speculator.propose + RejectionSampler，与 DeepSpec 分工） |
 | **新线 mlx-lm** | [79-mlx-lm](79-mlx-lm.md) | mlx-lm（第六框架：统一内存 + 量化 KV，极简对照） |
