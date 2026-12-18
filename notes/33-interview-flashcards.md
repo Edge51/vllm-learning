@@ -428,9 +428,16 @@ mhc_pre_dpskv4）；dsv4 系列 = DeepSeek V4 的 NPU 专用。`dsv4_memory_pool
 sgl-kernel-npu）+ 框架（SGLang/vLLM）；sgl-kernel-npu 服务 SGLang、vllm-ascend 服务
 vLLM —— 框架不同、组合相同。notes/85 §3
 
+**101. DeepEP-Ascend**：DeepEP 的昇腾移植（API 对齐），内核用 HCOMM/UBMEM/URMA +
+DeepJIT 运行时编译；ep 内核 = dispatch/combine/prefetch_weights/reduce_grads。
+`csrc/kernels/ep/` / notes/87
+
+**102. 移植范式**：API 不变、原语全换（CUDA→Ascend C、NVLink→HCOMM、手写→DeepJIT）；
+上层零改动、底层全重写 —— 算子库跨硬件移植的范式。notes/87 §3-4
+
 ---
 
-## 附图索引（100 题 → 30 图）
+## 附图索引（102 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -454,6 +461,7 @@ vLLM —— 框架不同、组合相同。notes/85 §3
 | Q95→图31 · Q96→图31 |
 | Q97→图27+31 · Q98→图31 |
 | Q99→图7 · Q100→图28 |
+| Q101→图9+24 · Q102→图24 |
 
 
 ## 行号核验记录（第 101-102 轮）
