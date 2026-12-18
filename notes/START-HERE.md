@@ -1,0 +1,59 @@
+# 🚀 从这里开始（学习项目入口）
+
+> 49 篇笔记 + 80 题 + 32 图 + 计划 + 速查单，**入口全在这页**。
+> 目标：成为推理框架领域专家（你自己的学习项目）。
+
+---
+
+## 1. 先看这三样（10 分钟建立全局）
+
+| 材料 | 看什么 |
+|---|---|
+| 📍 [LEARNING_ROADMAP.md](LEARNING_ROADMAP.md) | 材料总览 + 五阶段学习路径 + phase 进度 |
+| 🖼 图 28（[35-diagrams.md](35-diagrams.md) 全景） | 「我学到哪了、有什么」 |
+| 🖼 图 32（学习路径图） | 「按什么顺序学」 |
+
+## 2. 怎么学（铁律）
+
+> **没亲自读源码 + 没复述 = 没学。** 材料是辅助，不是替代。
+
+```
+读笔记（含配图）→ 打开源码对应行 → 关掉材料自己讲 1 分钟
+→ 对照速测卡检查 → 写进 07 复述记录区 → 更新状态
+```
+
+## 3. 五阶段路径（约 8-12 周）
+
+| 阶段 | 笔记 | 周期 | 阶段出口 |
+|---|---|---|---|
+| 一、入门（vLLM 主线） | 00-06 | 1-2 周 | 讲清 Q1-18 |
+| 二、核心算子（DeepSeek 栈） | 12-18 | 2-3 周 | 讲清 Q22-40 |
+| 三、Ascend 深潜 | 19-21, 36 | 1-2 周 | 讲清 Q41-46 |
+| 四、硬核（Mega MoE + MMA） | 22-32 | 3-4 周 | 讲清 Q47-61 |
+| 五、跨框架 | 37-52 | 2 周 | 讲清 Q62-80 |
+
+## 4. 每天怎么过（15 天计划）
+
+- [34-rehearsal-plan.md](34-rehearsal-plan.md) —— Day 1 有 90 分钟执行单
+- 每题流程：读 → 讲 → 对照 → 记录
+
+## 5. 面试冲刺三件套
+
+| 材料 | 时机 |
+|---|---|
+| [33-interview-flashcards.md](33-interview-flashcards.md)（80 题 Answer Key） | 复述后对照 |
+| [49-number-cheatsheet.md](49-number-cheatsheet.md)（关键数字） | 面试前夜/临场 |
+| [07-interview-prep.md](07-interview-prep.md)（80 题清单 + 双维度导航） | 选题 + 记录复述 |
+
+## 6. 四个框架速览（图 31）
+
+| 框架 | 一句话定位 | 核心笔记 |
+|---|---|---|
+| vLLM | GPU serving 引擎（PagedAttention + 连续批处理） | 00-06, 11 |
+| SGLang | GPU serving + RadixCache 前缀复用 | 37-45 |
+| llama.cpp | CPU-first + GGML 图 + 4-bit 量化 | 46-47 |
+| lmdeploy | 双引擎（TurboMind C++ / PyTorch）+ BlockTrie | 52 |
+
+---
+
+**开始方式**：打开 [LEARNING_ROADMAP.md](LEARNING_ROADMAP.md) → 图 32 选阶段 → 读该阶段第一篇笔记 → 对照源码 → 自己讲 → 记录。第一个 90 分钟从 Day 1（Q1-4）开始。
