@@ -905,13 +905,13 @@ stateDiagram-v2
 
 ---
 
-## 图 31：七框架 × 四维度总览（架构/前缀缓存/调度/量化）
+## 图 31：八框架 × 四维度总览（架构/前缀缓存/调度/量化）
 
 > 🖼 渲染图：![图 31](</slides/diagrams/fig31.png>)
 
 ```mermaid
 flowchart TB
-    subgraph 框架["七框架总览"]
+    subgraph 框架["八框架总览"]
         F1["vLLM"]
         F2["SGLang"]
         F3["llama.cpp"]
@@ -919,6 +919,7 @@ flowchart TB
         F5["TensorRT-LLM"]
         F6["mlx-lm"]
         F7["mlc-llm"]
+        F8["TGI"]
     end
 
     subgraph 前缀缓存["前缀缓存谱系"]
@@ -929,6 +930,7 @@ flowchart TB
         P5["（TRT-LLM: engine 内规划）"]
         P6["预分配 + offset<br>（mlx-lm: 统一内存）"]
         P7["（mlc-llm: TVM 编译）"]
+        P8["block 对齐 radix<br>（TGI: 源自 SGLang）"]
     end
 
     subgraph 调度["调度/引擎"]
@@ -939,6 +941,7 @@ flowchart TB
         S5["GenerationExecutor ABC<br>（TRT-LLM submit/await）"]
         S6["无（单机，MLX 懒执行）<br>（mlx-lm）"]
         S7["EngineAction 对象化<br>（mlc-llm: Step 分发）"]
+        S8["Rust router<br>（TGI: 多后端 Backend trait）"]
     end
 
     subgraph 量化["量化"]
@@ -949,6 +952,7 @@ flowchart TB
         Q5["（TRT-LLM: 引擎内 FP8/FP4）"]
         Q6["QuantizedKVCache<br>（mlx-lm: 64组 4-8bit）"]
         Q7["TVM 量化<br>（mlc-llm）"]
+        Q8["（TGI: 随后端）"]
     end
 
     F1 --> P1 & S1 & Q1
@@ -958,10 +962,11 @@ flowchart TB
     F5 --> P5 & S5 & Q5
     F6 --> P6 & S6 & Q6
     F7 --> P7 & S7 & Q7
+    F8 --> P8 & S8 & Q8
 ```
 
 > 读法：一个框架一行 —— 前缀缓存结构、调度方式、量化选择。
-> 这是七框架学习（notes/41,44,46-52,69,79,80）的一页收口。
+> 这是八框架学习（notes/41,44,46-52,69,79,80,81）的一页收口。
 
 ---
 

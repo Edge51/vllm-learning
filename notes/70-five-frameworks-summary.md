@@ -1,9 +1,9 @@
-# 七框架完整对照总结（架构 / 前缀缓存 / 调度 / 量化 / 引擎）
+# 八框架完整对照总结（架构 / 前缀缓存 / 调度 / 量化 / 引擎）
 
 > 定位：跨框架学习的**最终收口** —— 5 框架 × 5 维度一张表。
 > 面试价值：被问「这些框架你选哪个/差在哪」时的完整答案。
 > 对照基于：notes/41,44,46-52,69（全部源码核验）。
-> 🖼 配图：[图 31](35-diagrams.md)（七框架×四维度）、[图 27](35-diagrams.md)（Radix 树）、[图 13](35-diagrams.md)（PagedAttention）
+> 🖼 配图：[图 31](35-diagrams.md)（八框架×四维度）、[图 27](35-diagrams.md)（Radix 树）、[图 13](35-diagrams.md)（PagedAttention）
 
 ---
 
@@ -18,16 +18,16 @@ llama.cpp 求跑得动、lmdeploy 求双引擎灵活、TensorRT-LLM 求 NVIDIA �
 
 ## 1. 五框架 × 五维度总表
 
-| 维度 | vLLM | SGLang | llama.cpp | lmdeploy | TRT-LLM | mlx-lm | mlc-llm |
-|---|---|---|---|---|---|---|---|
-| **定位** | GPU serving | serving + 共享前缀 | CPU-first 本地 | 双引擎 serving | NVIDIA 官方 | Apple 统一内存 | TVM 编译系 |
-| **前缀缓存** | 块哈希（16-token） | token 级基数树 | 预分配池 + cell | 块级基数树 | engine 内规划 | 预分配 + offset | — |
-| **调度** | 无相位追平 | forward_mode | 无（用户组 batch） | PyTorch Scheduler | Executor ABC | 无（单机） | EngineAction |
-| **量化** | FP8 per-tensor/block | MXFP8 recipe | q4_0（4.5 bit） | TurboMind/PyTorch | 引擎内 FP8/FP4 | QuantizedKV（4-8bit） | TVM 量化 |
-| **引擎形态** | step 同步 | 事件循环 | 无引擎 | 双引擎 | submit/await | MLX 懒执行 | 动作对象 Step |
-| **执行模型** | 运行时解释 | 运行时解释 | 图执行 | 解释+C++ | 编译 engine | 统一内存 | **TVM 编译** |
-| **复杂度** | 中 | 高 | 低 | 中 | 高 | 低 | 高 |
-| **典型场景** | 高并发 serving | 共享 prompt | 本地/边缘 | 灵活部署 | NVIDIA 生态 | Apple 设备 | 跨硬件编译 |
+| 维度 | vLLM | SGLang | llama.cpp | lmdeploy | TRT-LLM | mlx-lm | mlc-llm | TGI |
+|---|---|---|---|---|---|---|---|---|
+| **定位** | GPU serving | serving+前缀 | CPU-first | 双引擎 | NVIDIA | Apple 统一内存 | TVM 编译 | HF Rust 服务 |
+| **前缀缓存** | 块哈希(16) | token 级树 | 预分配+cell | 块级树 | engine 内 | 预分配+offset | — | **block 对齐 radix** |
+| **调度** | 无相位 | forward_mode | 无 | PyTorch | Executor ABC | 无（单机） | EngineAction | Rust router |
+| **量化** | FP8 | MXFP8 | q4_0 | TurboMind | FP8/FP4 | QuantizedKV | TVM 量化 | — |
+| **引擎形态** | step 同步 | 事件循环 | 无引擎 | 双引擎 | submit/await | MLX 懒执行 | 动作对象 | **多后端 Backend trait** |
+| **执行模型** | 解释 | 解释 | 图执行 | 解释+C++ | 编译 engine | 统一内存 | TVM 编译 | **Rust 服务+后端** |
+| **复杂度** | 中 | 高 | 低 | 中 | 高 | 低 | 高 | 中 |
+| **典型场景** | 高并发 | 共享 prompt | 本地 | 灵活 | NVIDIA | Apple | 跨硬件 | HF 生态部署 |
 
 ---
 
@@ -75,12 +75,12 @@ llama.cpp 预分配池 ── 块哈希（vLLM）── 块树（lmdeploy）─�
 
 ---
 
-## 4. 🗣 费曼检查点（七框架收口）
+## 4. 🗣 费曼检查点（八框架收口）
 
-1. 七框架的定位一句话各是什么？
+1. 八框架的定位一句话各是什么？
 2. 前缀缓存谱系从粗到细怎么排？各自代价？
 3. 引擎形态四种（同步/事件/无/ABC）各自代表什么抽象哲学？
-4. 量化坐标怎么定位七框架？
+4. 量化坐标怎么定位八框架？
 5. 选型框架（「为什么用 X」）从哪三个维度答？
 6. 面试「你用过几个框架」怎么答才显得真懂？
 
