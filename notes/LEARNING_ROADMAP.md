@@ -36,7 +36,7 @@
 |---|---|---|
 | 主线 P0-P4 | [00-request-flow](00-request-flow.md)、[01-prefill-decode-basics](01-prefill-decode-basics.md)、[02-block-lifecycle](02-block-lifecycle.md)、[03-scheduler-knowledge-map](03-scheduler-knowledge-map.md)、[04-function-call](04-function-call.md)、[04-streaming-branches](04-streaming-branches.md)、[06-ascend-cann](06-ascend-cann.md) | 请求流/推理基础/PagedAttention/调度/function call/CANN |
 | 主线 P5 | [05-distributed-inference](05-distributed-inference.md) | 分布式推理（TP/PP/EP/PD） |
-| 面试 | [07-interview-prep](07-interview-prep.md)、[33-interview-flashcards](33-interview-flashcards.md)、[34-rehearsal-plan](34-rehearsal-plan.md)、[53-mock-interview](53-mock-interview.md)、[49-number-cheatsheet](49-number-cheatsheet.md)、[82-feynman-selfcheck](82-feynman-selfcheck.md)、[83-spaced-repetition](83-spaced-repetition.md)、[84-graduation-checklist](84-graduation-checklist.md) | **104 题 + 速测卡 + 计划 + 模拟面试 + 速查 + 315 自测 + 复习 + 验收** |
+| 面试 | [07-interview-prep](07-interview-prep.md)、[33-interview-flashcards](33-interview-flashcards.md)、[34-rehearsal-plan](34-rehearsal-plan.md)、[53-mock-interview](53-mock-interview.md)、[49-number-cheatsheet](49-number-cheatsheet.md)、[82-feynman-selfcheck](82-feynman-selfcheck.md)、[83-spaced-repetition](83-spaced-repetition.md)、[84-graduation-checklist](84-graduation-checklist.md) | **106 题 + 速测卡 + 计划 + 模拟面试 + 速查 + 315 自测 + 复习 + 验收** |
 | 早期补充 | [08-pd-separation](08-pd-separation.md)、[08-qwen-deepseek-interview-prep](08-qwen-deepseek-interview-prep.md)、[08-transformer-matrix-flow](08-transformer-matrix-flow.md)、[09-flash-attention](09-flash-attention.md)、[09-interview-prep-diagnosis](09-interview-prep-diagnosis.md)、[10-code-reading-skills](10-code-reading-skills.md)、[10-learning-session-qwen-deepseek](10-learning-session-qwen-deepseek.md)、[36-third_party-repos](36-third_party-repos.md) | PD 分离/Qwen-DeepSeek/Transformer/FlashAttention/读码方法/仓库导览 |
 | 工程 | [11-vllm-software-design](11-vllm-software-design.md) | 软件设计 |
 | **P8 DeepSeek 栈** | [12-flashmla-decode-path](12-flashmla-decode-path.md)、[13-deepselect-topk](13-deepselect-topk.md)、[14-sparse-mqa-logits](14-sparse-mqa-logits.md)、[15-deepep-ep-communication](15-deepep-ep-communication.md)、[16-grouped-gemm-moe](16-grouped-gemm-moe.md)、[17-deepjit-runtime](17-deepjit-runtime.md)、[18-tilekernels-multibackend](18-tilekernels-multibackend.md) | FlashMLA/DSA/DeepEP/DeepGEMM/DeepJIT/TileKernels |
@@ -132,7 +132,7 @@
 | 笔记间链接 | ✅ 0 破损 |
 | 图号引用（120 处） | ✅ 全有效 |
 | PNG 渲染（36 文件 = 35 正式 + fig18_2 变体） | ✅ 无异常 |
-| 计数（61 配图笔记 / 104 题 / 35 图） | ✅ 一致 |
+| 计数（61 配图笔记 / 106 题 / 35 图） | ✅ 一致 |
 
 ## 增量健康检查（第 195 轮）
 
@@ -252,7 +252,7 @@
 
 ### 材料 v1.0 定稿标记（2026-12-19，git tag: materials-v1.0）
 
-> **当前状态：材料面 100% 完成且自洽**（61 篇配图笔记 + 104 题 + 35 图 + 7 范本 + 15 天计划
+> **当前状态：材料面 100% 完成且自洽**（61 篇配图笔记 + 106 题 + 35 图 + 7 范本 + 15 天计划
 > + 14 学习包 + 学习示范 + 速查单 + 模拟面试）。
 > **唯一缺口：用户亲自复述**（铁律：没复述 = 没学）。
 > 后续轮次：材料维护/查缺补漏，或用户开始复述后转入核验模式。

@@ -1,6 +1,6 @@
-# Day 14b 学习包（自包含，130 分钟）
+# Day 14b 学习包（自包含，140 分钟）
 
-> 与 Day 1-14 同格式，覆盖**新增题 Q81-Q104**（TRT-LLM / 投机解码 / DeepInfer / vLLM spec_decode / mlx-lm / mlc-llm / TGI / sgl-kernel-npu / DeepEP-Ascend / SGLang-Omni）。
+> 与 Day 1-14 同格式，覆盖**新增题 Q81-Q106**（TRT-LLM / 投机解码 / DeepInfer / vLLM spec_decode / mlx-lm / mlc-llm / TGI / sgl-kernel-npu / DeepEP-Ascend / SGLang-Omni / deepseek-recipe）。
 > 这 10 题是「广度 + 系统视角」加分项 —— 面试官问「还了解什么」时的答案来源。
 
 ---
@@ -20,7 +20,8 @@
 | 90-100min | 讲 Q97-Q98 |
 | 100-110min | 讲 Q99-Q100 |
 | 110-120min | 讲 Q101-Q102 |
-| 120-130min | 讲 Q103-Q104 + 写进 notes/07 复述记录区 |
+| 120-130min | 讲 Q103-Q104 |
+| 130-140min | 讲 Q105-Q106 + 写进 notes/07 复述记录区 |
 
 ---
 
@@ -109,6 +110,12 @@ OpenAI 接口。
 **Q104 Omni vs SGLang**：Omni 编排多模型协作、SGLang 执行单模型；支持 TTS/音乐/语音
 指令/全双工/端侧 MLX；统一 `/v1/audio/*`。
 
+**Q105 deepseek-recipe**：请求/响应格式转换层 —— 多格式 → 统一 Conversation → prompt
+→ tokenize → 输出转回；调用方负责推理/工具/HTTP。`core/src/conversation.rs`。
+
+**Q106 接口层两职责**：格式翻译（recipe）vs 端点编排（Omni）；vLLM api_server 直接
+暴露 OpenAI 格式，recipe 让后端「只懂一种格式」也能服务多种 API。
+
 ---
 
 ## 🔍 必读源码位置
@@ -130,7 +137,7 @@ OpenAI 接口。
 
 ## 🚦 完成标准（新增 10 题）
 
-- [ ] 24 题都能各讲 1 分钟
+- [ ] 26 题都能各讲 1 分钟
 - [ ] Q81/Q82 能说出 TRT-LLM 的两个抽象（后端注册 + executor ABC）
 - [ ] Q85 能讲清拒绝采样为什么无损
 - [ ] Q87 能讲清 ZOS「处理上一步」的含义
@@ -138,4 +145,4 @@ OpenAI 接口。
 - [ ] Q90 能把 DeepInfer 组装的所有组件串起来
 - [ ] notes/07 复述记录区 新增记录
 
-> 这 24 题是「广度加分项」—— 不需要像 47-61 那样深，但每题要有 1 个行号/数字。
+> 这 26 题是「广度加分项」—— 不需要像 47-61 那样深，但每题要有 1 个行号/数字。
