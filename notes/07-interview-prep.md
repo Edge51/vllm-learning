@@ -38,7 +38,8 @@
 | 十五、投机解码实现 | 91-92 | notes/71+78 | ⬜⬜ |
 | 十六、mlx-lm | 93-94 | notes/79 | ⬜⬜ |
 | 十七、mlc-llm | 95-96 | notes/80 | ⬜⬜ |
-| **合计** | 1-96 | 64 份笔记 + 速测卡 notes/33 | **96 题待复述** |
+| 十八、TGI | 97-98 | notes/81 | ⬜⬜ |
+| **合计** | 1-98 | 65 份笔记 + 速测卡 notes/33 | **98 题待复述** |
 
 **建议顺序**（按材料依赖）：
 1. 先 1-8（vLLM 主线，最熟）→ 9-14（分布式）→ 15-18（工作相关）
@@ -217,6 +218,8 @@
 | 94 | 「内存模型决定设计」怎么理解？mlx-lm 为什么不需要 PagedAttention/RadixCache？ | notes/79 §4 | 未学 |
 | 95 | mlc-llm 的「编译系」定位是什么？EngineAction 抽象解决了什么？ | `cpp/serve/engine.h:55` + `engine_actions/action.h:32` / notes/80 | 未学 |
 | 96 | 四种引擎内核组织是什么？（函数化 vLLM / 事件 SGLang / 动作对象 mlc-llm / 异步 TRT-LLM） | notes/80 §4 | 未学 |
+| 97 | TGI 的 v3 后端 RadixTrie 和 SGLang 差在哪？（block 对齐 vs token 级）为什么？ | `backends/v3/src/radix.rs:217-280` / notes/81 | 未学 |
+| 98 | 八框架的「执行模型」各是什么？（解释/图/编译/统一内存/Rust 服务） | notes/70 §1 + notes/81 | 未学 |
 
 ---
 

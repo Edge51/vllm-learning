@@ -412,9 +412,17 @@ hidden 尺寸独立。notes/71 + notes/78 §4
 （mlc-llm EngineAction）/ 异步（TRT-LLM submit/await）；同构的引擎循环、四种表达哲学。
 notes/80 §4
 
+**97. TGI RadixTrie**：Rust v3 后端的 radix 前缀缓存（注释明说源自 SGLang），但
+**block 对齐**（block_size）+ 叶子按 recency 驱逐（`leaves: BTreeSet<(u64,NodeId)>`）；
+`find` 返回 NodeId 做 refcount++。`radix.rs:217-280` / notes/81
+
+**98. 八框架执行模型**：vLLM/SGLang=运行时解释 → llama.cpp=图执行 → TRT-LLM=编译
+engine → mlx-lm=统一内存 → mlc-llm=TVM 编译 → **TGI=Rust 服务 + 多后端**。
+notes/70 §1 + notes/81
+
 ---
 
-## 附图索引（96 题 → 30 图）
+## 附图索引（98 题 → 30 图）
 
 > 复述每题前先看对应图建立直觉；图在 `notes/35-diagrams.md` / `slides/diagrams/index.html`。
 
@@ -436,6 +444,7 @@ notes/80 §4
 | Q91→图2 · Q92→图28 |
 | Q93→图13 · Q94→图31 |
 | Q95→图31 · Q96→图31 |
+| Q97→图27+31 · Q98→图31 |
 
 
 ## 行号核验记录（第 101-102 轮）
