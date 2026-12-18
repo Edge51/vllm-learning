@@ -42,6 +42,8 @@
 5. **每题复述后对照 `notes/33-interview-flashcards.md`（Answer Key）检查漏点**
 6. **节奏参考 [`notes/34-rehearsal-plan.md`](34-rehearsal-plan.md)（15 天 × 78 题冲刺计划）**
 
+> 🎤 **全真演练**：面试前 1-2 天用 [53-mock-interview.md](53-mock-interview.md)（3 轮 × 5 题 + 评分卡）。
+
 ### 双维度导航（按难度 / 按岗位方向选子集）
 
 **按难度分级**（同一水平内由浅入深）：

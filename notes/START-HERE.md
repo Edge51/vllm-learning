@@ -43,6 +43,7 @@
 |---|---|
 | [33-interview-flashcards.md](33-interview-flashcards.md)（80 题 Answer Key） | 复述后对照 |
 | [49-number-cheatsheet.md](49-number-cheatsheet.md)（关键数字） | 面试前夜/临场 |
+| [53-mock-interview.md](53-mock-interview.md)（3 轮模拟面试 + 评分卡） | 面试前 1-2 天全真演练 |
 | [07-interview-prep.md](07-interview-prep.md)（80 题清单 + 双维度导航） | 选题 + 记录复述 |
 
 ## 6. 四个框架速览（图 31）
