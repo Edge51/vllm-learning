@@ -1,7 +1,12 @@
-# 深度自测卡（312 个费曼检查点）
+# 深度自测卡（315 个费曼检查点）
 
 > 用法：与速测卡（notes/33，考知识点）互补 —— 本卡考**理解**：能不看笔记把每问讲清 1 分钟
 > 才算真正学会该篇。按主题分组，题目来自各笔记的「🗣 费曼检查点」小节。
+
+## Qwen & DeepSeek 算子优化深度学习会话（10-learning-session-qwen-deepseek）
+- [ ] Qwen的Rotary Position Embedding相比绝对位置编码有什么优势？
+- [ ] DeepSeek的Grouped-Query Attention如何减少计算量？
+- [ ] 这些架构差异如何影响推理优化策略？
 
 ## FlashMLA decode 路径源码漫游（源码核验版）（12-flashmla-decode-path）
 - [ ] FlashMLA 对外暴露哪几个算子？稠密/稀疏、prefill/decode 怎么组合成 2×2？
