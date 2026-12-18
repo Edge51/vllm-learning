@@ -222,4 +222,4 @@ TMA-B ──专家权重+SF──► smem_b ────────────
 - [ ] dispatch warp 的完整实现（kernel 前半段，EP 环形交换细节）
 - [ ] `SM100_MMA_MXF8F6F4_2x1SM_SS` 的指令语义（MXF8/F6/F4 混合）
 - [ ] `sm90_fp8_fp4_mega_moe`（SM90 版）与 SM100 的差异
-- [ ] P7 面试复述（46 题 + 本轮内容）
+- [ ] P7 面试复述（90 题 + 本轮内容）

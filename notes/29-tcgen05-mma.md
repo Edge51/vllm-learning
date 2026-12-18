@@ -207,4 +207,4 @@ tcgen05_after_thread_sync()  { asm("tcgen05.fence::after_thread_sync;"); }    //
 - [ ] `tcgen05.alloc` / `tcgen05.relinquish_alloc_permit`（TMEM 分配原语）
 - [ ] `InstrDescriptorBlockScaled` 的确切位宽（a_sf_id/b_sf_id/n_dim 布局）
 - [ ] UTCCP（`SM100_UTCCP_128dp256bit_1cta`）的拷贝语义
-- [ ] P7 面试复述（46 题 + 笔记 12-28 的费曼检查点）
+- [ ] P7 面试复述（90 题 + 笔记 12-28 的费曼检查点）

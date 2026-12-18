@@ -211,4 +211,4 @@ if self.fak_descale_reciprocal.numel() != 1:
 - [ ] `npu_fused_infer_attention_score` 的算子语义（TND varlen ≤16 的来历）
 - [ ] `A3MLAAdapter`（A3 sink）的具体机制
 - [ ] `FlashMLAMetadataBuilder` 的 TND 布局细节（与图 5/图 46 的衔接）
-- [ ] P7 面试复述（46 题 + 笔记 12-32 的费曼检查点）
+- [ ] P7 面试复述（90 题 + 笔记 12-32 的费曼检查点）

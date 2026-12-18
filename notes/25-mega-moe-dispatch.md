@@ -244,4 +244,4 @@ comm::nvlink_barrier<...>(...);
 - [ ] `comm::grid_sync` / `nvlink_barrier` 的实现（comm/ 目录）
 - [ ] `SM100_MMA_MXF8F6F4_2x1SM_SS` 的 MXF8/F6/F4 混合指令语义
 - [ ] SM90 版 Mega MoE 的差异（无 2x1SM、不同 SF 处理）
-- [ ] P7 面试复述（46 题 + 笔记 12-25 的费曼检查点）
+- [ ] P7 面试复述（90 题 + 笔记 12-25 的费曼检查点）

@@ -168,4 +168,4 @@ if (sync_epilogue) grid_sync<...>(...);
 - [ ] `SM100_MMA_MXF8F6F4_2x1SM_SS` 的 MXF8/F6/F4 混合指令语义
 - [ ] SM90 版 Mega MoE 的差异（无 2x1SM、无对称内存？）
 - [ ] `symm_mem` 的 CUDA 底层机制（cudaMemPool / fabric 地址）
-- [ ] P7 面试复述（46 题 + 笔记 12-25 的费曼检查点）
+- [ ] P7 面试复述（90 题 + 笔记 12-25 的费曼检查点）

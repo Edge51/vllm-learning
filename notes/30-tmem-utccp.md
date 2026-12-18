@@ -170,4 +170,4 @@ Allocator().free(0, kNumTmemCols);                                      // :1381
 - [ ] `tcgen05.ld` / `tcgen05.st`（TMEM → 寄存器/全局的读取）—— epilogue 用
 - [ ] `tcgen05.fence::before/after_thread_sync` 的完整语义（cache 一致性）
 - [ ] SM120 的 MMA 差异（`sm120_gemm.cuh` 相关）
-- [ ] P7 面试复述（46 题 + 笔记 12-29 的费曼检查点）
+- [ ] P7 面试复述（90 题 + 笔记 12-29 的费曼检查点）

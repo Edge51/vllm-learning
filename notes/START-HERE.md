@@ -1,6 +1,6 @@
 # 🚀 从这里开始（学习项目入口）
 
-> 49 篇笔记 + 80 题 + 32 图 + 计划 + 速查单，**入口全在这页**。
+> 61 篇笔记 + 90 题 + 32 图 + 计划 + 速查单，**入口全在这页**。
 > 目标：成为推理框架领域专家（你自己的学习项目）。
 
 ---
@@ -54,10 +54,10 @@
 
 | 材料 | 时机 |
 |---|---|
-| [33-interview-flashcards.md](33-interview-flashcards.md)（80 题 Answer Key） | 复述后对照 |
+| [33-interview-flashcards.md](33-interview-flashcards.md)（90 题 Answer Key） | 复述后对照 |
 | [49-number-cheatsheet.md](49-number-cheatsheet.md)（关键数字） | 面试前夜/临场 |
 | [53-mock-interview.md](53-mock-interview.md)（3 轮模拟面试 + 评分卡） | 面试前 1-2 天全真演练 |
-| [07-interview-prep.md](07-interview-prep.md)（80 题清单 + 双维度导航） | 选题 + 记录复述 |
+| [07-interview-prep.md](07-interview-prep.md)（90 题清单 + 双维度导航） | 选题 + 记录复述 |
 
 ## 6. 五个框架速览（图 31）
 

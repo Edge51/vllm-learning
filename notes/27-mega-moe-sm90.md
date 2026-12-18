@@ -134,4 +134,4 @@ constexpr bool kTokensOnM = kRoutedFP8 and BLOCK_M == 128;
 - [ ] `MMA_64xNx32_F32E4M3E4M3` 的 PTX 汇编（wgmma.f32.16x16x32.f32.e4m3...）细节
 - [ ] `to_gmma_layout_type` / smem 描述符编码（sm90 的 GMMA descriptor）
 - [ ] 共享专家在 SM90 的 SS-WGMMA 路径（与路由专家的 register 路径拼接）
-- [ ] P7 面试复述（46 题 + 笔记 12-26 的费曼检查点）
+- [ ] P7 面试复述（90 题 + 笔记 12-26 的费曼检查点）

@@ -71,7 +71,7 @@
 
 | 材料 | 用途 |
 |---|---|
-| [33-interview-flashcards](33-interview-flashcards.md) | **61 题 Answer Key**（复述后对照检查） |
+| [33-interview-flashcards](33-interview-flashcards.md) | **90 题 Answer Key**（复述后对照检查） |
 | [34-rehearsal-plan](34-rehearsal-plan.md) | **15 天 × 74 题复述计划**（每天读什么讲什么） |
 | [35-diagrams](35-diagrams.md) | **30 张图**（PNG + Mermaid 源码；画廊在 `slides/diagrams/index.html`） |
 | 07 复述记录区 | 每题复述写这里（一句话回答 + 卡点） |
@@ -119,7 +119,7 @@
 | 学习轮次 | 100/256 |
 | 总提交 | 127 |
 | 配图技术笔记 | 49 篇 |
-| 面试题（含 Answer Key + 附图索引 + 双维度导航） | 80 题 |
+| 面试题（含 Answer Key + 附图索引 + 双维度导航） | 90 题 |
 | 图解（PNG + Mermaid 源码） | 32 张 |
 | 复述范本 | 7 篇 |
 | 复述计划（15 天 + Day 1 执行单） | 1 套 |

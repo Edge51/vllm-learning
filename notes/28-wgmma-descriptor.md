@@ -168,4 +168,4 @@ auto shared_a_desc = mma::sm90::make_smem_desc(
 - [ ] `SM100_MMA_MXF8F6F4_2x1SM_SS` 的 tcgen05 指令语义（utcmma 的 smem 描述符编码）
 - [ ] `cute::GmmaDescriptor` 的确切位宽布局 ✅ 已核（14+14+14+3+2 bit，见 §2）
 - [ ] `MMA::fma` 的 `ScaleOut::One/Zero` 语义（累加 vs 覆盖）
-- [ ] P7 面试复述（46 题 + 笔记 12-28 的费曼检查点）
+- [ ] P7 面试复述（90 题 + 笔记 12-28 的费曼检查点）

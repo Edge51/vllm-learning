@@ -128,4 +128,4 @@ wait_and_prefetch_next(s, ...):
 - [ ] SM120 的 MMA/存储差异（`sm120_gemm.cuh`、`sm120_epilogue.hpp`）
 - [ ] `tcgen05.st` 的完整用法（哪些场景写 TMEM 而不是靠 MMA/UTCCP）
 - [ ] `ATOM_M` / `STORE_BLOCK_M_L1/L2` 的推导（epilogue 分块粒度）
-- [ ] P7 面试复述（46 题 + 笔记 12-30 的费曼检查点）
+- [ ] P7 面试复述（90 题 + 笔记 12-30 的费曼检查点）
