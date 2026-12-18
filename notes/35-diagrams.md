@@ -170,6 +170,113 @@ flowchart TD
 
 ---
 
+## 图 8：DeepSelect 流式 TopK（阈值演进，对应 notes/13）
+
+```mermaid
+flowchart LR
+    subgraph 扫描["流式扫描（块按伪随机序）"]
+        B1["块 1 全部进候选<br>(T=-inf)"] --> B2["块 2: 只留 > T"]
+        B2 --> B3["候选 ≥ k+B2 → compact"]
+        B3 --> T["T = 第 k 大（单调上升）"]
+        T --> B4["块 3: 更少元素过阈值"]
+        B4 --> B5["候选增长越来越慢"]
+    end
+
+    T -.->|"阈值只升不降"| B4
+
+    subgraph compact["compact：两段式 radix-select"]
+        C1["distort: IEEE序→无符号整数序"] --> C2["MSB 直方图(256桶)"]
+        C2 --> C3["找 pivot 桶 → LSB 精化"]
+        C3 --> C4["eq_quota 处理并列"]
+    end
+    B3 --> C1
+    B5 --> C6["最终 radix-select → top-k"]
+```
+
+---
+
+## 图 9：DeepEP 推模式 vs Mega MoE 拉模式（对应 notes/15 vs 25）
+
+```mermaid
+flowchart LR
+    subgraph PUSH["DeepEP（推）"]
+        P1["notify warp 统计每 rank/专家 token 数"]
+        P1 --> P2["gin.put_value 通知对端"]
+        P2 --> P3["dispatch warp 写对端 recv 缓冲"]
+        P3 --> P4["对端读自己缓冲 → permute"]
+    end
+    subgraph PULL["Mega MoE（拉）"]
+        L1["计数打包广播 (1<<32)|count"]
+        L1 --> L2["rank 轮转 min-peeling 分配槽"]
+        L2 --> L3["TMA 从远端 input 拉到本地 L1 环槽"]
+        L3 --> L4["本地缓冲直接当 GEMM 输入（省 permute）"]
+    end
+
+    P4 -.->|"两段式：通信 + permute 分开"| X["取舍"]
+    L4 -.->|"一段式：拉取即 permute"| X
+```
+
+---
+
+## 图 10：64-bit 描述符位域（GMMA vs UMMA，对应 notes/28/30）
+
+```mermaid
+flowchart LR
+    subgraph SM90["GmmaDescriptor (SM90, 64-bit)"]
+        A1["start_address: 14bit<br>(smem地址>>4)"]
+        A2["layout_type: 2bit<br>(swizzle模式)"]
+        A3["LBO: 14bit<br>(原子内偏移)"]
+        A4["SBO: 14bit<br>(原子间步长)"]
+        A5["base_offset: 3bit"]
+        A1 --- A2 --- A3 --- A4 --- A5
+    end
+    subgraph SM100["UMMA::SmemDescriptor (SM100)"]
+        B1["start_address: 16bit"]
+        B2["layout_type: 8bit"]
+        B3["LBO / SBO: 各14bit"]
+        B4["version=1 + lbo_mode=0"]
+        B1 --- B2 --- B3 --- B4
+    end
+
+    subgraph Instr["InstrDescriptorBlockScaled (32-bit)"]
+        C1["a_format: 3bit (E4M3/E5M2/E2M3/E3M2/E2M1)"]
+        C2["m_dim: 5bit (M>>4)"]
+        C3["n_dim: 6bit (N>>3)"]
+        C4["a/b_sf_id: 各2bit (TMEM地址高2位)"]
+        C5["scale_format: 1bit + k_size: 1bit"]
+        C1 --- C2 --- C3 --- C4 --- C5
+    end
+```
+
+---
+
+## 图 11：CUDA → Ascend 概念映射（对应 notes/19-21）
+
+```mermaid
+flowchart LR
+    subgraph CUDA["NVIDIA（GPU）"]
+        A1["SM / warpgroup"]
+        A2["寄存器 / smem"]
+        A3["TMEM（SM100）"]
+        A4["CUDA stream / PDL"]
+        A5["FlashMLA / DeepGEMM"]
+    end
+    subgraph NPU["昇腾（NPU）"]
+        B1["AIC（cube）/ AIV（向量）核"]
+        B2["UB（统一缓冲）/ vreg"]
+        B3["L0C / 向量寄存器"]
+        B4["torch.npu stream / ACL graph"]
+        B5["ATB 扩展 / TileLang / CANN 算子"]
+    end
+    A1 <--> B1
+    A2 <--> B2
+    A3 <--> B3
+    A4 <--> B4
+    A5 <--> B5
+```
+
+---
+
 ## 使用建议
 
 1. 先看图建立**空间直觉**（数据从哪到哪、谁等谁）
