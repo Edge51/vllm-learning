@@ -3,62 +3,47 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DeepSeek-V4.1-Flash 算子数据流图 · SGLang</title>
-<style>
-  body { background:#0d1117; color:#e6edf3; font-family:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif; font-size:14px; margin:0; }
-  header { padding:18px 28px; border-bottom:1px solid #30363d; }
-  header h1 { font-size:19px; margin:0; }
-  header .sub { color:#8b949e; font-size:12.5px; margin-top:5px; }
-  .legend { display:flex; flex-wrap:wrap; gap:14px; margin-top:10px; font-size:11.5px; color:#8b949e; }
-  .legend .l { display:inline-flex; align-items:center; gap:6px; }
-  .sw { width:26px; height:16px; display:inline-block; border-radius:3px; opacity:.55; }
-  main { padding:16px 24px; }
-  section h2 { font-size:15px; color:#bc8cff; margin:14px 0 4px; }
-  section .cap { color:#8b949e; font-size:12px; margin-bottom:8px; }
-  .note { background:#161b22; border:1px solid #30363d; border-radius:8px; padding:10px 14px; margin-top:14px; font-size:12.5px; color:#8b949e; }
-  .note b { color:#e6edf3; }
-  .note code { background:#0d1117; padding:1px 5px; border-radius:4px; color:#bc8cff; font-size:11px; }
-  footer { padding:16px 28px 30px; color:#8b949e; font-size:12px; border-top:1px solid #30363d; }
-  .links a { color:#58a6ff; text-decoration:none; margin-right:14px; font-size:13px; }
-</style>
+<title>DeepSeek-V4.1-Flash 算子数据流 · SGLang</title>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <header>
-  <h1>DeepSeek-V4.1-Flash · 完整算子数据流图（SGLang）</h1>
-  <div class="sub">一个 token 从输入到输出的每一步具体算子 —— <b style="color:#58a6ff">梯形+缺口=矩阵乘 GEMM</b> · 圆角=Norm/点算子 · 六边形=RoPE · 平行四边形=量化 · 圆柱=KV cache · 菱形=topk · 双线=通信</div>
+  <h1>DeepSeek-V4.1-Flash · 算子数据流图（SGLang）</h1>
+  <div class="sub">一个 token 从 <code>input_ids</code> 到 <code>logits</code> 的每一步具体算子 —— 悬停节点看算子详情。</div>
   <div class="legend">
-    <span class="l"><span class="sw" style="background:#1f6feb"></span>GEMM</span>
-    <span class="l"><span class="sw" style="background:#238636"></span>Norm</span>
-    <span class="l"><span class="sw" style="background:#8957e5"></span>RoPE</span>
-    <span class="l"><span class="sw" style="background:#9e6a03"></span>量化</span>
-    <span class="l"><span class="sw" style="background:#a40e26"></span>topk</span>
-    <span class="l"><span class="sw" style="background:#0d5c63"></span>残差/合并</span>
-    <span class="l"><span class="sw" style="background:#6e40c9"></span>KV cache</span>
-    <span class="l"><span class="sw" style="background:#9a6700"></span>通信</span>
-    <span class="l"><span class="sw" style="background:#1a7f37"></span>注意力 kernel</span>
+    <span class="l"><i style="background:#eef2ff;border-color:#4338ca"></i>GEMM（梯形 + 顶部缺口）</span>
+    <span class="l"><i style="background:#f0f9ff;border-color:#0369a1"></i>注意力 kernel</span>
+    <span class="l"><i style="background:#ecfdf5;border-color:#047857"></i>Norm</span>
+    <span class="l"><i style="background:#f5f3ff;border-color:#6d28d9"></i>RoPE</span>
+    <span class="l"><i style="background:#fefce8;border-color:#a16207"></i>量化</span>
+    <span class="l"><i style="background:#fff1f2;border-color:#be123c"></i>topk</span>
+    <span class="l"><i style="background:#f0fdf4;border-color:#15803d"></i>残差 / 合并</span>
+    <span class="l"><i style="background:#faf5ff;border-color:#7c3aed"></i>KV cache</span>
+    <span class="l"><i style="background:#fff7ed;border-color:#c2410c"></i>通信</span>
+    <span class="l"><i style="background:#f0fdfa;border-color:#0f766e"></i>激活 / 点算子</span>
   </div>
 </header>
 
 <main>
   <section>
-    <h2>① 模型级流水线（重复 40 层）</h2>
-    <div class="cap">input_ids → Embed → （可选 Engram）→ hc_broadcast 展开 4 路 mHC 流 [1,n,4,5120] → 40 × DecoderLayer → hc_head / mhc_combine → norm → logits_processor</div>
-    <div id="model-graph"></div>
+    <h2>① 模型级流水线（DecoderLayer 重复 40 层）</h2>
+    <div class="cap">input_ids → embed_tokens →（可选 Engram）→ hc_broadcast 展开 4 路 mHC 流 [1,n,4,5120] → 40 × DecoderLayer → hc_head / mhc_combine → model.norm → logits_processor</div>
+    <div class="graph" id="model-graph"></div>
   </section>
 
   <section>
     <h2>② 单个 DecoderLayer 的完整算子数据流（×40）</h2>
-    <div class="cap">SGLang 用 <code>attn_boundary</code>/<code>ffn_boundary</code> 在子层前后各做一次 mHC pre/post；注意力是 <b>MQA + DSA</b>（DeepseekV41Compressor + DeepseekV41Indexer 显式两模块）；MoE 走 <code>deep_gemm</code> grouped GEMM + dual-stream / DeepEP / MegaMoE。</div>
-    <div id="layer-graph"></div>
+    <div class="cap">SGLang 用 <code>attn_boundary</code>/<code>ffn_boundary</code> 在子层前后各做一次 mHC pre/post；注意力是 <b>MQA + DSA</b>（<code>DeepseekV41Compressor</code> + <code>DeepseekV41Indexer</code> 显式两模块）；MoE 走 <code>deep_gemm</code> grouped GEMM + dual-stream / DeepEP / MegaMoE。</div>
+    <div class="graph" id="layer-graph"></div>
   </section>
 
   <div class="note">
-    <b>读法：</b>主链（列 0）是隐藏状态；列 1 是 KV 压缩/稀疏索引/缓存；列 2 是共享专家。SGLang 的 V4.1 路径里 <code>wqkv_a</code> 把 q_lora 与 kv_lora 的 A 投影融合成一次 GEMM；<code>q_norm</code> 与 fp8 量化融合；<code>wo_b</code> 延迟 all-reduce 以便与 mHC 融合。
+    <b>读法：</b>主链（左）是隐藏状态；中间是 KV 压缩 / 稀疏索引 / 缓存；右列是共享专家。V4.1 路径里 <code>wqkv_a</code> 把 q_lora 与 kv_lora 的 A 投影融合成一次 GEMM；<code>q_norm</code> 与 fp8 量化融合；<code>wo_b</code> 延迟 all-reduce 以便与 mHC 融合。
   </div>
 </main>
 
-<div class="links" style="padding:0 28px 6px">
-  <a href="index.html">← 返回总览</a>
+<div class="links">
+  <a href="index.html">← 返回入口</a>
   <a href="vllm.html">← vLLM 版</a>
   <a href="deepinfer.html">DeepInfer 版 →</a>
 </div>
@@ -95,36 +80,37 @@ const modelSpec = {
 
 const layerSpec = {
   title: "DecoderLayer 内部 · 全部具体算子（SGLang）",
-  subtitle: "列0 主链 · 列1 KV 压缩/稀疏索引/缓存 · 列2 共享专家",
+  subtitle: "主链 = 隐藏状态；中列 = KV 压缩 / 稀疏索引 / 缓存；右列 = 共享专家",
+  colTitles: ["主链（隐藏状态）", "KV 压缩 / 稀疏索引 / 缓存", "共享专家"],
   nodes: [
     { id:"x", label:"层输入 x", sub:"[1,n,4,5120]", shape:"io", layer:0, col:0 },
-    { id:"prep", label:"attn_boundary.prepare", sub:"hc_pre + input_layernorm（融合）", shape:"norm", layer:1, col:0 },
-    { id:"qkva", label:"wqkv_a", sub:"5120→1792（q_lora+KV A）", shape:"gemm", layer:2, col:0 },
-    { id:"qnorm", label:"q_norm（+fp8 cast）", sub:"fused RMSNorm·量化融合", shape:"norm", layer:3, col:0 },
+    { id:"prep", label:"attn_boundary.prepare", sub:"hc_pre + input_layernorm 融合", shape:"norm", layer:1, col:0 },
+    { id:"qkva", label:"wqkv_a", sub:"5120→1792（q_lora + KV A）", shape:"gemm", layer:2, col:0 },
+    { id:"qnorm", label:"q_norm（融合 fp8）", sub:"fused RMSNorm + 量化", shape:"norm", layer:3, col:0 },
     { id:"wqb", label:"wq_b", sub:"1280→32768 (64×512)", shape:"gemm", layer:4, col:0 },
     { id:"wkv", label:"wkv_b", sub:"kv_lora→512（MQA 1 头）", shape:"gemm", layer:5, col:0 },
-    { id:"qkrope", label:"fused qk_norm+RoPE", sub:"q_rope/k_rope · YARN", shape:"rope", layer:6, col:0 },
+    { id:"qkrope", label:"fused qk_norm + RoPE", sub:"q_rope / k_rope · YARN", shape:"rope", layer:6, col:0 },
     { id:"qquant", label:"q/k 量化（fp8）", sub:"e4m3 + ue8m0 sf", shape:"quant", layer:7, col:0 },
     { id:"attn", label:"attn_backend.forward", sub:"flash_mla MQA + attn_sink", shape:"attn", layer:9, col:0, w:250, tag:"多后端" },
     { id:"woa", label:"wo_a（G=8 分组）", sub:"[8,1024,4096] einsum", shape:"gemm", layer:10, col:0 },
-    { id:"wob", label:"wo_b（defer all-reduce）", sub:"8192→5120", shape:"gemm", layer:11, col:0 },
+    { id:"wob", label:"wo_b（defer AR）", sub:"8192→5120", shape:"gemm", layer:11, col:0 },
     { id:"attnfin", label:"attn_boundary.finish", sub:"hc_post（可融合下一 pre）", shape:"add", layer:12, col:0 },
     { id:"ffnprep", label:"ffn_boundary.prepare", sub:"hc_pre + post_attn_layernorm", shape:"norm", layer:13, col:0 },
     { id:"gate", label:"MoEGate", sub:"5120→384 · mega_gate_scope", shape:"gemm", layer:14, col:0 },
     { id:"softp", label:"sqrtsoftplus", sub:"打分", shape:"ops", layer:15, col:0 },
     { id:"topk", label:"topk 6/384", sub:"noaux_tc + bias", shape:"topk", layer:16, col:0 },
     { id:"disp", label:"token_dispatcher", sub:"standard / DeepEP / MegaMoE", shape:"comm", layer:17, col:0 },
-    { id:"exps", label:"experts（grouped GEMM）", sub:"gate_up 4608 · m_grouped_fp8_fp4", shape:"gemm", layer:18, col:0 },
+    { id:"exps", label:"experts（grouped GEMM）", sub:"gate_up · m_grouped_fp8_fp4", shape:"gemm", layer:18, col:0 },
     { id:"swiglu", label:"swiglu", sub:"Silu×Up", shape:"act", layer:19, col:0 },
     { id:"down", label:"experts down", sub:"2304→5120", shape:"gemm", layer:20, col:0 },
-    { id:"final", label:"combine + finalize", sub:"topk 加权 + shared bias + reduce", shape:"add", layer:21, col:0 },
+    { id:"final", label:"combine + finalize", sub:"topk 加权 + shared bias", shape:"add", layer:21, col:0 },
     { id:"ffnfin", label:"ffn_boundary.finish", sub:"hc_post + 残差", shape:"add", layer:22, col:0 },
     { id:"y", label:"层输出 y", sub:"[1,n,4,5120]", shape:"io", layer:23, col:0 },
-    // 列1：压缩/索引/缓存
+    // 中列：压缩 / 索引 / 缓存
     { id:"comp", label:"DeepseekV41Compressor", sub:"compress_ratio 1/2/4/128", shape:"ops", layer:5, col:1, tag:"DSA 压缩" },
     { id:"idx", label:"DeepseekV41Indexer", sub:"C4 / C128 · index_weights", shape:"topk", layer:6, col:1, tag:"DSA 索引" },
     { id:"kvstore", label:"KV cache 写", sub:"store_swa / 压缩 KV 写入", shape:"cache", layer:7, col:1 },
-    // 列2：共享专家
+    // 右列：共享专家
     { id:"sgu", label:"shared gate_up", sub:"5120→4608", shape:"gemm", layer:18, col:2 },
     { id:"ssw", label:"shared swiglu", sub:"Silu×Up", shape:"act", layer:19, col:2 },
     { id:"sdown", label:"shared down", sub:"2304→5120", shape:"gemm", layer:20, col:2 },
@@ -145,23 +131,23 @@ const layerSpec = {
     { from:"ffnprep", to:"gate", label:"x1_n [n,5120]" },
     { from:"gate", to:"softp", label:"scores [n,384]" },
     { from:"softp", to:"topk", label:"[n,384]" },
-    { from:"topk", to:"disp", label:"idx/w [n,6]", color:"#bc8cff", marker:"arr-purple" },
-    { from:"ffnprep", to:"disp", label:"x_fp8", color:"#3fb950", marker:"arr-green" },
+    { from:"topk", to:"disp", label:"idx/w [n,6]", tone:"kv" },
+    { from:"ffnprep", to:"disp", label:"x_fp8", tone:"expert" },
     { from:"disp", to:"exps", label:"[n·6,5120]" },
     { from:"exps", to:"swiglu", label:"[n·6,4608]" },
     { from:"swiglu", to:"down", label:"[n·6,2304]" },
     { from:"down", to:"final", label:"[n·6,5120]" },
-    { from:"ffnprep", to:"sgu", label:"[n,5120]", color:"#9a6700" },
+    { from:"ffnprep", to:"sgu", label:"[n,5120]", tone:"shared" },
     { from:"sgu", to:"ssw", label:"[n,4608]" },
     { from:"ssw", to:"sdown", label:"[n,2304]" },
-    { from:"sdown", to:"final", label:"shared [n,5120]", color:"#9a6700" },
+    { from:"sdown", to:"final", label:"shared [n,5120]", tone:"shared" },
     { from:"final", to:"ffnfin", label:"[n,5120]" },
     { from:"ffnfin", to:"y", label:"[1,n,4,5120]" },
-    { from:"qkva", to:"comp", label:"kv_lora", color:"#bc8cff", marker:"arr-purple" },
+    { from:"qkva", to:"comp", label:"kv_lora", tone:"kv" },
     { from:"comp", to:"kvstore", label:"压缩 KV" },
-    { from:"qnorm", to:"idx", label:"normed q_lora", color:"#bc8cff", marker:"arr-purple" },
-    { from:"idx", to:"attn", label:"index top-512", color:"#bc8cff", marker:"arr-purple" },
-    { from:"kvstore", to:"attn", label:"KV 读出" },
+    { from:"qnorm", to:"idx", label:"normed q_lora", tone:"kv" },
+    { from:"idx", to:"attn", label:"index top-512", tone:"kv" },
+    { from:"kvstore", to:"attn", label:"KV 读出", tone:"kv" },
   ],
 };
 

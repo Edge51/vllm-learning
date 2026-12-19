@@ -3,65 +3,49 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DeepSeek-V4.1-Flash 算子数据流图 · vLLM (+ Ascend NPU)</title>
-<style>
-  body { background:#0d1117; color:#e6edf3; font-family:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif; font-size:14px; margin:0; }
-  header { padding:18px 28px; border-bottom:1px solid #30363d; }
-  header h1 { font-size:19px; margin:0; }
-  header .sub { color:#8b949e; font-size:12.5px; margin-top:5px; }
-  .legend { display:flex; flex-wrap:wrap; gap:14px; margin-top:10px; font-size:11.5px; color:#8b949e; }
-  .legend .l { display:inline-flex; align-items:center; gap:6px; }
-  .sw { width:26px; height:16px; display:inline-block; border-radius:3px; opacity:.55; }
-  main { padding:16px 24px; }
-  section { margin-bottom: 8px; }
-  section h2 { font-size:15px; color:#58a6ff; margin:14px 0 4px; }
-  section .cap { color:#8b949e; font-size:12px; margin-bottom:8px; }
-  .note { background:#161b22; border:1px solid #30363d; border-radius:8px; padding:10px 14px; margin-top:14px; font-size:12.5px; color:#8b949e; }
-  .note b { color:#e6edf3; }
-  .note code { background:#0d1117; padding:1px 5px; border-radius:4px; color:#bc8cff; font-size:11px; }
-  footer { padding:16px 28px 30px; color:#8b949e; font-size:12px; border-top:1px solid #30363d; }
-  .links a { color:#58a6ff; text-decoration:none; margin-right:14px; font-size:13px; }
-</style>
+<title>DeepSeek-V4.1-Flash 算子数据流 · vLLM（+ Ascend NPU）</title>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <header>
-  <h1>DeepSeek-V4.1-Flash · 完整算子数据流图（vLLM + Ascend NPU）</h1>
-  <div class="sub">一个 token 从输入到输出的每一步具体算子 —— 形状图例：<b style="color:#58a6ff">梯形+缺口=矩阵乘 GEMM</b> · 圆角=Norm/点算子 · 六边形=RoPE · 平行四边形=量化 · 圆=softmax/残差加 · 菱形=topk · 圆柱=KV cache · 双线=通信</div>
+  <h1>DeepSeek-V4.1-Flash · 算子数据流图（vLLM + Ascend NPU）</h1>
+  <div class="sub">一个 token 从 <code>input_ids</code> 到 <code>logits</code> 的每一步具体算子 —— 每条边标着张量名与形状，悬停节点看算子详情。</div>
   <div class="legend">
-    <span class="l"><span class="sw" style="background:#1f6feb"></span>GEMM（矩阵乘）</span>
-    <span class="l"><span class="sw" style="background:#238636"></span>Norm</span>
-    <span class="l"><span class="sw" style="background:#8957e5"></span>RoPE</span>
-    <span class="l"><span class="sw" style="background:#9e6a03"></span>量化</span>
-    <span class="l"><span class="sw" style="background:#bf4b8a"></span>softmax</span>
-    <span class="l"><span class="sw" style="background:#a40e26"></span>topk</span>
-    <span class="l"><span class="sw" style="background:#0d5c63"></span>残差/合并</span>
-    <span class="l"><span class="sw" style="background:#6e40c9"></span>KV cache</span>
-    <span class="l"><span class="sw" style="background:#9a6700"></span>通信</span>
-    <span class="l"><span class="sw" style="background:#1a7f37"></span>注意力 kernel</span>
+    <span class="l"><i style="background:#eef2ff;border-color:#4338ca"></i>GEMM（梯形 + 顶部缺口）</span>
+    <span class="l"><i style="background:#f0f9ff;border-color:#0369a1"></i>注意力 kernel</span>
+    <span class="l"><i style="background:#ecfdf5;border-color:#047857"></i>Norm</span>
+    <span class="l"><i style="background:#f5f3ff;border-color:#6d28d9"></i>RoPE</span>
+    <span class="l"><i style="background:#fefce8;border-color:#a16207"></i>量化</span>
+    <span class="l"><i style="background:#fff1f2;border-color:#be123c"></i>topk</span>
+    <span class="l"><i style="background:#f0fdf4;border-color:#15803d"></i>残差 / 合并</span>
+    <span class="l"><i style="background:#faf5ff;border-color:#7c3aed"></i>KV cache</span>
+    <span class="l"><i style="background:#fff7ed;border-color:#c2410c"></i>通信</span>
+    <span class="l"><i style="background:#f0fdfa;border-color:#0f766e"></i>激活 / 点算子</span>
   </div>
 </header>
 
 <main>
-  <section id="model">
-    <h2>① 模型级流水线（重复 40 层）</h2>
-    <div class="cap">input_ids → 查表 → （可选 Engram 哈希注入）→ hc_expand 展开 4 路 mHC 流 → 40 × DecoderLayer（见 ②）→ hc_collapse 折回 → RMSNorm → LM head → logits</div>
-    <div id="model-graph"></div>
+  <section>
+    <h2>① 模型级流水线（DecoderLayer 重复 40 层）</h2>
+    <div class="cap">input_ids → Embed →（可选 Engram 哈希注入）→ hc_expand 展开 4 路 mHC 流 → 40 × DecoderLayer（见 ②）→ hc_collapse 折回 → output_norm → LM head → logits</div>
+    <div class="graph" id="model-graph"></div>
   </section>
 
-  <section id="layer">
+  <section>
     <h2>② 单个 DecoderLayer 的完整算子数据流（×40）</h2>
-    <div class="cap">主链垂直向下 = token 的隐藏状态之旅；右侧旁支 = KV 缓存 / 压缩 / 稀疏索引 / 共享专家。NPU 上注意力子层收敛为 <code>torch.ops.vllm.dsa_v41_forward</code>（CANN：npu_sparse_flash_mla / mixed_quant_sparse_flash_mla + npu_quant_lightning_indexer_v3 + kv_compress_epilog_v2）。</div>
-    <div id="layer-graph"></div>
+    <div class="cap">主链 = 隐藏状态；右侧两支 = KV 压缩 / 稀疏索引 / 缓存、共享专家。NPU 上注意力子层收敛为 <code>torch.ops.vllm.dsa_v41_forward</code>（CANN：<code>npu_sparse_flash_mla</code> / <code>mixed_quant_sparse_flash_mla</code> + <code>npu_quant_lightning_indexer_v3</code> + <code>kv_compress_epilog_v2</code>）。</div>
+    <div class="graph" id="layer-graph"></div>
   </section>
 
   <div class="note">
-    <b>读法：</b>每条边上标了张量名+形状，跟着主链走就是 token 的全部计算。GEMM（梯形）都标了矩阵维度；norm/rope/quant 是形状不变的逐点算子；右侧的 indexer 决定「这次只看哪些历史 KV」（top-512 稀疏），compressor 决定「KV 压缩多少倍」；MoE 的 dispatch 把 token 按路由结果发给 6 个专家所在的 rank。NPU 与 GPU 的差别只在 kernel 实现（CANN vs CUDA），图结构一致。
+    <b>读法：</b>跟着主链走就是 token 的全部计算。梯形（GEMM）都标了矩阵维度；norm / rope / quant 是形状不变的逐点算子；右侧 indexer 决定「这次只看哪些历史 KV」（top-512 稀疏），compressor 决定「KV 压缩多少倍」；MoE 的 dispatch 把 token 按路由结果发给 6 个专家所在的 rank。NPU 与 GPU 的差别只在 kernel 实现（CANN vs CUDA），图结构一致。
   </div>
 </main>
 
-<div class="links" style="padding:0 28px 6px">
-  <a href="index.html">← 返回总览</a>
+<div class="links">
+  <a href="index.html">← 返回入口</a>
   <a href="sglang.html">SGLang 版 →</a>
+  <a href="deepinfer.html">DeepInfer 版 →</a>
 </div>
 
 <footer>
@@ -70,7 +54,6 @@
 
 <script src="graph.js"></script>
 <script>
-// ========== ① 模型级流水线 ==========
 const modelSpec = {
   title: "模型级（语言模型主干）",
   subtitle: "input_ids[n] → … → logits[n, 129280]",
@@ -97,12 +80,11 @@ const modelSpec = {
   ],
 };
 
-// ========== ② 单层完整数据流 ==========
 const layerSpec = {
   title: "DecoderLayer 内部 · 全部具体算子（vLLM + Ascend）",
-  subtitle: "主链（列0）= 隐藏状态旅程；列1 = KV/压缩/稀疏索引；列2 = 共享专家",
+  subtitle: "主链 = 隐藏状态旅程；右侧 = KV 压缩 / 稀疏索引 / 缓存、共享专家",
+  colTitles: ["主链（隐藏状态）", "KV 压缩 / 稀疏索引 / 缓存", "共享专家"],
   nodes: [
-    // --- 主链：注意力 ---
     { id:"x", label:"层输入 x", sub:"[n,5120] bf16", shape:"io", layer:0, col:0 },
     { id:"hcpre", label:"hc_pre（mHC mix）", sub:"npu_hc_pre_v3", shape:"ops", layer:1, col:0 },
     { id:"attnnorm", label:"attn_norm", sub:"RMSNorm", shape:"norm", layer:2, col:0 },
@@ -110,14 +92,12 @@ const layerSpec = {
     { id:"qnorm", label:"q_norm", sub:"RMSNorm", shape:"norm", layer:4, col:0 },
     { id:"wqb", label:"wq_b", sub:"1280→32768 (64×512)", shape:"gemm", layer:5, col:0 },
     { id:"qrope", label:"RoPE(q)", sub:"YARN · qk_rope 64", shape:"rope", layer:6, col:0 },
-    { id:"qquant", label:"quant(q→fp8)", sub:"e8m0/e4m3 cast", shape:"quant", layer:7, col:0 },
-    { id:"attn", label:"FlashMLA 稀疏注意力", sub:"dsa_v41_forward (NPU)", shape:"attn", layer:9, col:0, w:250, tag:"NPU 收敛" },
+    { id:"qquant", label:"quant(q→fp8)", sub:"e8m0 / e4m3 cast", shape:"quant", layer:7, col:0 },
+    { id:"attn", label:"FlashMLA 稀疏注意力", sub:"dsa_v41_forward（NPU）", shape:"attn", layer:9, col:0, w:250, tag:"NPU 收敛" },
     { id:"invrope", label:"逆 RoPE", sub:"wo_a 前还原", shape:"rope", layer:10, col:0 },
     { id:"woa", label:"wo_a（分组）", sub:"8 组 × o_lora 1024", shape:"gemm", layer:11, col:0 },
     { id:"wob", label:"wo_b", sub:"8192→5120", shape:"gemm", layer:12, col:0 },
     { id:"add1", label:"+ 残差", sub:"hc_post mix", shape:"add", layer:13, col:0 },
-
-    // --- 主链：MoE ---
     { id:"postnorm", label:"post_attn_norm", sub:"RMSNorm", shape:"norm", layer:14, col:0 },
     { id:"gate", label:"gate（GateLinear）", sub:"5120→384", shape:"gemm", layer:15, col:0 },
     { id:"softp", label:"sqrtsoftplus", sub:"打分", shape:"ops", layer:16, col:0 },
@@ -130,35 +110,32 @@ const layerSpec = {
     { id:"add2", label:"+ shared", sub:"shared 作 bias", shape:"add", layer:23, col:0 },
     { id:"hcpost", label:"hc_post（mHC mix）", sub:"npu_hc_post", shape:"ops", layer:24, col:0 },
     { id:"y", label:"层输出 y", sub:"[n,5120]", shape:"io", layer:25, col:0 },
-
-    // --- 列1：KV / 压缩 / 索引 ---
+    // 列 1：KV / 压缩 / 索引
     { id:"kvnorm", label:"kv_norm", sub:"RMSNorm", shape:"norm", layer:4, col:1 },
     { id:"krope", label:"RoPE(k)", sub:"k_rope 64 维", shape:"rope", layer:5, col:1 },
     { id:"comp", label:"compressor（KV 压缩）", sub:"softmax 门控池化 · 逐层 ratio", shape:"ops", layer:6, col:1, tag:"CA" },
-    { id:"idx", label:"indexer（稀疏索引）", sub:"top-512 候选 · npu_quant_lightning_indexer_v3", shape:"topk", layer:7, col:1, tag:"DSA" },
-    { id:"kvstore", label:"KV 写 cache", sub:"FP4/MXFP8 · scatter", shape:"cache", layer:8, col:1 },
-
-    // --- 列2：共享专家 ---
-    { id:"sgu", label:"shared gate_up", sub:"5120→2304×2", shape:"gemm", layer:19, col:2 },
+    { id:"idx", label:"indexer（稀疏索引）", sub:"top-512 · lightning_indexer_v3", shape:"topk", layer:7, col:1, tag:"DSA" },
+    { id:"kvstore", label:"KV 写 cache", sub:"FP4 / MXFP8 · scatter", shape:"cache", layer:8, col:1 },
+    // 列 2：共享专家
+    { id:"sgu", label:"shared gate_up", sub:"5120→4608", shape:"gemm", layer:19, col:2 },
     { id:"ssw", label:"shared swiglu", sub:"Silu×Up", shape:"act", layer:20, col:2 },
     { id:"sdown", label:"shared down", sub:"2304→5120", shape:"gemm", layer:21, col:2 },
   ],
   edges: [
-    // 主链
     { from:"x", to:"hcpre", label:"[n,5120]" },
     { from:"hcpre", to:"attnnorm", label:"x_norm" },
     { from:"attnnorm", to:"qkva", label:"[n,5120]" },
     { from:"qkva", to:"qnorm", label:"q_a [n,1280]" },
-    { from:"qkva", to:"kvnorm", label:"kv_a [n,512]" },
+    { from:"qkva", to:"kvnorm", label:"kv_a [n,512]", tone:"kv" },
     { from:"qnorm", to:"wqb", label:"[n,1280]" },
     { from:"wqb", to:"qrope", label:"q [n,64,512]" },
     { from:"qrope", to:"qquant", label:"q_rope" },
     { from:"kvnorm", to:"krope", label:"[n,512]" },
     { from:"krope", to:"comp", label:"k_rope" },
     { from:"comp", to:"kvstore", label:"压缩 KV" },
-    { from:"kvstore", to:"attn", label:"ca_cache 读出" },
-    { from:"qnorm", to:"idx", label:"q_lora 量化复用", color:"#bc8cff", marker:"arr-purple" },
-    { from:"idx", to:"attn", label:"kv_ca_index [n,512]", color:"#bc8cff", marker:"arr-purple" },
+    { from:"kvstore", to:"attn", label:"ca_cache 读出", tone:"kv" },
+    { from:"qnorm", to:"idx", label:"q_lora 量化复用", tone:"kv" },
+    { from:"idx", to:"attn", label:"kv_ca_index [n,512]", tone:"kv" },
     { from:"qquant", to:"attn", label:"q_fp8 + attn_sink" },
     { from:"attn", to:"invrope", label:"ctx [n,64,512] fp8" },
     { from:"invrope", to:"woa", label:"[n,64,512]" },
@@ -168,16 +145,16 @@ const layerSpec = {
     { from:"postnorm", to:"gate", label:"[n,5120]" },
     { from:"gate", to:"softp", label:"scores [n,384]" },
     { from:"softp", to:"topk", label:"[n,384]" },
-    { from:"topk", to:"dispatch", label:"idx/w [n,6]", color:"#bc8cff", marker:"arr-purple" },
-    { from:"postnorm", to:"dispatch", label:"x_fp8", color:"#3fb950", marker:"arr-green" },
+    { from:"topk", to:"dispatch", label:"idx/w [n,6]", tone:"kv" },
+    { from:"postnorm", to:"dispatch", label:"x_fp8", tone:"expert" },
     { from:"dispatch", to:"gu", label:"[n·6,5120]" },
     { from:"gu", to:"swiglu", label:"[n·6,4608]" },
     { from:"swiglu", to:"down", label:"[n·6,2304]" },
     { from:"down", to:"combine", label:"[n·6,5120]" },
-    { from:"postnorm", to:"sgu", label:"[n,5120]", color:"#9a6700", marker:"arr" },
+    { from:"postnorm", to:"sgu", label:"[n,5120]", tone:"shared" },
     { from:"sgu", to:"ssw", label:"[n,4608]" },
     { from:"ssw", to:"sdown", label:"[n,2304]" },
-    { from:"sdown", to:"combine", label:"shared [n,5120]", color:"#9a6700", marker:"arr" },
+    { from:"sdown", to:"combine", label:"shared [n,5120]", tone:"shared" },
     { from:"combine", to:"add2", label:"routed [n,5120]" },
     { from:"add2", to:"hcpost", label:"[n,5120]" },
     { from:"hcpost", to:"y", label:"[n,5120]" },

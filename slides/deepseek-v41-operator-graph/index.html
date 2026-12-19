@@ -4,49 +4,68 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DeepSeek-V4.1-Flash 算子数据流图 · 入口</title>
+<link rel="stylesheet" href="theme.css">
 <style>
-  body { background:#0d1117; color:#e6edf3; font-family:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif; display:flex; min-height:100vh; align-items:center; justify-content:center; margin:0; }
-  .wrap { max-width:1080px; padding:40px 28px; }
-  h1 { font-size:26px; margin:0 0 6px; }
-  .sub { color:#8b949e; font-size:13px; margin-bottom:26px; }
-  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; }
-  @media (max-width:900px) { .grid { grid-template-columns:1fr; } }
-  .card { display:block; text-decoration:none; background:#161b22; border:1px solid #30363d; border-radius:12px; padding:18px; transition:border-color .15s, transform .15s; }
-  .card:hover { border-color:#58a6ff; transform:translateY(-2px); }
-  .card .name { font-size:17px; font-weight:700; color:#e6edf3; }
-  .card .tag { font-size:11px; margin-top:4px; display:inline-block; padding:1px 8px; border-radius:10px; }
-  .card .desc { font-size:12.5px; color:#8b949e; margin-top:10px; line-height:1.6; }
-  .card.vllm .name { color:#58a6ff; } .card.vllm .tag { background:#58a6ff22; color:#58a6ff; }
-  .card.sglang .name { color:#bc8cff; } .card.sglang .tag { background:#bc8cff22; color:#bc8cff; }
-  .card.deepinfer .name { color:#39c5cf; } .card.deepinfer .tag { background:#39c5cf22; color:#39c5cf; }
-  .hint { margin-top:22px; color:#8b949e; font-size:12px; line-height:1.8; }
-  .hint code { background:#161b22; padding:1px 5px; border-radius:4px; color:#bc8cff; }
-  .hint a { color:#58a6ff; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 30px 24px 30px; }
+  .wrap h1 { text-align: center; font-size: 24px; margin: 0; color: #111827; }
+  .wrap .sub { text-align: center; color: var(--dim); font-size: 13px; margin: 10px auto 0; max-width: 960px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 26px; }
+  @media (max-width: 900px) { .cards { grid-template-columns: 1fr; } }
+  .card { display: block; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; transition: border-color .15s, transform .15s, box-shadow .15s; }
+  .card:hover { border-color: #93c5fd; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(37, 99, 235, .10); }
+  .card .name { font-size: 17px; font-weight: 700; }
+  .card .tag { display: inline-block; font-size: 11px; margin-top: 6px; padding: 2px 9px; border-radius: 10px; font-weight: 600; }
+  .card .desc { font-size: 12.5px; color: var(--dim); margin-top: 10px; line-height: 1.7; }
+  .card code { background: #f1f3f5; padding: 1px 4px; border-radius: 4px; color: #6d28d9; font-size: 11px; }
+  .card.vllm .name { color: #1d4ed8; } .card.vllm .tag { background: #eff6ff; color: #1d4ed8; }
+  .card.sglang .name { color: #6d28d9; } .card.sglang .tag { background: #f5f3ff; color: #6d28d9; }
+  .card.deepinfer .name { color: #0e7490; } .card.deepinfer .tag { background: #ecfeff; color: #0e7490; }
+  .hint { margin-top: 18px; color: var(--dim); font-size: 12px; line-height: 1.9; text-align: center; }
+  .hint code { background: #f1f3f5; padding: 1px 5px; border-radius: 4px; color: #6d28d9; font-size: 11px; }
+  .diffs { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-top: 24px; }
+  .diffs h2 { font-size: 15px; margin: 0 0 10px; color: #111827; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>DeepSeek-V4.1-Flash · 算子数据流图</h1>
-  <div class="sub">一个 token 从 input_ids 到 logits 的每一步具体算子 —— 每个框架一个页面。形状约定：<b style="color:#58a6ff">梯形+缺口 = 矩阵乘 GEMM</b> · 圆角 = Norm · 六边形 = RoPE · 平行四边形 = 量化 · 圆柱 = KV cache · 菱形 = topk · 双线 = 通信</div>
-  <div class="grid">
+  <div class="sub">一个 token 从 <code>input_ids</code> 到 <code>logits</code> 的每一步具体算子，每个框架一页。几何约定：<b style="color:#4338ca">上宽下窄梯形 + 顶部 V 形缺口 = 矩阵乘 GEMM</b> · 圆角 = Norm · 六边形 = RoPE · 平行四边形 = 量化 · 圆柱 = KV cache · 菱形 = topk · 双线 = 通信</div>
+
+  <div class="cards">
     <a class="card vllm" href="vllm.html">
-      <div class="name">vLLM (+ Ascend NPU)</div>
-      <div class="tag">token 全旅程 · 每层 29 节点</div>
-      <div class="desc">NPU 上注意力子层收敛为 <code>dsa_v41_forward</code>（CANN：npu_sparse_flash_mla / mixed_quant_sparse_flash_mla）。主链 + KV 压缩/稀疏索引 + 共享专家三列展开。</div>
+      <div class="name">vLLM（+ Ascend NPU）</div>
+      <div class="tag">token 全旅程 · 层内 29 算子</div>
+      <div class="desc">NPU 上注意力子层收敛为 <code>dsa_v41_forward</code>（CANN：<code>npu_sparse_flash_mla</code> / <code>mixed_quant_sparse_flash_mla</code>）。主链 + KV 压缩/稀疏索引/缓存 + 共享专家三列展开。</div>
     </a>
     <a class="card sglang" href="sglang.html">
       <div class="name">SGLang</div>
-      <div class="tag">MQA + DSA · 每层 25 节点</div>
-      <div class="desc">attn_boundary / ffn_boundary 抽象；DeepseekV41Compressor + DeepseekV41Indexer 显式两模块；多后端（flashinfer/deepgemm/NPU）。</div>
+      <div class="tag">MQA + DSA · 层内 25 算子</div>
+      <div class="desc">attn_boundary / ffn_boundary 抽象；<code>DeepseekV41Compressor</code> + <code>DeepseekV41Indexer</code> 显式两模块；多后端（flashinfer / deepgemm / NPU）。</div>
     </a>
     <a class="card deepinfer" href="deepinfer.html">
       <div class="name">DeepInfer</div>
-      <div class="tag">YOCO + SWA/CA · 每层 26 节点</div>
-      <div class="desc">YOCO 跨层共享、SWA/CA/ICA 三缓存、v41f 融合 kernel、DSpark/DFlash 草稿网络（层 37-39 抽特征）。</div>
+      <div class="tag">YOCO + SWA/CA · 层内 26 算子</div>
+      <div class="desc">YOCO 跨层共享、SWA / CA / ICA 三缓存、v41f 融合 kernel、DSpark / DFlash 草稿网络（层 37-39 抽特征）。</div>
     </a>
   </div>
+
+  <div class="diffs">
+    <h2>三框架算子级差异速查</h2>
+    <table class="diff">
+      <tr><th>环节</th><th>vLLM（+ Ascend）</th><th>SGLang</th><th>DeepInfer</th></tr>
+      <tr><td>MHC 实现</td><td><code>npu_hc_pre_v3 / npu_hc_post</code>（NPU）/ mhc_pre_delayed_tilelang</td><td>hc_boundary + <code>hc_attn_fn / hc_ffn_fn</code> 跨层，3D 张量</td><td><code>deep_gemm.mega_mhc</code> 融合 post+pre+norm+cast</td></tr>
+      <tr><td>QKV 投影</td><td>fused_wqa_wkv（q_lora 1280 + kv_lora 512）</td><td>wqkv_a（融合）</td><td><code>q_a_kv_swa_proj</code> 5120→1792（含 SWA）</td></tr>
+      <tr><td>KV 压缩 / 稀疏</td><td>compressor + indexer → <code>dsa_v41_forward</code></td><td>DeepseekV41Compressor + DeepseekV41Indexer</td><td>Compressor + index_attn（top-512，候选块）</td></tr>
+      <tr><td>注意力 kernel</td><td><code>npu_sparse_flash_mla</code> / <code>mixed_quant_sparse_flash_mla</code>（A5）</td><td>flash_mla（flashinfer / deepgemm / npu 后端）</td><td><code>flash_mla_sparse_fwd</code> / <code>flash_mla_with_kvcache</code></td></tr>
+      <tr><td>输出投影</td><td>wo_a（8 组 × 1024）+ wo_b</td><td>wo_a（G=8）+ wo_b（defer_all_reduce）</td><td><code>fp8_einsum</code> Wv + out_proj / <code>v41f_wv_o_proj</code></td></tr>
+      <tr><td>MoE gate</td><td>GateLinear + fused_topk_bias（sqrtsoftplus）</td><td>MoEGate（mega_gate_forward_scope）</td><td><code>bf16_mega_gate</code>（EPLB 映射）</td></tr>
+      <tr><td>MoE 通信</td><td>a2a / DeepEP / EPLB</td><td>token_dispatcher（standard / DeepEP / MegaMoE）</td><td>DeepEP（异步流重叠）</td></tr>
+      <tr><td>MoE GEMM</td><td>AITER GMM1/GMM2（NPU）；triton / CUTLASS / DeepGEMM / TRTLLM / 原生 MegaMoE</td><td>deep_gemm m_grouped_fp8_fp4（dual-stream / MegaMoE）</td><td><code>m_grouped_fp8_fp4_gemm_nt_contiguous</code></td></tr>
+      <tr><td>投机解码</td><td>MTP / DSpark（nextn）</td><td>DSpark Static/Compact（prefill tail + nextn）</td><td>DFlash 3 层 + markov 校正 + confidence head</td></tr>
+    </table>
+  </div>
+
   <div class="hint">
-    <a href="overview.html">→ 打开三框架对照总览（文字版，含层内子图与差异速查表）</a><br>
     源码：<code>third_party/vllm/vllm/models/deepseek_v41/nvidia/model.py</code> · <code>third_party/sglang/python/sglang/srt/models/deepseek_v4.py</code> · <code>third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/</code>
   </div>
 </div>
