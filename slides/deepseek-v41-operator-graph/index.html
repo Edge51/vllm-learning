@@ -3,474 +3,52 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DeepSeek-V4.1-Flash 算子计算图（vLLM / SGLang / DeepInfer 三框架对照）</title>
+<title>DeepSeek-V4.1-Flash 算子数据流图 · 入口</title>
 <style>
-  :root {
-    --bg: #0d1117; --panel: #161b22; --panel2: #1c2129; --line: #30363d;
-    --text: #e6edf3; --dim: #8b949e; --accent: #58a6ff; --green: #3fb950;
-    --yellow: #d29922; --red: #f85149; --purple: #bc8cff; --cyan: #39c5cf;
-    --orange: #db6d28;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: var(--bg); color: var(--text); font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; font-size: 14px; line-height: 1.55; }
-  header { padding: 22px 28px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 50; }
-  header h1 { font-size: 20px; font-weight: 700; }
-  header .sub { color: var(--dim); font-size: 13px; margin-top: 4px; }
-  .legend { display: flex; gap: 16px; margin-top: 10px; font-size: 12px; color: var(--dim); flex-wrap: wrap; }
-  .legend span { display: inline-flex; align-items: center; gap: 5px; }
-  .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
-  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; font-size: 11px; color: var(--dim); }
-
-  .cfg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 16px 28px; }
-  .cfg-card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-  .cfg-card .k { font-size: 11px; color: var(--dim); }
-  .cfg-card .v { font-size: 15px; font-weight: 600; margin-top: 2px; }
-  .cfg-card .v small { font-weight: 400; color: var(--dim); font-size: 11px; }
-
-  .cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; padding: 0 18px 40px; }
-  @media (max-width: 1200px) { .cols { grid-template-columns: 1fr; } }
-  .col { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  .col-head { padding: 10px 14px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
-  .col-head .tag { font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 10px; }
-  .col-head.vllm { background: linear-gradient(90deg, rgba(88,166,255,.14), transparent); }
-  .col-head.sglang { background: linear-gradient(90deg, rgba(188,140,255,.14), transparent); }
-  .col-head.deepinfer { background: linear-gradient(90deg, rgba(57,197,207,.14), transparent); }
-  .col-body { padding: 12px; }
-
-  .pipe { position: relative; display: flex; flex-direction: column; align-items: stretch; }
-  .node { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 4px 0; cursor: pointer; transition: border-color .15s, transform .15s; position: relative; }
-  .node:hover { border-color: var(--accent); transform: translateX(2px); }
-  .node .n-name { font-weight: 600; font-size: 13px; }
-  .node .n-sub { font-size: 11px; color: var(--dim); margin-top: 2px; font-family: "SF Mono", Consolas, monospace; }
-  .node .n-shape { font-size: 10.5px; color: var(--cyan); margin-top: 2px; font-family: "SF Mono", Consolas, monospace; }
-  .node.prefill { border-left: 3px solid var(--green); }
-  .node.decode { border-left: 3px solid var(--yellow); }
-  .node.both { border-left: 3px solid var(--accent); }
-  .node.kv { border-left: 3px solid var(--purple); }
-  .node.merge { border-left: 3px solid var(--red); }
-  .node.npu { border-left: 3px solid var(--orange); background: linear-gradient(135deg, rgba(219,109,40,.08), transparent); }
-  .node.loop { border-style: dashed; }
-  .node .badge { position: absolute; right: 8px; top: 6px; font-size: 10px; padding: 0 6px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); color: var(--dim); }
-  .node .x40 { background: var(--accent); color: #0d1117; border: none; font-weight: 700; }
-
-  .arrow { text-align: center; font-size: 13px; color: var(--dim); line-height: 1; padding: 1px 0; }
-  .arrow .data { font-size: 10px; color: var(--dim); display: block; font-family: "SF Mono", Consolas, monospace; }
-
-  /* layer subgraph */
-  .layer-detail { display: none; background: #10151c; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0 10px; padding: 10px; }
-  .layer-detail.open { display: block; }
-  .sub-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; }
-  .sub-group { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: #131922; flex: 1 1 180px; min-width: 170px; }
-  .sub-group .sg-title { font-size: 11px; font-weight: 700; color: var(--dim); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
-  .sg-node { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; margin: 3px 0; font-size: 12px; cursor: pointer; }
-  .sg-node:hover { border-color: var(--accent); }
-  .sg-node .sg-name { font-weight: 600; }
-  .sg-node .sg-k { font-size: 10px; color: var(--dim); font-family: "SF Mono", Consolas, monospace; }
-  .sg-arrow { text-align: center; color: var(--dim); font-size: 12px; padding: 1px 0; }
-
-  /* tooltip */
-  .tip { position: fixed; display: none; max-width: 400px; background: #0b0f14; border: 1px solid var(--accent); border-radius: 8px; padding: 10px 12px; z-index: 200; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.5); pointer-events: none; }
-  .tip .t-title { font-weight: 700; font-size: 13px; color: var(--accent); margin-bottom: 4px; }
-  .tip .t-row { margin: 2px 0; }
-  .tip .t-row b { color: var(--green); }
-  .tip .t-src { color: var(--purple); font-family: "SF Mono", Consolas, monospace; font-size: 11px; margin-top: 4px; word-break: break-all; }
-
-  .diff-card { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: #131922; }
-  .diff-card h4 { font-size: 12px; margin-bottom: 6px; color: var(--yellow); }
-  .diff-card ul { list-style: none; }
-  .diff-card li { font-size: 12px; margin: 4px 0; padding-left: 14px; position: relative; color: var(--text); }
-  .diff-card li::before { content: "▸"; position: absolute; left: 0; color: var(--accent); }
-  .diff-card li b { color: var(--green); }
-
-  .note { padding: 8px 28px 2px; color: var(--dim); font-size: 12px; }
-  .note code { background: var(--panel); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
-  footer { padding: 18px 28px 30px; color: var(--dim); font-size: 12px; border-top: 1px solid var(--line); }
-  .hint { color: var(--accent); }
+  body { background:#0d1117; color:#e6edf3; font-family:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif; display:flex; min-height:100vh; align-items:center; justify-content:center; margin:0; }
+  .wrap { max-width:1080px; padding:40px 28px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .sub { color:#8b949e; font-size:13px; margin-bottom:26px; }
+  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; }
+  @media (max-width:900px) { .grid { grid-template-columns:1fr; } }
+  .card { display:block; text-decoration:none; background:#161b22; border:1px solid #30363d; border-radius:12px; padding:18px; transition:border-color .15s, transform .15s; }
+  .card:hover { border-color:#58a6ff; transform:translateY(-2px); }
+  .card .name { font-size:17px; font-weight:700; color:#e6edf3; }
+  .card .tag { font-size:11px; margin-top:4px; display:inline-block; padding:1px 8px; border-radius:10px; }
+  .card .desc { font-size:12.5px; color:#8b949e; margin-top:10px; line-height:1.6; }
+  .card.vllm .name { color:#58a6ff; } .card.vllm .tag { background:#58a6ff22; color:#58a6ff; }
+  .card.sglang .name { color:#bc8cff; } .card.sglang .tag { background:#bc8cff22; color:#bc8cff; }
+  .card.deepinfer .name { color:#39c5cf; } .card.deepinfer .tag { background:#39c5cf22; color:#39c5cf; }
+  .hint { margin-top:22px; color:#8b949e; font-size:12px; line-height:1.8; }
+  .hint code { background:#161b22; padding:1px 5px; border-radius:4px; color:#bc8cff; }
+  .hint a { color:#58a6ff; }
 </style>
 </head>
 <body>
-
-<header>
-  <h1>DeepSeek-V4.1-Flash · 完整算子计算图</h1>
-  <div class="sub">三个推理框架各自如何把 token 从输入算到输出 —— vLLM(+Ascend NPU) / SGLang / DeepInfer。数据流：绿色=prefill，黄色=decode，紫色=KV 缓存读写，红色=融合/收口算子，橙色=NPU 收敛算子。</div>
-  <div class="legend">
-    <span><i class="dot" style="background:var(--green)"></i>prefill 路径</span>
-    <span><i class="dot" style="background:var(--yellow)"></i>decode 路径</span>
-    <span><i class="dot" style="background:var(--purple)"></i>KV 缓存 / 压缩 / 稀疏索引</span>
-    <span><i class="dot" style="background:var(--red)"></i>融合算子（收口）</span>
-    <span><i class="dot" style="background:var(--orange)"></i>NPU 收敛大算子</span>
-    <span><i class="dot" style="background:var(--accent)"></i>可展开：40 层循环内部</span>
-    <button id="toggleAll" style="margin-left:auto;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;">展开全部层内子图</button>
+<div class="wrap">
+  <h1>DeepSeek-V4.1-Flash · 算子数据流图</h1>
+  <div class="sub">一个 token 从 input_ids 到 logits 的每一步具体算子 —— 每个框架一个页面。形状约定：<b style="color:#58a6ff">梯形+缺口 = 矩阵乘 GEMM</b> · 圆角 = Norm · 六边形 = RoPE · 平行四边形 = 量化 · 圆柱 = KV cache · 菱形 = topk · 双线 = 通信</div>
+  <div class="grid">
+    <a class="card vllm" href="vllm.html">
+      <div class="name">vLLM (+ Ascend NPU)</div>
+      <div class="tag">token 全旅程 · 每层 29 节点</div>
+      <div class="desc">NPU 上注意力子层收敛为 <code>dsa_v41_forward</code>（CANN：npu_sparse_flash_mla / mixed_quant_sparse_flash_mla）。主链 + KV 压缩/稀疏索引 + 共享专家三列展开。</div>
+    </a>
+    <a class="card sglang" href="sglang.html">
+      <div class="name">SGLang</div>
+      <div class="tag">MQA + DSA · 每层 25 节点</div>
+      <div class="desc">attn_boundary / ffn_boundary 抽象；DeepseekV41Compressor + DeepseekV41Indexer 显式两模块；多后端（flashinfer/deepgemm/NPU）。</div>
+    </a>
+    <a class="card deepinfer" href="deepinfer.html">
+      <div class="name">DeepInfer</div>
+      <div class="tag">YOCO + SWA/CA · 每层 26 节点</div>
+      <div class="desc">YOCO 跨层共享、SWA/CA/ICA 三缓存、v41f 融合 kernel、DSpark/DFlash 草稿网络（层 37-39 抽特征）。</div>
+    </a>
   </div>
-</header>
-
-<div class="cfg-grid">
-  <div class="cfg-card"><div class="k">模型规模</div><div class="v">552B <small>总参数</small></div></div>
-  <div class="cfg-card"><div class="k">结构</div><div class="v">Causal Encoder-Decoder <small>多模态 MoE</small></div></div>
-  <div class="cfg-card"><div class="k">激活 / token</div><div class="v">prefill 8B · decode 16B</div></div>
-  <div class="cfg-card"><div class="k">上下文</div><div class="v">1M <small>tokens</small></div></div>
-  <div class="cfg-card"><div class="k">Decoder 层</div><div class="v">40</div></div>
-  <div class="cfg-card"><div class="k">Hidden</div><div class="v">5120 <small>hc_mult = 4</small></div></div>
-  <div class="cfg-card"><div class="k">Attention</div><div class="v">MQA <small>64 头 × 512 / KV 1 头</small></div></div>
-  <div class="cfg-card"><div class="k">MoE</div><div class="v">384 experts · topk 6 <small>+ 1 shared</small></div></div>
-  <div class="cfg-card"><div class="k">Vocab</div><div class="v">129,280</div></div>
-  <div class="cfg-card"><div class="k">KV 量化</div><div class="v">SWA MXFP8 · 主 KV FP4 · 索引 FP4</div></div>
-  <div class="cfg-card"><div class="k">投机解码</div><div class="v">DSpark <small>nextn 3 层 · block 5</small></div></div>
-</div>
-
-<div class="note">⚠️ 三框架跑的是同一个模型（<code>deepseek-ai/DeepSeek-V4.1-Flash-1017-w4a8</code>），所以骨架一致；差别在<b>算子实现/融合粒度</b>（vLLM 在 NPU 上把注意力收敛成一个大算子，DeepInfer 做 YOCO+SWA+DFlash，SGLang 走 MQA+DSA+多后端）。悬停任何节点看算子详情与源码位置；点「DecoderLayer × 40」展开层内完整子图。</div>
-
-<div class="cols" id="cols"></div>
-
-<div style="padding:0 18px 30px">
-  <h2 style="font-size:16px;margin:14px 10px 10px">三框架算子级差异速查</h2>
-  <div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px">
-  <table style="width:100%;border-collapse:collapse;font-size:12.5px">
-    <tr style="background:var(--panel2);text-align:left">
-      <th style="padding:8px 10px;border-bottom:1px solid var(--line)">环节</th>
-      <th style="padding:8px 10px;border-bottom:1px solid var(--line)">vLLM (+ Ascend)</th>
-      <th style="padding:8px 10px;border-bottom:1px solid var(--line)">SGLang</th>
-      <th style="padding:8px 10px;border-bottom:1px solid var(--line)">DeepInfer</th>
-    </tr>
-    <tr><td style="padding:7px 10px;border-bottom:1px solid var(--line)">MHC 实现</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)"><code>npu_hc_pre_v3/npu_hc_post</code>（NPU）/ mhc_pre_delayed_tilelang</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">hc_boundary + <code>hc_attn_fn/hc_ffn_fn</code> 跨层，3D 张量</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)"><code>deep_gemm.mega_mhc</code> 融合 post+pre+norm+cast</td></tr>
-    <tr><td style="padding:7px 10px;border-bottom:1px solid var(--line)">QKV 投影</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">fused_wqa_wkv（q_lora 1280 + kv_lora 512）</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">wqkv_a（融合）</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)"><code>q_a_kv_swa_proj</code> 5120→1792（含 SWA）</td></tr>
-    <tr><td style="padding:7px 10px;border-bottom:1px solid var(--line)">KV 压缩 / 稀疏</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">compressor + indexer → <code>dsa_v41_forward</code></td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">DeepseekV41Compressor + DeepseekV41Indexer</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">Compressor + index_attn（top-512，候选块）</td></tr>
-    <tr><td style="padding:7px 10px;border-bottom:1px solid var(--line)">注意力 kernel</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)"><code>npu_sparse_flash_mla</code> / <code>mixed_quant_sparse_flash_mla</code>（A5）</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">flash_mla（flashinfer/deepgemm/npu 后端）</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)"><code>flash_mla_sparse_fwd</code> / <code>flash_mla_with_kvcache</code></td></tr>
-    <tr><td style="padding:7px 10px;border-bottom:1px solid var(--line)">输出投影</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">wo_a（8 组×1024）+ wo_b</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">wo_a（G=8）+ wo_b（defer_all_reduce）</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)"><code>fp8_einsum</code> Wv + out_proj / <code>v41f_wv_o_proj</code></td></tr>
-    <tr><td style="padding:7px 10px;border-bottom:1px solid var(--line)">MoE gate</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">GateLinear + fused_topk_bias（sqrtsoftplus）</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">MoEGate（mega_gate_forward_scope）</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)"><code>bf16_mega_gate</code>（EPLB 映射）</td></tr>
-    <tr><td style="padding:7px 10px;border-bottom:1px solid var(--line)">MoE 通信</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">a2a / DeepEP / EPLB</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">token_dispatcher（standard/DeepEP/MegaMoE）</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">DeepEP（异步流重叠）</td></tr>
-    <tr><td style="padding:7px 10px;border-bottom:1px solid var(--line)">MoE GEMM</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">AITER GMM1/GMM2（NPU）；triton/CUTLASS/DeepGEMM/TRTLLM/原生 MegaMoE</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)">deep_gemm m_grouped_fp8_fp4（dual-stream/MegaMoE）</td>
-      <td style="padding:7px 10px;border-bottom:1px solid var(--line)"><code>m_grouped_fp8_fp4_gemm_nt_contiguous</code></td></tr>
-    <tr><td style="padding:7px 10px">投机解码</td>
-      <td style="padding:7px 10px">MTP / DSpark（nextn）</td>
-      <td style="padding:7px 10px">DSpark Static/Compact（prefill tail + nextn）</td>
-      <td style="padding:7px 10px">DFlash 3 层 + markov 校正 + confidence head</td></tr>
-  </table>
+  <div class="hint">
+    <a href="overview.html">→ 打开三框架对照总览（文字版，含层内子图与差异速查表）</a><br>
+    源码：<code>third_party/vllm/vllm/models/deepseek_v41/nvidia/model.py</code> · <code>third_party/sglang/python/sglang/srt/models/deepseek_v4.py</code> · <code>third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/</code>
   </div>
 </div>
-
-<footer>
-  <p><b>阅读方式</b>：每列从上到下是「一个 token 的完整旅程」—— <span class="hint">input_ids → Embed → hc_expand（展开 4 路 mHC 流）→ 40 × DecoderLayer（mHC pre → 注意力（MLA+MQA + KV 压缩 + 稀疏索引 + FlashMLA）→ mHC → MoE（gate→dispatch→grouped GEMM→combine）→ mHC post）→ hc_collapse → norm → LM head → logits</span>。DSpark 投机解码从主模型第 37-39 层抽取中间特征，另跑 3 层小型 draft 网络。</p>
-  <p style="margin-top:6px">源码依据：<code>third_party/vllm/vllm/models/deepseek_v41/nvidia/model.py</code> · <code>third_party/sglang/python/sglang/srt/models/deepseek_v4.py</code> · <code>third_party/DeepInfer/deepinfer/model_executor/models/{deepseek.py, v4_modules/}</code> · vllm-ascend NPU 补丁（<code>dsa_v41_forward</code> / CANN kernels）。生成于学习项目第 258 轮。</p>
-</footer>
-
-<div class="tip" id="tip"></div>
-
-<script>
-// ============ 模型公共骨架（三框架一致） ============
-const MODEL_OPS = [
-  { id:"input", name:"input_ids", cls:"both", shape:"[n] int32", sub:"token 序列", k:"Sampler 输入" },
-  { id:"embed", name:"Embed（查表）", cls:"prefill", shape:"[n, 5120] bf16", sub:"VocabParallelEmbedding · vocab=129280", k:"Embedding 矩阵查表（gemm 特例）" },
-  { id:"engram", name:"Engram 注入（可选）", cls:"both", shape:"[n, 5120]", sub:"哈希 tokenizer 干预 · 仅特定层", k:"compress tokenizer 主干" },
-  { id:"hcexp", name:"hc_expand（MHC 展开）", cls:"both", shape:"[1, n, 4, 5120] fp32 混合系数", sub:"hidden → hc_mult=4 路流", k:"triton/tilelang expand" },
-  { id:"loop", name:"DecoderLayer × 40", cls:"both", shape:"每层 [1, n, 4, 5120]", sub:"点开看层内算子序列", k:"40 层循环，层间无数据依赖（可流水/重排）", x40:true },
-  { id:"hccollapse", name:"hc_collapse（MHC 收口）", cls:"merge", shape:"[n, 5120] bf16", sub:"4 路流折回单路", k:"hc_collapse_triton / mhc_post" },
-  { id:"outnorm", name:"output_norm", cls:"both", shape:"[n, 5120]", sub:"RMSNorm", k:"RMSNorm" },
-  { id:"lmhead", name:"LM head", cls:"merge", shape:"[n, 129280] fp32", sub:"hidden × lm_head.weight", k:"bf16_gemm_nt → logits" },
-];
-
-// ============ vLLM(+Ascend) ============
-const VLLM_LAYER_ATTN = [
-  { name:"mHC pre（attn）", k:"npu_hc_pre_v3 / mhc_pre_delayed_tilelang · 融合 post+pre+RMSNorm+fp8 cast", in:"[1,n,4,5120]", out:"[n,5120] + mix 系数", src:"deepseek_v41/nvidia/model.py:546-620" },
-  { name:"fused_wqa_wkv（QKV A 投影）", k:"MergedColumnParallelLinear · q_lora 1280 + kv_lora 512", in:"[n,5120]", out:"q_lora[1280] + kv_lora[512]", src:"nvidia/model.py (attn module)" },
-  { name:"q_norm + kv_norm", k:"RMSNorm（q 侧 + kv 侧各一）", in:"q_lora, kv_lora", out:"normed q_lora / kv_lora", src:"deepseek_v41/nvidia/model.py" },
-  { name:"wq_b", k:"ColumnParallelLinear 1280→32768（64 头 × 512）", in:"q_lora[n,1280]", out:"q[64,512]", src:"nvidia/model.py" },
-  { name:"RoPE + 量化 + KV 写（fused）", k:"YARN rope(q/k) + FP4/MXFP8 cast + 写 KV cache", in:"q, k_lora + positions", out:"q_rope / k_rope · KV→cache", src:"nvidia/model.py kv store" },
-  { name:"compressor（KV 压缩）", k:"softmax 门控池化压缩 · compress_ratios 逐层 [0,0,2×18,1×19,0]", in:"kv_lora", out:"压缩 KV → ca_cache（FP4）", src:"nvidia/model.py compressor" },
-  { name:"indexer（稀疏索引 top-512）", k:"npu_quant_lightning_indexer_v3（NPU）· top-512 候选块", in:"index_q + 压缩 K", out:"kv_ca_index[n,512]", src:"vllm-ascend CANN kernels" },
-  { name:"FlashMLA 稀疏注意力", k:"flash_mla_with_kvcache（decode）/ sparse prefill · MQA 64×512 × 1×512 + attn_sink", in:"q + 索引 KV", out:"context[n,64,512]", src:"vendor/FlashMLA" },
-  { name:"逆 RoPE + wo_a", k:"分组低秩：8 组 × o_lora 1024（o_groups=8）", in:"context", out:"[n,8,1024]", src:"nvidia/model.py wo_a" },
-  { name:"wo_b（输出投影）", k:"RowParallelLinear 8192→5120", in:"[n,8,1024]", out:"attn_out[n,5120]", src:"nvidia/model.py" },
-  { name:"mHC post（attn）", k:"npu_hc_post / mhc_post_tilelang · 残差 + mix", in:"attn_out + trunk", out:"[1,n,4,5120]", src:"nvidia/model.py" },
-];
-
-const VLLM_LAYER_MOE = [
-  { name:"mHC pre（ffn）+ post_attn_norm", k:"融合 kernel", in:"[1,n,4,5120]", out:"[n,5120]", src:"nvidia/model.py" },
-  { name:"GateLinear → fused_topk_bias", k:"sqrtsoftplus 打分 · noaux_tc topk · 哈希/视觉 bias · topk 6/384", in:"[n,5120]", out:"topk_idx/w [n,6]", src:"nvidia/model.py moe" },
-  { name:"dispatch（EP 分发）", k:"all-to-all（a2a）/ DeepEP / EPLB 物理映射", in:"[n,5120] + topk", out:"按 expert 重排 [n·6,…]", src:"nvidia/model.py" },
-  { name:"grouped GEMM（gate_up + swiglu + down）", k:"AITER GMM1/GMM2（NPU）· triton/CUTLASS/DeepGEMM/TRTLLM（GPU）· FP8×FP4", in:"[n·6,5120]", out:"[n·6,4608]→swiglu→[n·6,2304]→[n·6,5120]", src:"nvidia/model.py FusedMoEFactory / MegaMoE" },
-  { name:"shared expert（1 个）", k:"独立 MLP 复制到每 rank", in:"[n,5120]", out:"[n,5120]", src:"nvidia/model.py" },
-  { name:"combine（加权合并）", k:"topk 权重合并 + shared 作 bias", in:"routed + shared", out:"[n,5120]", src:"nvidia/model.py" },
-  { name:"mHC post（ffn）", k:"残差 + mix", in:"[1,n,4,5120]", out:"[1,n,4,5120]", src:"nvidia/model.py" },
-];
-
-// ============ SGLang ============
-const SGLANG_LAYER_ATTN = [
-  { name:"attn_boundary.prepare（mHC pre + input_layernorm）", k:"hc_pre 融合 RMSNorm（deep_gemm tf32_hc_prenorm_gemm / mhc）", in:"[1,n,4,5120]", out:"[n,5120] + mix", src:"deepseek_v4.py:3841-3900 / mhc" },
-  { name:"wqkv_a（融合 QKV A）", k:"q_lora 1280 + kv_lora · fuse_wqa_wkv", in:"[n,5120]", out:"q_lora + kv_lora", src:"deepseek_v4.py:2345-2360" },
-  { name:"q_norm（融合 RMSNorm+fp8）→ wq_b", k:"_fused_rmsnorm_fp8_quant + wq_b · 1280→32768（64×512）", in:"q_lora", out:"q[64,512] fp8", src:"deepseek_v4.py:2393-2405" },
-  { name:"wkv_b（KV 潜变量）", k:"kv_lora → kv[512] 单头（MQA，1 kv head）", in:"kv_lora", out:"kv[512]", src:"deepseek_v4.py:2407" },
-  { name:"fused qk_norm + RoPE", k:"q_rope / k_rope / k_nope · YARN", in:"q, kv, positions", out:"rope 化的 q/k", src:"deepseek_v4.py:2460+ _compute_kv_bf16" },
-  { name:"compressor（V4.1 压缩器）", k:"DeepseekV41Compressor · compress_ratio 1/2/4/128 · 逐层", in:"kv", out:"压缩 KV + pre_rope_kv", src:"deepseek_v4.py:1572-1585" },
-  { name:"indexer（C4/C128）", k:"DeepseekV41Indexer · index_weights 复用 wq_b 量化", in:"normed q_lora", out:"index top-512", src:"deepseek_v4.py:1557-1579" },
-  { name:"attn_backend.forward（FlashMLA）", k:"flash_mla MQA + attn_sink · flashinfer/deepgemm/npu 后端", in:"q + 索引 KV", out:"context[n,64,512]", src:"deepseek_v4.py:2910-2940" },
-  { name:"wo_a（G=8 分组）", k:"wo_a weight [8,1024,4096] · o_lora_rank 1024", in:"context", out:"[n,8,1024]", src:"deepseek_v4.py:1100-1180" },
-  { name:"wo_b（defer_all_reduce）", k:"RowParallelLinear · 延迟 all-reduce 与 mHC 融合", in:"[n,8,1024]", out:"attn_out[n,5120]", src:"deepseek_v4.py:1181-1200" },
-  { name:"attn_boundary.finish（mHC post）", k:"hc_post · 与下子层 hc_pre 融合（fused_mhc_post_pre）", in:"attn_out + trunk", out:"[1,n,4,5120]", src:"deepseek_v4.py:3900-3910" },
-];
-
-const SGLANG_LAYER_MOE = [
-  { name:"ffn_boundary.prepare（mHC pre + post_attn_layernorm）", k:"fused kernel", in:"[1,n,4,5120]", out:"[n,5120]", src:"deepseek_v4.py:3905" },
-  { name:"gate（MoEGate）", k:"mega_gate_forward_scope · sqrtsoftplus + topk6/384", in:"[n,5120]", out:"topk_idx/w [n,6]", src:"deepseek_v2.py:850 / v4:4795" },
-  { name:"dispatch（a2a / DeepEP / MegaMoE）", k:"token_dispatcher · EP all-to-all", in:"[n,5120] + topk", out:"per-expert 缓冲", src:"deepseek_v2.py:1204-1340" },
-  { name:"experts（grouped GEMM + swiglu）", k:"deep_gemm m_grouped_fp8_fp4_gemm_nt_contiguous · gate_up 4608 → swiglu → down", in:"[n·6,5120]", out:"[n·6,5120]", src:"deepseek_v2.py:439-671" },
-  { name:"shared expert（可跳过）", k:"skip_shared_experts 由 transport 决定", in:"[n,5120]", out:"[n,5120]", src:"deepseek_v4.py:3910-3920" },
-  { name:"combine + finalize", k:"topk 加权 + shared bias + reduce", in:"routed + shared", out:"[n,5120]", src:"deepseek_v2.py _finalize_normal_output" },
-  { name:"ffn_boundary.finish（mHC post）", k:"hc_post", in:"[1,n,4,5120]", out:"[1,n,4,5120]", src:"deepseek_v4.py" },
-];
-
-// ============ DeepInfer ============
-const DEEPINFER_LAYER_ATTN = [
-  { name:"HC-expand + mega_mhc（attn post+pre+norm+cast）", k:"deep_gemm.mega_mhc 一次完成 · trunk[1,n,4,5120]", in:"hidden[n,5120]", out:"layer_in + (x_fp8, sf) + x_bf16", src:"v4_modules/hc.py:263-291" },
-  { name:"current_hidden_proj（仅 kv/index source 层）", k:"kv score[512] + latent[512] (+index_w[32]) · C1 层 bf16 / C2 层 fp32", in:"hidden_bf16", out:"projected kv", src:"v4_modules/attn.py:515-541" },
-  { name:"q_a_kv_swa_proj", k:"5120→1792 → split q_a[1280] + kv_swa[512]", in:"[n,5120]", out:"q_a + kv_swa", src:"v4_modules/attn.py:425-431" },
-  { name:"kv_swa norm+rope+cast+store", k:"fused_norm_rope_cast_store_kvcache · window 128 · MXFP8", in:"kv_swa", out:"swa_cache", src:"v4_modules/attn.py:433-485" },
-  { name:"q_a_norm → q_b_proj（含 indexer Q）", k:"q_a_norm → q_b[64,512] + index_q_b[32,128] · 1280→36864", in:"q_a", out:"q_b + index_q_b", src:"v4_modules/attn.py:487-497" },
-  { name:"KV 压缩 + 写主 cache（Compressor C2/C1）", k:"Gate score + latent → compress_and_update_state · FP4 ca_cache · pre_rope_kv", in:"projected kv", out:"ca_cache（FP4/MXFP8）", src:"v4_modules/compress.py:86-195" },
-  { name:"index-K proj + 写", k:"KProject(pre_rope_kv→[128]) + norm + rope + cast → ica_cache（FP4）", in:"pre_rope_kv", out:"ica_cache", src:"v4_modules/index_attn.py:130-159" },
-  { name:"MQA logits + topk（DSA 稀疏）", k:"fp8_fp4_mqa_logits / sparse_mqa_logits（DeepGEMM）→ deep_select topk 512", in:"q_fp4 + k_fp4 + weights", out:"kv_ca_index[n,512]", src:"v4_modules/index_attn.py:296-373" },
-  { name:"load_paged_kv_cache + kv_index_cat", k:"ca_cache/swa_cache → 连续 buffer · prefill 拼 SWA+main 索引", in:"caches", out:"连续 kv + 总索引", src:"v4_modules/attn.py:921-938" },
-  { name:"attention（FlashMLA 稀疏）", k:"flash_mla_sparse_fwd（prefill）/ flash_mla_with_kvcache（decode）/ 融合 norm+rope+attn", in:"q_b + kv + 索引", out:"context[n,64,512] fp8", src:"layers/attention_backend.py:25-139" },
-  { name:"fp8_einsum（Wv）+ out_proj", k:"Wv[8,1024,4096] 分组 einsum → wv[n,8,1024] → out_proj 8192→5120 · decode 走 v41f_wv_o_proj", in:"context", out:"attn_out[n,5120]", src:"v4_modules/attn.py:201-240 / v41f_projections.py:93-105" },
-];
-
-const DEEPINFER_LAYER_MOE = [
-  { name:"mega_mhc（ffn post+pre+norm+cast）", k:"deep_gemm.mega_mhc", in:"attn_out + trunk", out:"ffn_in + (fp8,sf) + bf16", src:"v4_modules/hc.py:263" },
-  { name:"gate（bf16_mega_gate）", k:"sqrtsoftplus + noaux_tc topk + EPLB 映射 + load bias · 6/384", in:"[n,5120]", out:"topk_idx/w [n,6]", src:"v4_modules/mlp.py:365-403" },
-  { name:"dispatch（DeepEP 异步）", k:"ep_buffer.dispatch · 通信流与计算流重叠", in:"x_fp8 + topk", out:"per-expert 缓冲", src:"v4_modules/mlp.py:463-491" },
-  { name:"grouped GEMM（FP8×FP4）", k:"deep_gemm.m_grouped_fp8_fp4_gemm_nt_contiguous · gate_up 4608 → swiglu + per-token cast → down", in:"[n·6,5120]", out:"[n·6,5120]", src:"v4_modules/mlp.py:408-461" },
-  { name:"shared expert（1 个）", k:"shared_gate_up → swiglu → shared_down", in:"[n,5120]", out:"[n,5120]", src:"v4_modules/mlp.py:514-526" },
-  { name:"combine（DeepEP + shared bias）", k:"routed 加权 + shared 作 bias", in:"routed + shared", out:"[n,5120]", src:"v4_modules/mlp.py:494-512" },
-  { name:"HC fold（mhc_post / hc_shifted）", k:"mhc_pre_apply_mix 折回单路（hc_shifted）", in:"trunk", out:"[n,5120]", src:"deepseek.py:253-267" },
-];
-
-// ============ 框架差异卡 ============
-const DIFFS = {
-  vllm: {
-    title: "vLLM + Ascend 关键差异",
-    items: [
-      "<b>NPU 注意力收敛</b>：整层注意力收敛为 <b>torch.ops.vllm.dsa_v41_forward</b> → CANN <code>npu_sparse_flash_mla</code>（A2/A3）/ <code>mixed_quant_sparse_flash_mla</code>（A5 QSMLA）+ <code>npu_quant_lightning_indexer_v3</code> + <code>kv_compress_epilog_v2</code>",
-      "<b>mHC</b>：<code>npu_hc_pre_v3</code> / <code>npu_hc_post</code>（CANN 内核）",
-      "<b>MoE</b>：NPU 用 AITER GMM1/GMM2；GPU 用 FusedMoEFactory（triton/CUTLASS/DeepGEMM/TRTLLM）或原生 MegaMoE",
-      "<b>KV cache 布局</b>（A5 打包）：SWA MXFP8 528B/行 + 长 KV MXFP4 320B/行 + index K 68B/行；A2/A3 为 bf16+int8",
-      "模型入口 <code>vllm.models.deepseek_v41</code> → DeepseekV41ForCausalLM（独立包，非 deepseek_v2）",
-    ],
-  },
-  sglang: {
-    title: "SGLang 关键差异",
-    items: [
-      "<b>MQA + DSA</b>：DeepseekV41Compressor（compress_ratio 1/2/4/128）+ DeepseekV41Indexer（C4/C128）显式两个模块",
-      "<b>mHC boundary 抽象</b>：hc_attn_fn / hc_ffn_fn 跨层连接，attn/ffn 子层前后各一次 mix，post+pre 可融合",
-      "<b>多后端</b>：attention 走 flashinfer / deepgemm / NPU（sgl-kernel-npu <code>kv_quant_sparse_attn_sharedkv</code>）；MoE 走 dual-stream / DeepEP / MegaMoE / NPU",
-      "<b>3D mHC 张量</b>：hidden 全程 [1, n, 4, 5120]，PP 跨进程时 flatten 传输",
-      "DSpark：prefill tail 捕获 + nextn（deepseek_v4_nextn.py）+ CP bounded replay",
-    ],
-  },
-  deepinfer: {
-    title: "DeepInfer 关键差异",
-    items: [
-      "<b>YOCO 跨层</b>：shared_hidden 在首个 consumer 层（20）捕获，供后续层 KV 投影复用（无中间 KV 存储的因果链）",
-      "<b>SWA + CA 双缓存</b>：滑窗（window 128，MXFP8）+ 压缩 KV（FP4，逐层 compress_ratios）；candidate 块由层 20 产出",
-      "<b>v41f 融合 kernel</b>：decode 走 <code>v41f_qkv_lora</code>（A+q_norm+q_b+kv_swa_norm+rope+SWA 写一次完成）与 <code>v41f_wv_o_proj</code>（SM100/950DT 专用）",
-      "<b>DSpark 一体化</b>：主模型层 37-39 抽 HC trunk 均值特征 → dflash_input → 3 层 DFlash（128 experts topk3）→ markov 校正（256 rank）→ confidence head → fused_sample",
-      "KV/index source 层拓扑：kv_source=[2,8,14,20] · index_source=[2,8,14,20,24,28,32,36]",
-    ],
-  },
-};
-
-const FRAMEWORKS = [
-  { key:"vllm", label:"vLLM (+ Ascend NPU)", tag:"GPU Python 算子链 · NPU 收敛大算子", color:"vllm", tagCls:"#58a6ff",
-    model_ops: MODEL_OPS, layer_attn: VLLM_LAYER_ATTN, layer_moe: VLLM_LAYER_MOE, diff: DIFFS.vllm },
-  { key:"sglang", label:"SGLang", tag:"MQA + DSA 压缩/索引 + 多后端", color:"sglang", tagCls:"#bc8cff",
-    model_ops: MODEL_OPS, layer_attn: SGLANG_LAYER_ATTN, layer_moe: SGLANG_LAYER_MOE, diff: DIFFS.sglang },
-  { key:"deepinfer", label:"DeepInfer", tag:"YOCO + SWA/CA + v41f 融合 + DSpark", color:"deepinfer", tagCls:"#39c5cf",
-    model_ops: MODEL_OPS, layer_attn: DEEPINFER_LAYER_ATTN, layer_moe: DEEPINFER_LAYER_MOE, diff: DIFFS.deepinfer },
-];
-
-// ---------- 渲染 ----------
-const cols = document.getElementById("cols");
-const tip = document.getElementById("tip");
-
-function showTip(ev, el) {
-  const d = el.dataset;
-  if (!d.title) return;
-  let html = `<div class="t-title">${d.title}</div>`;
-  if (d.in || d.out) html += `<div class="t-row">📥 <b>in</b> ${d.in||"—"} &nbsp; 📤 <b>out</b> ${d.out||"—"}</div>`;
-  if (d.k) html += `<div class="t-row">⚙️ ${d.k}</div>`;
-  if (d.src) html += `<div class="t-src">📍 ${d.src}</div>`;
-  tip.innerHTML = html;
-  tip.style.display = "block";
-  const r = tip.getBoundingClientRect();
-  let x = ev.clientX + 14, y = ev.clientY + 10;
-  if (x + r.width > window.innerWidth - 8) x = ev.clientX - r.width - 14;
-  if (y + r.height > window.innerHeight - 8) y = ev.clientY - r.height - 10;
-  tip.style.left = x + "px"; tip.style.top = y + "px";
-}
-function hideTip() { tip.style.display = "none"; }
-
-function nodeEl(op, isLoop) {
-  const div = document.createElement("div");
-  div.className = "node " + op.cls + (isLoop ? " loop" : "");
-  if (op.x40) div.classList.add("x40");
-  div.dataset.title = op.name;
-  div.dataset.in = op.in; div.dataset.out = op.out; div.dataset.k = op.k || ""; div.dataset.src = op.src || "";
-  const name = document.createElement("div");
-  name.className = "n-name";
-  name.textContent = op.name;
-  div.appendChild(name);
-  if (op.shape) { const s = document.createElement("div"); s.className = "n-shape"; s.textContent = op.shape; div.appendChild(s); }
-  if (op.sub) { const s = document.createElement("div"); s.className = "n-sub"; s.textContent = op.sub; div.appendChild(s); }
-  div.addEventListener("mousemove", showTip);
-  div.addEventListener("mouseleave", hideTip);
-  return div;
-}
-
-function arrowEl(label) {
-  const a = document.createElement("div");
-  a.className = "arrow";
-  a.innerHTML = (label ? `<span class="data">${label}</span>` : "") + "▼";
-  return a;
-}
-
-function sgNode(op) {
-  const div = document.createElement("div");
-  div.className = "sg-node";
-  div.dataset.title = op.name;
-  div.dataset.in = op.in; div.dataset.out = op.out; div.dataset.k = op.k || ""; div.dataset.src = op.src || "";
-  div.innerHTML = `<div class="sg-name">${op.name}</div><div class="sg-k">${op.k}</div>`;
-  div.addEventListener("mousemove", showTip);
-  div.addEventListener("mouseleave", hideTip);
-  return div;
-}
-
-function layerDetail(fw) {
-  const wrap = document.createElement("div");
-  wrap.className = "layer-detail";
-  const mkRow = (title, ops) => {
-    const g = document.createElement("div");
-    g.className = "sub-group";
-    const h = document.createElement("div"); h.className = "sg-title"; h.textContent = title;
-    g.appendChild(h);
-    ops.forEach((op, i) => {
-      if (i > 0) { const a = document.createElement("div"); a.className = "sg-arrow"; a.textContent = "▼"; g.appendChild(a); }
-      g.appendChild(sgNode(op));
-    });
-    return g;
-  };
-  if (fw.key === "vllm") wrap.classList.add("open");
-  const row = document.createElement("div");
-  row.className = "sub-row";
-  row.appendChild(mkRow("① mHC pre + 注意力（MLA/MQA）", fw.layer_attn));
-  row.appendChild(mkRow("② MoE（稀疏门控专家）", fw.layer_moe));
-  wrap.appendChild(row);
-
-  // DSpark note for deepinfer
-  if (fw.key === "deepinfer") {
-    const d = document.createElement("div");
-    d.className = "diff-card";
-    d.style.marginTop = "8px";
-    d.innerHTML = "<h4>DSpark 投机解码（DeepInfer）</h4><ul>" +
-      "<li>主模型 <b>层 37-39</b> 在 attn-norm 后抽 HC trunk 均值特征 → <code>dflash_input[n, 3·5120]</code></li>" +
-      "<li>主模型结束 → <code>DFlash.update_main_cache</code>：proj 15360→5120 → norm → main_kv_proj 5120→3×512 → fused store（复用 SWA cache 布局）</li>" +
-      "<li>草稿推理：golden+noise 嵌入 [n·5,5120] → <b>3 × DFlashDecoderLayer</b>（DFlashAttention + DFlash MoE 128 experts topk3，window 128 + 块 5）</li>" +
-      "<li>采样：post_norm → lm_head → <b>markov 校正</b>（w1/w2, rank 256）→ confidence head（sigmoid 接受率）→ fused_sample</li>" +
-      "<li>主采样器按 confidence 调度目标验证</li></ul>";
-    wrap.appendChild(d);
-  }
-  if (fw.key === "vllm") {
-    const d = document.createElement("div");
-    d.className = "diff-card";
-    d.style.marginTop = "8px";
-    d.innerHTML = "<h4>NPU（Ascend）收敛路径 —— 注意力整层变一个大算子</h4><ul>" +
-      "<li><code>torch.ops.vllm.dsa_v41_forward</code>（AscendDeepseekV41ForCausalLM 重写）</li>" +
-      "<li>CANN 内核：<code>npu_sparse_flash_mla</code>（A2/A3）/ <code>mixed_quant_sparse_flash_mla</code>（A5 QSMLA）+ <code>npu_quant_lightning_indexer_v3</code> + <code>kv_compress_epilog_v2</code></li>" +
-      "<li>mHC：<code>npu_hc_pre_v3</code> / <code>npu_hc_post</code>；MoE：AITER GMM1/GMM2</li>" +
-      "<li>KV cache（A5 打包）：SWA MXFP8 528B/行 + 长 KV MXFP4 320B/行 + index K 68B/行</li></ul>";
-    wrap.appendChild(d);
-  }
-  if (fw.key === "sglang") {
-    const d = document.createElement("div");
-    d.className = "diff-card";
-    d.style.marginTop = "8px";
-    d.innerHTML = "<h4>NPU（Ascend）路径 + DSpark</h4><ul>" +
-      "<li>NPU：sgl-kernel-npu <code>kv_quant_sparse_attn_sharedkv</code> / <code>npu_hc_pre</code> · DSV4Metadata · 多流重叠</li>" +
-      "<li>DSpark：prefill tail 捕获（<code>_get_dspark_prefill_tail</code>）+ nextn 3 层 + CP bounded replay（<code>deepseek_v4_nextn.py</code> / <code>deepseek_v4_replay_tail.py</code>）</li>" +
-      "<li>mHC 3D 张量 [1,n,4,5120] 在 PP 跨进程时 flatten 传输</li></ul>";
-    wrap.appendChild(d);
-  }
-  return wrap;
-}
-
-function renderColumn(fw) {
-  const col = document.createElement("div");
-  col.className = "col";
-
-  const head = document.createElement("div");
-  head.className = "col-head " + fw.color;
-  head.innerHTML = `<span>${fw.label}</span><span class="tag" style="background:${fw.tagCls}22;color:${fw.tagCls}">${fw.tag}</span>`;
-  col.appendChild(head);
-
-  const body = document.createElement("div");
-  body.className = "col-body";
-  const pipe = document.createElement("div");
-  pipe.className = "pipe";
-
-  const lab = ["token id [n]", "[n,5120] bf16", "可选注入", "[1,n,4,5120] fp32", "每层输入 → 输出", "[n,5120] bf16", "[n,5120]", "logits [n,129280]"];
-  fw.model_ops.forEach((op, i) => {
-    if (i > 0) pipe.appendChild(arrowEl(lab[i-1]));
-    const n = nodeEl(op, op.id === "loop");
-    if (op.id === "loop") {
-      const detail = layerDetail(fw);
-      n.addEventListener("click", () => detail.classList.toggle("open"));
-      pipe.appendChild(n);
-      pipe.appendChild(detail);
-    } else {
-      pipe.appendChild(n);
-    }
-  });
-
-  body.appendChild(pipe);
-
-  // diff card
-  const dc = document.createElement("div");
-  dc.className = "diff-card";
-  dc.innerHTML = `<h4>${fw.diff.title}</h4><ul>${fw.diff.items.map(i => `<li>${i}</li>`).join("")}</ul>`;
-  body.appendChild(dc);
-
-  col.appendChild(body);
-  return col;
-}
-
-FRAMEWORKS.forEach(fw => cols.appendChild(renderColumn(fw)));
-
-document.getElementById("toggleAll").addEventListener("click", () => {
-  const details = document.querySelectorAll(".layer-detail");
-  const anyOpen = Array.from(details).some(d => d.classList.contains("open"));
-  details.forEach(d => d.classList.toggle("open", !anyOpen));
-  document.getElementById("toggleAll").textContent = anyOpen ? "展开全部层内子图" : "收起全部层内子图";
-});</script>
 </body>
 </html>

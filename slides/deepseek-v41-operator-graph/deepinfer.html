@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeepSeek-V4.1-Flash 算子数据流图 · DeepInfer</title>
+<style>
+  body { background:#0d1117; color:#e6edf3; font-family:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif; font-size:14px; margin:0; }
+  header { padding:18px 28px; border-bottom:1px solid #30363d; }
+  header h1 { font-size:19px; margin:0; }
+  header .sub { color:#8b949e; font-size:12.5px; margin-top:5px; }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; margin-top:10px; font-size:11.5px; color:#8b949e; }
+  .legend .l { display:inline-flex; align-items:center; gap:6px; }
+  .sw { width:26px; height:16px; display:inline-block; border-radius:3px; opacity:.55; }
+  main { padding:16px 24px; }
+  section h2 { font-size:15px; color:#39c5cf; margin:14px 0 4px; }
+  section .cap { color:#8b949e; font-size:12px; margin-bottom:8px; }
+  .note { background:#161b22; border:1px solid #30363d; border-radius:8px; padding:10px 14px; margin-top:14px; font-size:12.5px; color:#8b949e; }
+  .note b { color:#e6edf3; }
+  .note code { background:#0d1117; padding:1px 5px; border-radius:4px; color:#bc8cff; font-size:11px; }
+  footer { padding:16px 28px 30px; color:#8b949e; font-size:12px; border-top:1px solid #30363d; }
+  .links a { color:#58a6ff; text-decoration:none; margin-right:14px; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DeepSeek-V4.1-Flash · 完整算子数据流图（DeepInfer）</h1>
+  <div class="sub">一个 token 从输入到输出的每一步具体算子 —— <b style="color:#58a6ff">梯形+缺口=矩阵乘 GEMM</b> · 圆角=Norm/点算子 · 六边形=RoPE · 平行四边形=量化 · 圆柱=KV cache · 菱形=topk · 双线=通信。DeepInfer 特有点：<b style="color:#39c5cf">YOCO 跨层共享 · SWA/CA 双缓存 · v41f 融合 kernel · DFlash 投机</b></div>
+  <div class="legend">
+    <span class="l"><span class="sw" style="background:#1f6feb"></span>GEMM</span>
+    <span class="l"><span class="sw" style="background:#238636"></span>Norm</span>
+    <span class="l"><span class="sw" style="background:#8957e5"></span>RoPE</span>
+    <span class="l"><span class="sw" style="background:#9e6a03"></span>量化</span>
+    <span class="l"><span class="sw" style="background:#a40e26"></span>topk</span>
+    <span class="l"><span class="sw" style="background:#0d5c63"></span>残差/合并</span>
+    <span class="l"><span class="sw" style="background:#6e40c9"></span>KV cache（SWA/CA/ICA）</span>
+    <span class="l"><span class="sw" style="background:#9a6700"></span>通信</span>
+    <span class="l"><span class="sw" style="background:#1a7f37"></span>注意力 kernel</span>
+    <span class="l"><span class="sw" style="background:#d29922"></span>融合 kernel</span>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>① 模型级流水线（重复 40 层 + DSpark）</h2>
+    <div class="cap">input_ids → Embed → HC-expand（trunk [1,n,4,5120]）→ 40 × DeepseekDecoderLayer → hc_shifted fold → output_norm → LM head → logits；第 37-39 层抽 DFlash 特征 → 3 层草稿网络 → markov → confidence → sample</div>
+    <div id="model-graph"></div>
+  </section>
+
+  <section>
+    <h2>② 单个 DecoderLayer 的完整算子数据流（×40）</h2>
+    <div class="cap">主链 = 隐藏状态；列 1 = SWA 滑窗 / CA 压缩 / ICA 索引缓存；列 2 = YOCO shared_hidden（首个 consumer 层 20 捕获）+ 共享专家。decode 时 <code>v41f_qkv_lora</code> 与 <code>v41f_wv_o_proj</code> 把多条链融合成单 kernel（SM100 / 950DT 专用）。</div>
+    <div id="layer-graph"></div>
+  </section>
+
+  <div class="note">
+    <b>读法：</b>DeepInfer 的 V4.1 是三家里缓存最复杂的：<b>SWA</b>（滑窗 128，MXFP8）+ <b>CA</b>（压缩 KV，FP4，逐层 ratio）+ <b>ICA</b>（索引 KV，FP4），且 kv/index 由 <b>source 层</b>（kv:2,8,14,20 / index:2,8,14,20,24,28,32,36）产出、consumer 层复用（CrossLayerRuntime）。<code>mega_mhc</code> 一次完成 post+pre+norm+fp8 cast；MoE 的 gate 用 <code>bf16_mega_gate</code>（EPLB 逻辑→物理映射）。
+  </div>
+</main>
+
+<div class="links" style="padding:0 28px 6px">
+  <a href="index.html">← 返回总览</a>
+  <a href="vllm.html">← vLLM 版</a>
+  <a href="sglang.html">← SGLang 版</a>
+</div>
+
+<footer>
+  源码：<code>third_party/DeepInfer/deepinfer/model_executor/models/</code>（deepseek.py:58 · v4_modules/attn.py:813 · v41f_projections.py · compress.py · index_attn.py · hc.py:263 · mlp.py:571 · mtp/dflash.py）· DeepSeek-V4.1-Flash-1017 config（kv_lora_rank 448 · o_lora_rank 1024 · o_groups 8 · compress_ratios [0,0,2×18,1×19,0] · sliding_window 128）
+</footer>
+
+<script src="graph.js"></script>
+<script>
+const modelSpec = {
+  title: "模型级（语言模型主干 + DSpark）",
+  subtitle: "input_ids[n] → … → logits[n, 129280]；DFlash 从层 37-39 抽特征",
+  nodes: [
+    { id:"in", label:"input_ids", sub:"[n] int32", shape:"io", layer:0, col:0 },
+    { id:"embed", label:"embed_input_ids", sub:"vocab 129280→5120", shape:"ops", layer:1, col:0 },
+    { id:"hcexp", label:"HC-expand", sub:"[n,5120]→[1,n,4,5120]", shape:"ops", layer:2, col:0, tag:"mHC 4 路" },
+    { id:"loop", label:"DecoderLayer × 40", sub:"见下方单层图", shape:"attn", layer:3, col:0, w:260 },
+    { id:"fold", label:"hc_shifted fold", sub:"mhc_pre_apply_mix 折回", shape:"ops", layer:4, col:0 },
+    { id:"norm", label:"output_norm", sub:"RMSNorm", shape:"norm", layer:5, col:0 },
+    { id:"head", label:"LM head", sub:"[n,5120]→[n,129280] · bf16_gemm", shape:"gemm", layer:6, col:0 },
+    { id:"out", label:"logits", sub:"[n,129280] fp32", shape:"io", layer:7, col:0 },
+    // DSpark branch
+    { id:"dstore", label:"dflash_input_store（层 37-39）", sub:"trunk 均值归约 → [n,3·5120]", shape:"ops", layer:2, col:1, tag:"DFlash" },
+    { id:"dcache", label:"DFlash.update_main_cache", sub:"proj 15360→5120 → norm → main_kv_proj → fused store", shape:"cache", layer:3, col:1 },
+    { id:"draft", label:"3 × DFlashDecoderLayer", sub:"DFlashAttn + DFlash MoE(128·topk3) · window128+块5", shape:"attn", layer:4, col:1, tag:"草稿" },
+    { id:"markov", label:"markov 校正", sub:"w1/w2 · rank 256", shape:"ops", layer:5, col:1 },
+    { id:"conf", label:"confidence head", sub:"sigmoid 接受率", shape:"softmax", layer:6, col:1 },
+    { id:"samp", label:"fused_sample", sub:"草稿 token + logprobs", shape:"topk", layer:7, col:1 },
+  ],
+  edges: [
+    { from:"in", to:"embed", label:"token id" },
+    { from:"embed", to:"hcexp", label:"[n,5120]" },
+    { from:"hcexp", to:"loop", label:"[1,n,4,5120]" },
+    { from:"loop", to:"fold", label:"[1,n,4,5120]" },
+    { from:"fold", to:"norm", label:"[n,5120]" },
+    { from:"norm", to:"head", label:"[n,5120]" },
+    { from:"head", to:"out", label:"logits" },
+    { from:"loop", to:"dstore", label:"层 37-39 特征", color:"#d29922", marker:"arr-red" },
+    { from:"dstore", to:"dcache", label:"dflash_input" },
+    { from:"dcache", to:"draft", label:"draft KV" },
+    { from:"draft", to:"markov", label:"draft logits" },
+    { from:"markov", to:"conf", label:"校正 logits" },
+    { from:"conf", to:"samp", label:"接受率" },
+  ],
+};
+
+const layerSpec = {
+  title: "DecoderLayer 内部 · 全部具体算子（DeepInfer）",
+  subtitle: "列0 主链 · 列1 SWA/CA/ICA 缓存 · 列2 YOCO shared_hidden + 共享专家",
+  nodes: [
+    { id:"x", label:"层输入 x", sub:"[1,n,4,5120]", shape:"io", layer:0, col:0 },
+    { id:"mega", label:"mega_mhc（attn post+pre+norm+cast）", sub:"deep_gemm.mega_mhc 融合", shape:"norm", layer:1, col:0, tag:"融合" },
+    { id:"qkvproj", label:"q_a_kv_swa_proj", sub:"5120→1792 → q_a[1280]+kv_swa[512]", shape:"gemm", layer:2, col:0 },
+    { id:"qnorm", label:"q_a_norm", sub:"RMSNorm（out_scale 2）", shape:"norm", layer:3, col:0 },
+    { id:"qbproj", label:"q_b_proj", sub:"1280→36864 = q_b[64×512]+index_q_b[32×128]", shape:"gemm", layer:4, col:0 },
+    { id:"qrope", label:"q norm+rope", sub:"YARN", shape:"rope", layer:5, col:0 },
+    { id:"qquant", label:"q FP4 量化", sub:"e2m1/16/e4m3sf", shape:"quant", layer:6, col:0 },
+    { id:"attn", label:"attention", sub:"flash_mla_sparse_fwd / with_kvcache", shape:"attn", layer:9, col:0, w:250, tag:"融合 norm+rope+attn" },
+    { id:"wv", label:"fp8_einsum（Wv）", sub:"[8,1024,4096] · n_wv_group=8", shape:"gemm", layer:10, col:0 },
+    { id:"outp", label:"out_proj", sub:"8192→5120 · v41f_wv_o_proj(decode)", shape:"gemm", layer:11, col:0 },
+    { id:"mega2", label:"mega_mhc（ffn post+pre+norm+cast）", sub:"deep_gemm.mega_mhc", shape:"norm", layer:12, col:0 },
+    { id:"gate", label:"bf16_mega_gate", sub:"5120→384 · sqrtsoftplus+EPLB", shape:"gemm", layer:13, col:0 },
+    { id:"topk", label:"topk 6/384", sub:"noaux_tc + load bias", shape:"topk", layer:14, col:0 },
+    { id:"disp", label:"DeepEP dispatch", sub:"异步通信流 · 与计算重叠", shape:"comm", layer:15, col:0 },
+    { id:"gu", label:"grouped GEMM gate_up", sub:"FP8×FP4 · m_grouped_nt", shape:"gemm", layer:16, col:0 },
+    { id:"swiglu", label:"swiglu + per-token cast", sub:"clamp 10 · fp8", shape:"act", layer:17, col:0 },
+    { id:"down", label:"grouped GEMM down", sub:"2304→5120", shape:"gemm", layer:18, col:0 },
+    { id:"comb", label:"DeepEP combine", sub:"routed + shared bias", shape:"add", layer:19, col:0 },
+    { id:"fold", label:"HC fold（mhc_post）", sub:"mhc_pre_apply_mix", shape:"ops", layer:20, col:0 },
+    { id:"y", label:"层输出 y", sub:"[n,5120]", shape:"io", layer:21, col:0 },
+    // 列1：SWA/CA/ICA
+    { id:"swa", label:"kv_swa norm+rope+cast+store", sub:"window 128 · MXFP8 · fused kernel", shape:"cache", layer:3, col:1 },
+    { id:"comp", label:"Compressor（CA 压缩）", sub:"C2 门控+latent / C1 直通 · FP4 ca_cache", shape:"ops", layer:6, col:1, tag:"CA" },
+    { id:"kproj", label:"KProject + norm+rope+cast", sub:"pre_rope_kv→[128] · FP4 ica_cache", shape:"ops", layer:7, col:1, tag:"ICA" },
+    { id:"idx", label:"MQA logits + topk（DSA）", sub:"fp8_fp4_mqa_logits + deep_select 512", shape:"topk", layer:8, col:1, tag:"稀疏" },
+    { id:"load", label:"load_paged_kv_cache", sub:"ca/swa → 连续 buffer", shape:"cache", layer:8, col:1, dx:-140, dy:0 },
+    // 列2：YOCO + shared expert
+    { id:"yoco", label:"shared_hidden（YOCO）", sub:"首个 consumer 层 20 捕获 · CrossLayerRuntime", shape:"ops", layer:2, col:2, tag:"跨层" },
+    { id:"sgu", label:"shared gate_up", sub:"5120→4608", shape:"gemm", layer:16, col:2 },
+    { id:"ssw", label:"shared swiglu", sub:"Silu×Up", shape:"act", layer:17, col:2 },
+    { id:"sdown", label:"shared down", sub:"2304→5120", shape:"gemm", layer:18, col:2 },
+  ],
+  edges: [
+    { from:"x", to:"mega", label:"[1,n,4,5120]" },
+    { from:"mega", to:"qkvproj", label:"x_norm [n,5120]" },
+    { from:"qkvproj", to:"qnorm", label:"q_a [n,1280]" },
+    { from:"qkvproj", to:"swa", label:"kv_swa [n,512]", color:"#6e40c9", marker:"arr-purple" },
+    { from:"qnorm", to:"qbproj", label:"[n,1280]" },
+    { from:"qbproj", to:"qrope", label:"q_b [n,64,512] + index_q_b" },
+    { from:"qrope", to:"qquant", label:"q_rope" },
+    { from:"qquant", to:"attn", label:"q FP4" },
+    { from:"attn", to:"wv", label:"ctx [n,64,512] fp8" },
+    { from:"wv", to:"outp", label:"wv [n,8,1024]" },
+    { from:"outp", to:"mega2", label:"attn_out [n,5120]" },
+    { from:"mega2", to:"gate", label:"x1_n [n,5120]" },
+    { from:"gate", to:"topk", label:"scores [n,384]" },
+    { from:"topk", to:"disp", label:"idx/w [n,6]", color:"#bc8cff", marker:"arr-purple" },
+    { from:"mega2", to:"disp", label:"x_fp8", color:"#3fb950", marker:"arr-green" },
+    { from:"disp", to:"gu", label:"[n·6,5120]" },
+    { from:"gu", to:"swiglu", label:"[n·6,4608]" },
+    { from:"swiglu", to:"down", label:"[n·6,2304]" },
+    { from:"down", to:"comb", label:"[n·6,5120]" },
+    { from:"mega2", to:"sgu", label:"[n,5120]", color:"#9a6700" },
+    { from:"sgu", to:"ssw", label:"[n,4608]" },
+    { from:"ssw", to:"sdown", label:"[n,2304]" },
+    { from:"sdown", to:"comb", label:"shared [n,5120]", color:"#9a6700" },
+    { from:"comb", to:"fold", label:"[n,5120]" },
+    { from:"fold", to:"y", label:"[n,5120]" },
+    { from:"qkvproj", to:"comp", label:"projected kv", color:"#bc8cff", marker:"arr-purple" },
+    { from:"comp", to:"kproj", label:"pre_rope_kv" },
+    { from:"kproj", to:"idx", label:"ica_cache 读出" },
+    { from:"qrope", to:"idx", label:"index_q_b FP4", color:"#bc8cff", marker:"arr-purple" },
+    { from:"idx", to:"load", label:"kv_ca_index [n,512]" },
+    { from:"load", to:"attn", label:"连续 kv + 索引" },
+    { from:"swa", to:"attn", label:"swa_cache 读出", color:"#6e40c9", marker:"arr-purple" },
+    { from:"mega", to:"yoco", label:"层 20 捕获", color:"#d29922" },
+    { from:"yoco", to:"comp", label:"shared_hidden 复用（后续层）", color:"#d29922", marker:"arr-red" },
+  ],
+};
+
+renderGraph(document.getElementById("model-graph"), modelSpec);
+renderGraph(document.getElementById("layer-graph"), layerSpec);
+</script>
+</body>
+</html>
