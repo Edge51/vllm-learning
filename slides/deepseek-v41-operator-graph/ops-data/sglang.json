@@ -1,0 +1,1594 @@
+{
+ "framework": "SGLang",
+ "sections": [
+  {
+   "id": "model",
+   "title": "① 模型级主干（逐调用）",
+   "subtitle": "input_ids→embed→hc_broadcast→(Engram)→40层→mhc_combine/fused_hc_head→rmsnorm→logits_processor/lm_head；decode 主链，prefill 差异见⑤",
+   "columns": [
+    "输入→层入口",
+    "输出头"
+   ],
+   "nodes": [
+    {
+     "id": "m1",
+     "label": "input_ids",
+     "sub": "decode 步 token ids [n]",
+     "kind": "io",
+     "col": 0,
+     "evidence": "",
+     "tag": "io"
+    },
+    {
+     "id": "m2",
+     "label": "embed_tokens",
+     "sub": "VocabParallelEmbedding 查表 [n,5120]",
+     "kind": "gemm",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:4061,4823",
+     "tag": ""
+    },
+    {
+     "id": "m3",
+     "label": "hc_broadcast",
+     "sub": "[n,5120]→[n,24,5120] hc_mult=24",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/kernels/ops/layernorm/mhc.py:1867, third_party/sglang/python/sglang/srt/models/deepseek_v4.py:4828",
+     "tag": ""
+    },
+    {
+     "id": "m4",
+     "label": "engram_hasher",
+     "sub": "n-gram hash ids [n,cols]（启用时）",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/engram.py:280,367; third_party/sglang/python/sglang/srt/models/deepseek_v4.py:4359",
+     "tag": "engram"
+    },
+    {
+     "id": "m5",
+     "label": "engram.embed_rows+wkv",
+     "sub": "Engram 查表→wkv 投影（侧流提前）",
+     "kind": "gemm",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/engram.py:2018,2044; third_party/sglang/python/sglang/srt/models/deepseek_v4.py:4313-4327",
+     "tag": "engram"
+    },
+    {
+     "id": "m6",
+     "label": "dp_gather_replicate",
+     "sub": "input_ids_global DP-attn 复制",
+     "kind": "comm",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:4847",
+     "tag": ""
+    },
+    {
+     "id": "m7",
+     "label": "40× layers 循环",
+     "sub": "每层→②（decode 主链）",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:4425-4436",
+     "tag": ""
+    },
+    {
+     "id": "m8",
+     "label": "mhc_combine",
+     "sub": "末层 [n,24,5120]→[n,5120] 或 hc_head",
+     "kind": "norm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:4998-5003; third_party/sglang/python/sglang/kernels/ops/layernorm/mhc_head.py:97",
+     "tag": ""
+    },
+    {
+     "id": "m9",
+     "label": "rmsnorm",
+     "sub": "final norm [n,5120]",
+     "kind": "norm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:5005",
+     "tag": ""
+    },
+    {
+     "id": "m10",
+     "label": "logits_processor",
+     "sub": "gather + lm_head + 采样前处理",
+     "kind": "io",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/logits_processor.py:646,856",
+     "tag": ""
+    },
+    {
+     "id": "m11",
+     "label": "lm_head (tied embed)",
+     "sub": "[n,5120]→[n,vocab] 对数几率",
+     "kind": "gemm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:5140",
+     "tag": ""
+    }
+   ],
+   "chains": [
+    [
+     "m1",
+     "m2",
+     "m3",
+     "m4",
+     "m5",
+     "m6",
+     "m7"
+    ],
+    [
+     "m8",
+     "m9",
+     "m10",
+     "m11"
+    ]
+   ],
+   "edges": [
+    {
+     "from": "m1",
+     "to": "m2",
+     "label": "[n] ids",
+     "tone": "default"
+    },
+    {
+     "from": "m2",
+     "to": "m3",
+     "label": "[n,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "m3",
+     "to": "m4",
+     "label": "[n,24,5120]",
+     "tone": "special"
+    },
+    {
+     "from": "m3",
+     "to": "m6",
+     "label": "ids 复制",
+     "tone": "special"
+    },
+    {
+     "from": "m3",
+     "to": "m7",
+     "label": "[n,24,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "m4",
+     "to": "m5",
+     "label": "hash ids",
+     "tone": "special"
+    },
+    {
+     "from": "m7",
+     "to": "m8",
+     "label": "[n,24,5120]",
+     "tone": "kv"
+    },
+    {
+     "from": "m8",
+     "to": "m9",
+     "label": "[n,5120]",
+     "tone": "kv"
+    },
+    {
+     "from": "m9",
+     "to": "m10",
+     "label": "[n,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "m10",
+     "to": "m11",
+     "label": "[n,5120]",
+     "tone": "default"
+    }
+   ]
+  },
+  {
+   "id": "layer-attn-prep",
+   "title": "② 层内 mHC+投影+RoPE/量化",
+   "subtitle": "attn_boundary.prepare→mhc.combine(attn_hc)→wqkv_a→q_norm(fp8)→wq_b→fused qk_norm+RoPE→KV 量化/存储；attn_boundary.finish→mhc post（可融合 TP all-reduce）。prefill 差异（2-source 后写）见⑤",
+   "columns": [
+    "mHC 读边界",
+    "Q 链",
+    "KV 链/存储",
+    "mHC 写边界"
+   ],
+   "nodes": [
+    {
+     "id": "a1",
+     "label": "attn_boundary.prepare",
+     "sub": "残差读+流 fork（V4.1 pre_from_prev）",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:3894; third_party/sglang/python/sglang/srt/models/deepseek_v4_boundary.py:206",
+     "tag": ""
+    },
+    {
+     "id": "a2",
+     "label": "mhc.combine(attn_hc)",
+     "sub": "预mix+norm+量化 [n,24,5120]→[n,5120]",
+     "kind": "norm",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4_mhc.py:528; third_party/sglang/python/sglang/srt/models/deepseek_v4_boundary.py:239",
+     "tag": ""
+    },
+    {
+     "id": "a3",
+     "label": "mix_stats",
+     "sub": "hc 系数统计（stats 侧流）",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4_mhc.py:376,734",
+     "tag": ""
+    },
+    {
+     "id": "a4",
+     "label": "wqkv_a（或 wq_a/wkv_a）",
+     "sub": "fused [n,5120]→[n,1280+512]",
+     "kind": "gemm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:2354",
+     "tag": ""
+    },
+    {
+     "id": "a5",
+     "label": "q_norm+fp8量化",
+     "sub": "_fused_rmsnorm_fp8_quant/mxfp8",
+     "kind": "norm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:2419; third_party/sglang/python/sglang/srt/models/deepseek_v4.py:611",
+     "tag": ""
+    },
+    {
+     "id": "a6",
+     "label": "wq_b",
+     "sub": "[n,1280]→[n,h,192]",
+     "kind": "gemm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:2429",
+     "tag": ""
+    },
+    {
+     "id": "a7",
+     "label": "fused_qk_norm_rope_store",
+     "sub": "Q norm+RoPE+pack 融合写",
+     "kind": "rope",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/kernels/ops/attention/fused_qk_norm_rope_store.py:450; third_party/sglang/python/sglang/srt/models/deepseek_v4.py:2500",
+     "tag": ""
+    },
+    {
+     "id": "b1",
+     "label": "wkv（或 wqkv_a KV 半）",
+     "sub": "[n,5120]→[n,512] kv 隐状态",
+     "kind": "gemm",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:2434",
+     "tag": ""
+    },
+    {
+     "id": "b2",
+     "label": "kv_norm+RoPE",
+     "sub": "融合进 fused_qk_norm_rope_swa_store",
+     "kind": "rope",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/kernels/ops/attention/fused_qk_norm_rope_store.py:78",
+     "tag": ""
+    },
+    {
+     "id": "b3",
+     "label": "_fp8_2buff_store",
+     "sub": "fp8 nope+rope 双缓冲写 unified kv",
+     "kind": "cache",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/kernels/ops/attention/fused_qk_norm_rope_store.py:328",
+     "tag": ""
+    },
+    {
+     "id": "b4",
+     "label": "store_swa_into_unified",
+     "sub": "bf16 SWA ring 写（非fp8分支）",
+     "kind": "cache",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/kernels/ops/kvcache/dsv4_unified_kv_store.py:50",
+     "tag": ""
+    },
+    {
+     "id": "b5",
+     "label": "fused_store_cache",
+     "sub": "flashmla 布局写 SWA K（radix）",
+     "kind": "cache",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/mem_cache/deepseek_v4_memory_pool.py:2411",
+     "tag": ""
+    },
+    {
+     "id": "c1",
+     "label": "attn_boundary.finish",
+     "sub": "wo_b defer AR 收口",
+     "kind": "ops",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:3902",
+     "tag": ""
+    },
+    {
+     "id": "c2",
+     "label": "mhc_post_combine_norm",
+     "sub": "post+下一 pre 融合（decode 分支）",
+     "kind": "norm",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4_mhc.py:916",
+     "tag": ""
+    },
+    {
+     "id": "c3",
+     "label": "mhc_post / hc_post",
+     "sub": "R'=post·x+comb·R [n,24,5120]",
+     "kind": "ops",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4_mhc.py:617; third_party/sglang/python/sglang/kernels/ops/layernorm/mhc.py:1319",
+     "tag": ""
+    },
+    {
+     "id": "c4",
+     "label": "all_reduce（融合）",
+     "sub": "TP reduce 与 post 融合",
+     "kind": "comm",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4_boundary.py:489; third_party/sglang/python/sglang/srt/models/deepseek_v4.py:3311",
+     "tag": ""
+    }
+   ],
+   "chains": [
+    [
+     "a1",
+     "a2",
+     "a3"
+    ],
+    [
+     "a4",
+     "a5",
+     "a6",
+     "a7"
+    ],
+    [
+     "b1",
+     "b2",
+     "b3",
+     "b4",
+     "b5"
+    ],
+    [
+     "c1",
+     "c2",
+     "c3",
+     "c4"
+    ]
+   ],
+   "edges": [
+    {
+     "from": "m7",
+     "to": "a1",
+     "label": "每层入",
+     "tone": "kv"
+    },
+    {
+     "from": "a1",
+     "to": "a2",
+     "label": "残差 [n,24,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "a2",
+     "to": "a3",
+     "label": "系数流",
+     "tone": "special"
+    },
+    {
+     "from": "a2",
+     "to": "a4",
+     "label": "[n,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "a4",
+     "to": "a5",
+     "label": "[n,1792]",
+     "tone": "default"
+    },
+    {
+     "from": "a5",
+     "to": "a6",
+     "label": "fp8/e8m0",
+     "tone": "default"
+    },
+    {
+     "from": "a4",
+     "to": "b1",
+     "label": "kv 半",
+     "tone": "kv"
+    },
+    {
+     "from": "b1",
+     "to": "b2",
+     "label": "[n,512]",
+     "tone": "kv"
+    },
+    {
+     "from": "b2",
+     "to": "b3",
+     "label": "fp8 布局",
+     "tone": "kv"
+    },
+    {
+     "from": "b2",
+     "to": "b5",
+     "label": "bf16 布局",
+     "tone": "kv"
+    },
+    {
+     "from": "a6",
+     "to": "a7",
+     "label": "q 行",
+     "tone": "kv"
+    },
+    {
+     "from": "a7",
+     "to": "a1",
+     "label": "回主链",
+     "tone": "special"
+    },
+    {
+     "from": "a2",
+     "to": "c1",
+     "label": "attn 输出",
+     "tone": "kv"
+    },
+    {
+     "from": "c1",
+     "to": "c2",
+     "label": "wo_b 后",
+     "tone": "kv"
+    },
+    {
+     "from": "c2",
+     "to": "c3",
+     "label": "[n,24,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "c3",
+     "to": "c4",
+     "label": "TP reduce",
+     "tone": "special"
+    },
+    {
+     "from": "c4",
+     "to": "m7",
+     "label": "下一层",
+     "tone": "kv"
+    }
+   ]
+  },
+  {
+   "id": "dsa-index-attn",
+   "title": "③ DSA 压缩/索引/缓存/注意力/O 投影",
+   "subtitle": "低比率(1/2)压缩+索引为 V4.1 主路径；C4/C128 门控池化用于高压缩层；decode 走 FlashMLA fp8，prefill 走 flash_mla_sparse_fwd",
+   "columns": [
+    "压缩(C1/C2/C4)",
+    "索引(indexer)",
+    "TopK/稀疏选择",
+    "注意力后端",
+    "wo_a einsum",
+    "wo_b"
+   ],
+   "nodes": [
+    {
+     "id": "d1",
+     "label": "wkv_gate（fused 2D）",
+     "sub": "ratio-2 [n,5120]→[n,2·512] fp32",
+     "kind": "gemm",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/dsv41_sparse.py:194,196",
+     "tag": ""
+    },
+    {
+     "id": "d2",
+     "label": "c2_decode_pool",
+     "sub": "ratio-2 成对池化 ring 缓冲",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/deepseek_v4_backend.py:3930",
+     "tag": ""
+    },
+    {
+     "id": "d3",
+     "label": "c2_decode_norm_rope_store",
+     "sub": "压缩 latent norm+RoPE 写 extra cache",
+     "kind": "cache",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/deepseek_v4_backend.py:3969",
+     "tag": ""
+    },
+    {
+     "id": "d4",
+     "label": "c1_decode_norm_rope_store",
+     "sub": "ratio-1 直通 norm+RoPE 写",
+     "kind": "cache",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/deepseek_v4_backend.py:3969",
+     "tag": ""
+    },
+    {
+     "id": "d5",
+     "label": "compress_forward",
+     "sub": "C4/C128 门控池化（ape 门控）",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/kernels/ops/attention/dsv4/compress.py:397; third_party/sglang/python/sglang/srt/layers/attention/dsv4/compressor_v2.py:112",
+     "tag": "c4/c128"
+    },
+    {
+     "id": "d6",
+     "label": "compress_norm_rope_store",
+     "sub": "C4/C128 norm+RoPE+写 cache",
+     "kind": "cache",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/compressor_v2.py:130",
+     "tag": "c4/c128"
+    },
+    {
+     "id": "d7",
+     "label": "index_k_norm_rope_pack",
+     "sub": "index-K fp4 打包写（owns_k）",
+     "kind": "cache",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/deepseek_v4_backend.py:4098; third_party/sglang/python/sglang/kernels/ops/attention/dsv4/fp4_indexer.py:304",
+     "tag": ""
+    },
+    {
+     "id": "d8",
+     "label": "set_index_k_fp4",
+     "sub": "fp4 index-K 落池",
+     "kind": "cache",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/mem_cache/deepseek_v4_memory_pool.py:2501",
+     "tag": ""
+    },
+    {
+     "id": "e1",
+     "label": "indexer.wq_b",
+     "sub": "[n,1280]→[n,64,128]",
+     "kind": "gemm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/dsv41_sparse.py:255; third_party/sglang/python/sglang/srt/layers/attention/dsv4/v41_indexer/scoring.py:174",
+     "tag": ""
+    },
+    {
+     "id": "e2",
+     "label": "index_q_rope_pack_weights",
+     "sub": "fp4 Q+RoPE+hadamard+head 权重",
+     "kind": "rope",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/v41_indexer/scoring.py:175; third_party/sglang/python/sglang/kernels/ops/attention/dsv4/norm_rope.py:263",
+     "tag": ""
+    },
+    {
+     "id": "e3",
+     "label": "head_weights_proj",
+     "sub": "[n,5120]→[n,H]（tiny_gemm 小行数）",
+     "kind": "gemm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/dsv41_sparse.py:308,263",
+     "tag": ""
+    },
+    {
+     "id": "e4",
+     "label": "deep_gemm_fp4_mqa_logits",
+     "sub": "fp4 分页 MQA logits（DeepGEMM）",
+     "kind": "gemm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/v41_indexer/full_topk.py:164; third_party/DeepGEMM/deep_gemm/_C.py:189",
+     "tag": ""
+    },
+    {
+     "id": "f1",
+     "label": "topk_page_transform",
+     "sub": "deep_select 分页 top-k",
+     "kind": "topk",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/kernels/ops/attention/deep_select.py:315; third_party/sglang/python/sglang/srt/layers/attention/dsv4/v41_indexer/full_topk.py:210",
+     "tag": ""
+    },
+    {
+     "id": "f2",
+     "label": "topk_transform_paged_v2",
+     "sub": "sgl-kernel topk+页表变换",
+     "kind": "topk",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/indexer.py:925",
+     "tag": ""
+    },
+    {
+     "id": "f3",
+     "label": "selector.dense / paged",
+     "sub": "torch topk 兜底",
+     "kind": "topk",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/v41_indexer/full_topk.py:175,146",
+     "tag": ""
+    },
+    {
+     "id": "f4",
+     "label": "publish/consume_decode",
+     "sub": "候选稀疏表（source/consumer）",
+     "kind": "topk",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/v41_indexer/sparse_table.py:282,410",
+     "tag": ""
+    },
+    {
+     "id": "g1",
+     "label": "dequantize_k_cache_paged",
+     "sub": "dequantize_k_cache_paged_dsv4 展平工作区",
+     "kind": "ops",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/deepseek_v4_backend.py:4874; third_party/sglang/python/sglang/kernels/ops/attention/dsv4/dequant_k_cache.py:33",
+     "tag": "prefill"
+    },
+    {
+     "id": "g2",
+     "label": "flash_mla_with_kvcache",
+     "sub": "decode fp8 KV FlashMLA",
+     "kind": "attn",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/deepseek_v4_backend.py:4772; third_party/sglang/python/sglang/kernels/ops/attention/flash_mla_interface.py:77",
+     "tag": ""
+    },
+    {
+     "id": "g3",
+     "label": "flash_mla_sparse_fwd",
+     "sub": "prefill 稀疏注意力（rebased idx）",
+     "kind": "attn",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/deepseek_v4_backend.py:4925; third_party/sglang/python/sglang/kernels/ops/attention/flash_mla_interface.py:160",
+     "tag": "prefill"
+    },
+    {
+     "id": "g4",
+     "label": "swapab_attention",
+     "sub": "SM100 decode 双A/B注意力",
+     "kind": "attn",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/deepseek_v4_backend.py:4712",
+     "tag": ""
+    },
+    {
+     "id": "g5",
+     "label": "flash_mla_sm120_decode",
+     "sub": "flash_mla_with_kvcache_sm120（SM120）",
+     "kind": "attn",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/deepseek_v4_backend.py:4738",
+     "tag": ""
+    },
+    {
+     "id": "h1",
+     "label": "wo_a_fp8_group_quant",
+     "sub": "per_token_group_quant_fp8_dsv4_wo_a",
+     "kind": "quant",
+     "col": 4,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:3219",
+     "tag": ""
+    },
+    {
+     "id": "h2",
+     "label": "_fp8_wo_a_einsum",
+     "sub": "deep_gemm.fp8_einsum 'bhr,hdr→bhd'",
+     "kind": "gemm",
+     "col": 4,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:708,724",
+     "tag": ""
+    },
+    {
+     "id": "h3",
+     "label": "fused_rope_wo_a_bf16",
+     "sub": "逆RoPE+wo_a 融合（小行数）",
+     "kind": "gemm",
+     "col": 4,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:3172",
+     "tag": ""
+    },
+    {
+     "id": "h4",
+     "label": "fused_rope_inplace",
+     "sub": "逆 RoPE（未融合时）",
+     "kind": "rope",
+     "col": 4,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:3160",
+     "tag": ""
+    },
+    {
+     "id": "i1",
+     "label": "wo_b",
+     "sub": "RowParallelLinear→[n,5120]",
+     "kind": "gemm",
+     "col": 5,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:3304",
+     "tag": ""
+    },
+    {
+     "id": "i2",
+     "label": "attn_tp_all_reduce",
+     "sub": "attn_tp<tp 时补 reduce",
+     "kind": "comm",
+     "col": 5,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:3311",
+     "tag": ""
+    }
+   ],
+   "chains": [
+    [
+     "d1",
+     "d2",
+     "d3",
+     "d4",
+     "d5",
+     "d6",
+     "d7",
+     "d8"
+    ],
+    [
+     "e1",
+     "e2",
+     "e3",
+     "e4"
+    ],
+    [
+     "f1",
+     "f2",
+     "f3",
+     "f4"
+    ],
+    [
+     "g1",
+     "g2",
+     "g3",
+     "g4",
+     "g5"
+    ],
+    [
+     "h1",
+     "h2",
+     "h3",
+     "h4"
+    ],
+    [
+     "i1",
+     "i2"
+    ]
+   ],
+   "edges": [
+    {
+     "from": "a7",
+     "to": "d1",
+     "label": "x 行",
+     "tone": "kv"
+    },
+    {
+     "from": "a4",
+     "to": "e1",
+     "label": "q_lora",
+     "tone": "kv"
+    },
+    {
+     "from": "e1",
+     "to": "e2",
+     "label": "q [n,h,128]",
+     "tone": "default"
+    },
+    {
+     "from": "a4",
+     "to": "e3",
+     "label": "x",
+     "tone": "expert"
+    },
+    {
+     "from": "e2",
+     "to": "e4",
+     "label": "fp4 q+weights",
+     "tone": "default"
+    },
+    {
+     "from": "e3",
+     "to": "e4",
+     "label": "head weights",
+     "tone": "expert"
+    },
+    {
+     "from": "d7",
+     "to": "e4",
+     "label": "index-K 缓存",
+     "tone": "kv"
+    },
+    {
+     "from": "e4",
+     "to": "f1",
+     "label": "logits",
+     "tone": "expert"
+    },
+    {
+     "from": "e4",
+     "to": "f2",
+     "label": "logits",
+     "tone": "expert"
+    },
+    {
+     "from": "e4",
+     "to": "f3",
+     "label": "logits",
+     "tone": "expert"
+    },
+    {
+     "from": "f1",
+     "to": "g2",
+     "label": "稀疏页索引",
+     "tone": "expert"
+    },
+    {
+     "from": "f2",
+     "to": "g2",
+     "label": "稀疏页索引",
+     "tone": "expert"
+    },
+    {
+     "from": "d3",
+     "to": "g2",
+     "label": "extra cache",
+     "tone": "kv"
+    },
+    {
+     "from": "d4",
+     "to": "g2",
+     "label": "extra cache",
+     "tone": "kv"
+    },
+    {
+     "from": "g1",
+     "to": "g3",
+     "label": "workspace [n,512]",
+     "tone": "kv"
+    },
+    {
+     "from": "g2",
+     "to": "h1",
+     "label": "attn out [n,h,192]",
+     "tone": "kv"
+    },
+    {
+     "from": "g3",
+     "to": "h1",
+     "label": "attn out",
+     "tone": "kv"
+    },
+    {
+     "from": "h1",
+     "to": "h2",
+     "label": "fp8 O",
+     "tone": "kv"
+    },
+    {
+     "from": "h4",
+     "to": "h2",
+     "label": "逆RoPE 后",
+     "tone": "kv"
+    },
+    {
+     "from": "h2",
+     "to": "i1",
+     "label": "[n,G,R]",
+     "tone": "kv"
+    },
+    {
+     "from": "i1",
+     "to": "i2",
+     "label": "TP reduce",
+     "tone": "special"
+    }
+   ]
+  },
+  {
+   "id": "moe",
+   "title": "④ MoE+共享专家（逐调用）",
+   "subtitle": "MegaGate/moe_fused_gate→dispatch(standard/DeepEP/MegaMoE)→m_grouped_fp8_fp4×2→silu_and_mul→combine→共享专家 gate_up/silu/down 单列",
+   "columns": [
+    "gate/topk",
+    "dispatch",
+    "GroupGemm-1",
+    "激活+量化",
+    "GroupGemm-2",
+    "combine+共享专家"
+   ],
+   "nodes": [
+    {
+     "id": "k1",
+     "label": "mega_gate_forward_scope",
+     "sub": "门控行掩码按 forward 缓存",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/mega_gate.py:127",
+     "tag": ""
+    },
+    {
+     "id": "k2",
+     "label": "bf16_mega_gate",
+     "sub": "MegaMoE fused 门控+topk+映射",
+     "kind": "gemm",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/mega_gate.py:217,8",
+     "tag": ""
+    },
+    {
+     "id": "k3",
+     "label": "gate (MoEGate)",
+     "sub": "[n,5120]→[n,E] router logits",
+     "kind": "gemm",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v2.py:1420",
+     "tag": ""
+    },
+    {
+     "id": "k4",
+     "label": "moe_fused_gate",
+     "sub": "sqrtsoftplus+bias+topk 融合",
+     "kind": "topk",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/topk.py:1736; third_party/sglang/python/sglang/kernels/ops/moe/moe_fused_gate.py:285",
+     "tag": ""
+    },
+    {
+     "id": "l1",
+     "label": "dispatcher.dispatch",
+     "sub": "standard 路由（TP/DP）",
+     "kind": "comm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/fused_moe_triton/layer.py:2021",
+     "tag": ""
+    },
+    {
+     "id": "l2",
+     "label": "low_latency_dispatch",
+     "sub": "DeepEP 低延迟 dispatch（EP）",
+     "kind": "comm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/token_dispatcher/deepep.py:1112",
+     "tag": ""
+    },
+    {
+     "id": "l3",
+     "label": "mega_moe_pre_dispatch",
+     "sub": "deep_gemm MegaMoE 预路由",
+     "kind": "comm",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/mega_moe.py:766",
+     "tag": ""
+    },
+    {
+     "id": "l4",
+     "label": "quantize_routed_input",
+     "sub": "MXFP8 路由输入预量化（侧流）",
+     "kind": "quant",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v2.py:1448",
+     "tag": ""
+    },
+    {
+     "id": "n1",
+     "label": "m_grouped_fp8_fp4",
+     "sub": "w13（GroupGemm-1）[n,K]·[E,N,K]",
+     "kind": "gemm",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/deep_gemm_wrapper/entrypoint.py:166; third_party/DeepGEMM/deep_gemm/_C.py:129,206",
+     "tag": ""
+    },
+    {
+     "id": "n2",
+     "label": "m_grouped_fp8_masked",
+     "sub": "fp8_m_grouped_gemm_nt_masked（EP）",
+     "kind": "gemm",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/deep_gemm_wrapper/entrypoint.py:90; third_party/DeepGEMM/deep_gemm/_C.py:206",
+     "tag": ""
+    },
+    {
+     "id": "n3",
+     "label": "m_grouped_bf16_masked",
+     "sub": "m_grouped_bf16_gemm_nt_masked",
+     "kind": "gemm",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/deep_gemm_wrapper/entrypoint.py:132; third_party/DeepGEMM/deep_gemm/_C.py:254",
+     "tag": ""
+    },
+    {
+     "id": "o1",
+     "label": "silu_mul_contig_quant",
+     "sub": "silu_and_mul_contig_post_quant",
+     "kind": "act",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/moe_runner/deep_gemm.py:619,728; third_party/sglang/python/sglang/kernels/ops/activation/silu_and_mul_clamp.py:61",
+     "tag": ""
+    },
+    {
+     "id": "o2",
+     "label": "silu_and_mul_clamp",
+     "sub": "SwiGLU clamp（Hopper）",
+     "kind": "act",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/moe_runner/deep_gemm.py:753",
+     "tag": ""
+    },
+    {
+     "id": "o3",
+     "label": "relu2",
+     "sub": "非 gated 专家激活",
+     "kind": "act",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/moe_runner/deep_gemm.py:594",
+     "tag": ""
+    },
+    {
+     "id": "p1",
+     "label": "m_grouped_fp8_fp4",
+     "sub": "w2（GroupGemm-2）[n,N/2]·[E,K,N/2]",
+     "kind": "gemm",
+     "col": 4,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/moe_runner/deep_gemm.py:816,1119; third_party/DeepGEMM/deep_gemm/_C.py:129",
+     "tag": ""
+    },
+    {
+     "id": "q1",
+     "label": "dispatcher.combine",
+     "sub": "standard 回程 [n,5120]",
+     "kind": "comm",
+     "col": 5,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/fused_moe_triton/layer.py:2003",
+     "tag": ""
+    },
+    {
+     "id": "q2",
+     "label": "low_latency_combine",
+     "sub": "DeepEP combine（EP）",
+     "kind": "comm",
+     "col": 5,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/token_dispatcher/deepep.py:1225",
+     "tag": ""
+    },
+    {
+     "id": "q3",
+     "label": "tensor_all_reduce",
+     "sub": "tensor_model_parallel_all_reduce",
+     "kind": "comm",
+     "col": 5,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/moe/fused_moe_triton/layer.py:2011",
+     "tag": ""
+    },
+    {
+     "id": "q4",
+     "label": "shared: gate_up_proj",
+     "sub": "共享专家 gate_up [n,2·中]",
+     "kind": "gemm",
+     "col": 5,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v2.py:439,492",
+     "tag": ""
+    },
+    {
+     "id": "q5",
+     "label": "shared: silu_and_mul_clamp",
+     "sub": "共享专家激活",
+     "kind": "act",
+     "col": 5,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v2.py:595",
+     "tag": ""
+    },
+    {
+     "id": "q6",
+     "label": "shared: down_proj",
+     "sub": "共享专家 down（可 fp8 融合）",
+     "kind": "gemm",
+     "col": 5,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v2.py:519",
+     "tag": ""
+    },
+    {
+     "id": "q7",
+     "label": "moe_finalize_fuse_shared",
+     "sub": "共享专家输出融合相加",
+     "kind": "ops",
+     "col": 5,
+     "evidence": "third_party/sglang/python/sglang/kernels/ops/moe/moe_finalize_fuse_shared.py:33",
+     "tag": ""
+    }
+   ],
+   "chains": [
+    [
+     "k1",
+     "k2",
+     "k3",
+     "k4"
+    ],
+    [
+     "l1",
+     "l2",
+     "l3",
+     "l4"
+    ],
+    [
+     "n1",
+     "n2",
+     "n3"
+    ],
+    [
+     "o1",
+     "o2",
+     "o3"
+    ],
+    [
+     "p1"
+    ],
+    [
+     "q1",
+     "q2",
+     "q3",
+     "q4",
+     "q5",
+     "q6",
+     "q7"
+    ]
+   ],
+   "edges": [
+    {
+     "from": "c4",
+     "to": "k1",
+     "label": "层 FFN 边界",
+     "tone": "kv"
+    },
+    {
+     "from": "k1",
+     "to": "k2",
+     "label": "MegaMoE",
+     "tone": "special"
+    },
+    {
+     "from": "k1",
+     "to": "k3",
+     "label": "常规门控",
+     "tone": "default"
+    },
+    {
+     "from": "k3",
+     "to": "k4",
+     "label": "router logits [n,E]",
+     "tone": "default"
+    },
+    {
+     "from": "k4",
+     "to": "l1",
+     "label": "topk ids/w",
+     "tone": "expert"
+    },
+    {
+     "from": "k4",
+     "to": "l2",
+     "label": "topk ids/w",
+     "tone": "expert"
+    },
+    {
+     "from": "k4",
+     "to": "l3",
+     "label": "MegaMoE topk",
+     "tone": "special"
+    },
+    {
+     "from": "l1",
+     "to": "n1",
+     "label": "routed x",
+     "tone": "expert"
+    },
+    {
+     "from": "l2",
+     "to": "n2",
+     "label": "packed recv",
+     "tone": "expert"
+    },
+    {
+     "from": "l3",
+     "to": "n1",
+     "label": "buf 内",
+     "tone": "special"
+    },
+    {
+     "from": "l4",
+     "to": "n1",
+     "label": "fp8 pre-quant",
+     "tone": "expert"
+    },
+    {
+     "from": "n1",
+     "to": "o1",
+     "label": "gateup [n,N]",
+     "tone": "expert"
+    },
+    {
+     "from": "n1",
+     "to": "o2",
+     "label": "gateup",
+     "tone": "expert"
+    },
+    {
+     "from": "n2",
+     "to": "o1",
+     "label": "masked gateup",
+     "tone": "expert"
+    },
+    {
+     "from": "o1",
+     "to": "p1",
+     "label": "fp8 down in",
+     "tone": "expert"
+    },
+    {
+     "from": "o2",
+     "to": "p1",
+     "label": "bf16 down in",
+     "tone": "expert"
+    },
+    {
+     "from": "p1",
+     "to": "q1",
+     "label": "expert out",
+     "tone": "expert"
+    },
+    {
+     "from": "p1",
+     "to": "q2",
+     "label": "expert out",
+     "tone": "expert"
+    },
+    {
+     "from": "q1",
+     "to": "q3",
+     "label": "TP reduce",
+     "tone": "special"
+    },
+    {
+     "from": "q3",
+     "to": "q4",
+     "label": "共享专家（并行流）",
+     "tone": "shared"
+    },
+    {
+     "from": "q4",
+     "to": "q5",
+     "label": "gate_up",
+     "tone": "shared"
+    },
+    {
+     "from": "q5",
+     "to": "q6",
+     "label": "silu 后",
+     "tone": "shared"
+    },
+    {
+     "from": "q6",
+     "to": "q7",
+     "label": "shared out",
+     "tone": "shared"
+    },
+    {
+     "from": "q7",
+     "to": "c4",
+     "label": "残差加回",
+     "tone": "kv"
+    }
+   ]
+  },
+  {
+   "id": "framework",
+   "title": "⑤ 框架特有（DSpark/多后端/prefill 差异）",
+   "subtitle": "DSpark 投机（draft rope/commit/verify）、多后端注意力分支、prefill 差异（workspace 解量化、Q8KV8）、CP/Engram/Mega-mHC 原语",
+   "columns": [
+    "DSpark 投机",
+    "索引/注意力后端分支",
+    "prefill 差异",
+    "通信与杂项"
+   ],
+   "nodes": [
+    {
+     "id": "r1",
+     "label": "fused_q_norm_rope",
+     "sub": "draft Q norm+RoPE（无 q_head_norm）",
+     "kind": "rope",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4_dspark.py:14; third_party/sglang/python/sglang/srt/models/deepseek_v4.py:1868",
+     "tag": "dspark"
+    },
+    {
+     "id": "r2",
+     "label": "draft_query_rope",
+     "sub": "draft_rope_ 逆序（DSpark draft）",
+     "kind": "rope",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4_dspark.py:192,310",
+     "tag": "dspark"
+    },
+    {
+     "id": "r3",
+     "label": "CommitKvProj",
+     "sub": "draft KV 提交投影",
+     "kind": "gemm",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4_dspark.py:20",
+     "tag": "dspark"
+    },
+    {
+     "id": "r4",
+     "label": "DSparkAttention.forward",
+     "sub": "compress_ratio=0 注意力（target verify）",
+     "kind": "attn",
+     "col": 0,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4_dspark.py:214,296",
+     "tag": "dspark"
+    },
+    {
+     "id": "s1",
+     "label": "flash_mla_with_kvcache",
+     "sub": "flashmla_backend 包装（decode）",
+     "kind": "attn",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/kernels/ops/attention/flash_mla_interface.py:77,136",
+     "tag": ""
+    },
+    {
+     "id": "s2",
+     "label": "aiter_fp4_paged_mqa_logits",
+     "sub": "HIP fp4 索引 logits",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/indexer.py:986",
+     "tag": ""
+    },
+    {
+     "id": "s3",
+     "label": "tilelang_fp8_mqa_logits",
+     "sub": "TileLang 索引 logits（可选）",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/indexer.py:810",
+     "tag": ""
+    },
+    {
+     "id": "s4",
+     "label": "fp8_paged_mqa_logits_torch",
+     "sub": "torch 向量化兜底",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/indexer.py:814,818",
+     "tag": ""
+    },
+    {
+     "id": "t1",
+     "label": "fused_k_norm_rope_flashmla",
+     "sub": "unified 外 KV norm+RoPE 直写",
+     "kind": "cache",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/mem_cache/deepseek_v4_memory_pool.py:2444",
+     "tag": ""
+    },
+    {
+     "id": "t2",
+     "label": "fused_norm_rope_inplace",
+     "sub": "bf16 kv 中间态（CP prefill）",
+     "kind": "ops",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:1952",
+     "tag": ""
+    },
+    {
+     "id": "t3",
+     "label": "cast_q_fp8_q8kv8",
+     "sub": "cast_q_fp8_for_q8kv8_prefill",
+     "kind": "quant",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/deepseek_v4_backend.py:4967",
+     "tag": "prefill"
+    },
+    {
+     "id": "t4",
+     "label": "sparse_mla_q8kv8_fwd",
+     "sub": "sparse_mla_q8kv8_prefill_fwd（SM90）",
+     "kind": "attn",
+     "col": 2,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/deepseek_v4_backend.py:5098",
+     "tag": "prefill"
+    },
+    {
+     "id": "u1",
+     "label": "cp_materialize_global",
+     "sub": "cp_materialize_global_token_order",
+     "kind": "comm",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/attention/dsv4/compressor.py:156",
+     "tag": ""
+    },
+    {
+     "id": "u2",
+     "label": "mhc_stream_mean",
+     "sub": "DSpark aux 捕获均值",
+     "kind": "ops",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:4971",
+     "tag": "dspark"
+    },
+    {
+     "id": "u3",
+     "label": "engram_gate",
+     "sub": "Engram 门控加权（层内）",
+     "kind": "ops",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/engram.py:2032",
+     "tag": "engram"
+    },
+    {
+     "id": "u4",
+     "label": "mhc_mega_boundary",
+     "sub": "Mega-mHC prefill 融合边界",
+     "kind": "ops",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/models/deepseek_v4_mhc.py:883",
+     "tag": "prefill"
+    },
+    {
+     "id": "u5",
+     "label": "fused_engram_gate",
+     "sub": "enGram 门控 kernel",
+     "kind": "ops",
+     "col": 3,
+     "evidence": "third_party/sglang/python/sglang/srt/layers/engram.py:28",
+     "tag": "engram"
+    }
+   ],
+   "chains": [
+    [
+     "r1",
+     "r2",
+     "r3",
+     "r4"
+    ],
+    [
+     "s1",
+     "s2",
+     "s3",
+     "s4"
+    ],
+    [
+     "t1",
+     "t2",
+     "t3",
+     "t4"
+    ],
+    [
+     "u1",
+     "u2",
+     "u3",
+     "u4",
+     "u5"
+    ]
+   ],
+   "edges": [
+    {
+     "from": "m3",
+     "to": "r1",
+     "label": "draft x",
+     "tone": "special"
+    },
+    {
+     "from": "r1",
+     "to": "r4",
+     "label": "draft q",
+     "tone": "special"
+    },
+    {
+     "from": "r3",
+     "to": "r4",
+     "label": "KV 提交",
+     "tone": "special"
+    },
+    {
+     "from": "r4",
+     "to": "h1",
+     "label": "draft attn out",
+     "tone": "special"
+    },
+    {
+     "from": "g2",
+     "to": "s1",
+     "label": "decode 分支",
+     "tone": "special"
+    },
+    {
+     "from": "e4",
+     "to": "s2",
+     "label": "HIP 分支",
+     "tone": "special"
+    },
+    {
+     "from": "e4",
+     "to": "s3",
+     "label": "TileLang 分支",
+     "tone": "special"
+    },
+    {
+     "from": "e4",
+     "to": "s4",
+     "label": "torch 分支",
+     "tone": "special"
+    },
+    {
+     "from": "b2",
+     "to": "t1",
+     "label": "非 unified 存储",
+     "tone": "kv"
+    },
+    {
+     "from": "b2",
+     "to": "t2",
+     "label": "CP 中间态",
+     "tone": "special"
+    },
+    {
+     "from": "g1",
+     "to": "t3",
+     "label": "prefill Q8KV8",
+     "tone": "special"
+    },
+    {
+     "from": "t3",
+     "to": "t4",
+     "label": "q fp8",
+     "tone": "special"
+    },
+    {
+     "from": "b2",
+     "to": "u1",
+     "label": "CP all-gather",
+     "tone": "special"
+    },
+    {
+     "from": "c4",
+     "to": "u2",
+     "label": "DSpark aux",
+     "tone": "special"
+    },
+    {
+     "from": "a2",
+     "to": "u3",
+     "label": "Engram 层",
+     "tone": "special"
+    },
+    {
+     "from": "c2",
+     "to": "u4",
+     "label": "Mega prefill",
+     "tone": "special"
+    }
+   ]
+  }
+ ]
+}

@@ -3,43 +3,53 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DeepSeek-V4.1-Flash 算子数据流 · DeepInfer</title>
+<title>DeepSeek-V4.1-Flash · 算子调用计算图 · DeepInfer</title>
 <link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <header>
-  <h1>DeepSeek-V4.1-Flash · 算子数据流图（DeepInfer）</h1>
-  <div class="sub">一个 token 从 <code>input_ids</code> 到 <code>logits</code> 的每一步具体算子 —— DeepInfer 特有：<b>YOCO 跨层共享 · SWA/CA/ICA 三缓存 · v41f 融合 kernel · DSpark 投机</b>。</div>
+  <h1>DeepSeek-V4.1-Flash · 算子调用计算图 · DeepInfer</h1>
+  <div class="sub">逐调用的 DeepSeek-V4.1-Flash decode 前向：每个节点 = 代码中一个真实算子/kernel 调用；悬停看源码位置。</div>
   <div class="legend">
-    <span class="l"><i style="background:#eef2ff;border-color:#4338ca"></i>GEMM（梯形 + 顶部缺口）</span>
-    <span class="l"><i style="background:#f0f9ff;border-color:#0369a1"></i>注意力 kernel</span>
-    <span class="l"><i style="background:#ecfdf5;border-color:#047857"></i>Norm</span>
-    <span class="l"><i style="background:#f5f3ff;border-color:#6d28d9"></i>RoPE</span>
-    <span class="l"><i style="background:#fefce8;border-color:#a16207"></i>量化</span>
-    <span class="l"><i style="background:#fff1f2;border-color:#be123c"></i>topk</span>
-    <span class="l"><i style="background:#f0fdf4;border-color:#15803d"></i>残差 / 合并</span>
-    <span class="l"><i style="background:#faf5ff;border-color:#7c3aed"></i>KV cache（SWA / CA / ICA）</span>
-    <span class="l"><i style="background:#fff7ed;border-color:#c2410c"></i>通信</span>
-    <span class="l"><i style="background:#f0fdfa;border-color:#0f766e"></i>激活 / 点算子</span>
+    <span class="l"><i class="sw-gemm"></i>GEMM（梯形 + 顶部缺口）</span>
+    <span class="l"><i class="sw-attn"></i>注意力 kernel</span>
+    <span class="l"><i class="sw-norm"></i>Norm</span>
+    <span class="l"><i class="sw-rope"></i>RoPE</span>
+    <span class="l"><i class="sw-quant"></i>量化 / cast</span>
+    <span class="l"><i class="sw-topk"></i>topk / 选择</span>
+    <span class="l"><i class="sw-add"></i>加 / 合并</span>
+    <span class="l"><i class="sw-cache"></i>KV cache 读写</span>
+    <span class="l"><i class="sw-comm"></i>通信 / 搬运</span>
+    <span class="l"><i class="sw-act"></i>门控激活（三角形，尖朝下）</span>
   </div>
 </header>
 
 <main>
   <section>
-    <h2>① 模型级流水线（DecoderLayer × 40 + DSpark 草稿）</h2>
-    <div class="cap">input_ids → embed_input_ids → HC-expand 展开 trunk [1,n,4,5120] → 40 × DeepseekDecoderLayer → hc_shifted fold → output_norm → LM head → logits；第 37-39 层抽 DFlash 特征 → 3 层草稿网络 → markov 校正 → confidence → sample</div>
-    <div class="graph" id="model-graph"></div>
+    <h2>① 模型级主干（逐调用）+ DSpark 草稿</h2>
+    <div class="cap">decode 主链：input_ids→embed→HC-expand(expand_to_mhc_fwd)→40×DecoderLayer→hc_shifted 折叠(mhc_post_fwd/mhc_pre_apply_mix_fwd)→output_norm→LM head(bf16_gemm_nt)→logits；DSpark：层37-39 抽特征→dflash_input_store→proj→norm→main_kv_proj→update_main_cache。prefill 差异在②③④ sub 注明。</div>
+    <div class="graph" id="g-model"></div>
   </section>
-
   <section>
-    <h2>② 单个 DecoderLayer 的完整算子数据流（×40）</h2>
-    <div class="cap">主链 = 隐藏状态；中列 = SWA 滑窗 / CA 压缩 / ICA 索引缓存；右列 = YOCO shared_hidden（首个 consumer 层 20 捕获）+ 共享专家。decode 时 <code>v41f_qkv_lora</code> 与 <code>v41f_wv_o_proj</code> 把多条链融合成单 kernel（SM100 / 950DT 专用）。</div>
-    <div class="graph" id="layer-graph"></div>
+    <h2>② 层内 mHC + Q/KV 投影与量化 + Compressor</h2>
+    <div class="cap">每层：mega_mhc(post+pre+norm+cast)×2 → v41f_qkv_lora(decode 融合)/q_a_kv_swa_proj(prefill) → q_a_norm → q_b_proj → current_hidden_proj → compress_and_update_state(C2 门控池化 / C1 直通) → CA 写+pre_rope_kv；mhc_pre_big_fuse/split_mixes/sinkhorn 为非 mega 变体。</div>
+    <div class="graph" id="g-layer_mhc"></div>
   </section>
-
-  <div class="note">
-    <b>读法：</b>DeepInfer 的 V4.1 是三家里缓存最复杂的：<b>SWA</b>（滑窗 128，MXFP8）+ <b>CA</b>（压缩 KV，FP4，逐层 ratio）+ <b>ICA</b>（索引 KV，FP4）；kv / index 由 <b>source 层</b>（kv: 2,8,14,20 / index: 2,8,14,20,24,28,32,36）产出，consumer 层复用 CrossLayerRuntime。<code>mega_mhc</code> 一次完成 post+pre+norm+fp8 cast；MoE 的 gate 用 <code>bf16_mega_gate</code>（EPLB 逻辑→物理映射）。
-  </div>
+  <section>
+    <h2>③ SWA/CA/ICA 缓存 + 稀疏 index + 注意力 + O 投影</h2>
+    <div class="cap">SWA 写(fused store)/CA·SWA load → index Q/K FP4 量化写读(store_index_kv) → MQA logits(fused_norm_rope_attn_rope_cast 内含 q norm+rope+attn+rope+cast；回退 flash_mla_*)→ deep_select.topk → Wv fp8_einsum / v41f_wv_o_proj 融合 → out_proj。</div>
+    <div class="graph" id="g-attn_cache"></div>
+  </section>
+  <section>
+    <h2>④ MoE 路由 + EP 计算 + 共享专家</h2>
+    <div class="cap">bf16_mega_gate（内含 sqrtsoftplus 评分 + noaux_tc topk + norm_topk_prob 归一化）→ EPBuffer.dispatch → m_grouped_fp8_fp4_gemm_nt_contiguous(gate_up) → swiglu_forward_and_per_token_cast → m_grouped_fp8_fp4_gemm_nt_contiguous(down) → EPBuffer.combine(+shared)；NVL 域内走 deep_gemm.fp8_fp4_mega_moe 全融合变体。</div>
+    <div class="graph" id="g-moe"></div>
+  </section>
+  <section>
+    <h2>⑤ YOCO 截断/CP、跨层共享、DFlash 投机链、主采样验证</h2>
+    <div class="cap">YOCO：compact 截断+shared_hidden/pre_rope_kv/topk 跨层传递（CrossLayerRuntime）；share-kv/index/candidate 区段复用；DFlash：main cache 写入→3×DFlashDecoderLayer(draft attn+MoE)→hc 折叠→markov_w1/w2→confidence_head_fused→fused_sample→store_mtp_info；主采样含 DSpark 拒绝验证（remap_draft_topk/get_accept_result）。</div>
+    <div class="graph" id="g-yoco_spec"></div>
+  </section>
 </main>
 
 <div class="links">
@@ -49,126 +59,1757 @@
 </div>
 
 <footer>
-  源码：<code>third_party/DeepInfer/deepinfer/model_executor/models/</code>（deepseek.py:58 · v4_modules/attn.py:813 · v41f_projections.py · compress.py · index_attn.py · hc.py:263 · mlp.py:571 · mtp/dflash.py）· DeepSeek-V4.1-Flash-1017 config（kv_lora_rank 448 · o_lora_rank 1024 · o_groups 8 · compress_ratios [0,0,2×18,1×19,0] · sliding_window 128）
+  源码：third_party/DeepInfer/deepinfer/model_executor/**（v4_modules / mtp / layers）· DeepGEMM / FlashMLA / DeepSelect / DeepEP 引用<br>
+  节点数：109（每个节点对应一次真实算子调用；悬停查看源码位置）
 </footer>
 
 <script src="graph.js"></script>
 <script>
-const modelSpec = {
-  title: "模型级（语言模型主干 + DSpark）",
-  subtitle: "input_ids[n] → … → logits[n, 129280]；DFlash 从层 37-39 抽特征",
-  colTitles: ["语言模型主干", "DSpark 草稿（DFlash ×3）"],
-  nodes: [
-    { id:"in", label:"input_ids", sub:"[n] int32", shape:"io", layer:0, col:0 },
-    { id:"embed", label:"embed_input_ids", sub:"vocab 129280→5120", shape:"ops", layer:1, col:0 },
-    { id:"hcexp", label:"HC-expand", sub:"[n,5120]→[1,n,4,5120]", shape:"ops", layer:2, col:0, tag:"mHC 4 路" },
-    { id:"loop", label:"DecoderLayer × 40", sub:"见下方单层图", shape:"attn", layer:3, col:0, w:260 },
-    { id:"fold", label:"hc_shifted fold", sub:"mhc_pre_apply_mix 折回", shape:"ops", layer:4, col:0 },
-    { id:"norm", label:"output_norm", sub:"RMSNorm", shape:"norm", layer:5, col:0 },
-    { id:"head", label:"LM head", sub:"[n,5120]→[n,129280] · bf16_gemm", shape:"gemm", layer:6, col:0 },
-    { id:"out", label:"logits", sub:"[n,129280] fp32", shape:"io", layer:7, col:0 },
-    // DSpark 分支
-    { id:"dstore", label:"dflash_input_store", sub:"层 37-39 · trunk 均值 → [n,3·5120]", shape:"ops", layer:2, col:1, tag:"DFlash" },
-    { id:"dcache", label:"DFlash main cache", sub:"proj 15360→5120 → norm → main_kv_proj", shape:"cache", layer:3, col:1 },
-    { id:"draft", label:"3 × DFlashDecoderLayer", sub:"DFlashAttn + MoE(128·topk3) · win128+块5", shape:"attn", layer:4, col:1, w:260, tag:"草稿" },
-    { id:"markov", label:"markov 校正", sub:"w1 / w2 · rank 256", shape:"ops", layer:5, col:1 },
-    { id:"conf", label:"confidence head", sub:"sigmoid 接受率", shape:"softmax", layer:6, col:1 },
-    { id:"samp", label:"fused_sample", sub:"草稿 token + logprobs", shape:"topk", layer:7, col:1 },
-  ],
-  edges: [
-    { from:"in", to:"embed", label:"token id" },
-    { from:"embed", to:"hcexp", label:"[n,5120]" },
-    { from:"hcexp", to:"loop", label:"[1,n,4,5120]" },
-    { from:"loop", to:"fold", label:"[1,n,4,5120]" },
-    { from:"fold", to:"norm", label:"[n,5120]" },
-    { from:"norm", to:"head", label:"[n,5120]" },
-    { from:"head", to:"out", label:"logits" },
-    { from:"loop", to:"dstore", label:"层 37-39 特征", tone:"special" },
-    { from:"dstore", to:"dcache", label:"dflash_input" },
-    { from:"dcache", to:"draft", label:"draft KV" },
-    { from:"draft", to:"markov", label:"draft logits" },
-    { from:"markov", to:"conf", label:"校正 logits" },
-    { from:"conf", to:"samp", label:"接受率" },
-  ],
-};
-
-const layerSpec = {
-  title: "DecoderLayer 内部 · 全部具体算子（DeepInfer）",
-  subtitle: "主链 = 隐藏状态；中列 = SWA / CA / ICA 缓存；右列 = YOCO shared_hidden + 共享专家",
-  colTitles: ["主链（隐藏状态）", "SWA / CA / ICA 缓存", "YOCO + 共享专家"],
-  nodes: [
-    { id:"x", label:"层输入 x", sub:"[1,n,4,5120]", shape:"io", layer:0, col:0 },
-    { id:"mega", label:"mega_mhc（attn）", sub:"post+pre+norm+cast 融合", shape:"norm", layer:1, col:0, tag:"融合" },
-    { id:"qkvproj", label:"q_a_kv_swa_proj", sub:"5120→1792 → q_a + kv_swa", shape:"gemm", layer:2, col:0 },
-    { id:"qnorm", label:"q_a_norm", sub:"RMSNorm（out_scale 2）", shape:"norm", layer:3, col:0 },
-    { id:"qbproj", label:"q_b_proj", sub:"1280→36864 = q_b + index_q_b", shape:"gemm", layer:4, col:0 },
-    { id:"qrope", label:"q norm + rope", sub:"YARN", shape:"rope", layer:5, col:0 },
-    { id:"qquant", label:"q FP4 量化", sub:"e2m1 / 16 / e4m3sf", shape:"quant", layer:6, col:0 },
-    { id:"attn", label:"attention", sub:"flash_mla_sparse_fwd / with_kvcache", shape:"attn", layer:9, col:0, w:250, tag:"融合 norm+rope+attn" },
-    { id:"wv", label:"fp8_einsum（Wv）", sub:"[8,1024,4096] · n_wv_group=8", shape:"gemm", layer:10, col:0 },
-    { id:"outp", label:"out_proj", sub:"8192→5120 · v41f_wv_o_proj", shape:"gemm", layer:11, col:0 },
-    { id:"mega2", label:"mega_mhc（ffn）", sub:"post+pre+norm+cast 融合", shape:"norm", layer:12, col:0, tag:"融合" },
-    { id:"gate", label:"bf16_mega_gate", sub:"5120→384 · sqrtsoftplus + EPLB", shape:"gemm", layer:13, col:0 },
-    { id:"topk", label:"topk 6/384", sub:"noaux_tc + load bias", shape:"topk", layer:14, col:0 },
-    { id:"disp", label:"DeepEP dispatch", sub:"异步通信流 · 与计算重叠", shape:"comm", layer:15, col:0 },
-    { id:"gu", label:"grouped GEMM gate_up", sub:"FP8×FP4 · m_grouped_nt", shape:"gemm", layer:16, col:0 },
-    { id:"swiglu", label:"swiglu + cast", sub:"per-token fp8 · clamp 10", shape:"act", layer:17, col:0 },
-    { id:"down", label:"grouped GEMM down", sub:"2304→5120", shape:"gemm", layer:18, col:0 },
-    { id:"comb", label:"DeepEP combine", sub:"routed + shared bias", shape:"add", layer:19, col:0 },
-    { id:"fold", label:"HC fold（mhc_post）", sub:"mhc_pre_apply_mix", shape:"ops", layer:20, col:0 },
-    { id:"y", label:"层输出 y", sub:"[n,5120]", shape:"io", layer:21, col:0 },
-    // 中列：SWA / CA / ICA
-    { id:"swa", label:"kv_swa 融合写 cache", sub:"norm+rope+cast+store · win 128", shape:"cache", layer:3, col:1 },
-    { id:"comp", label:"Compressor（CA）", sub:"C2 门控+latent / C1 直通 · FP4", shape:"ops", layer:6, col:1, tag:"CA" },
-    { id:"kproj", label:"KProject + cast", sub:"norm+rope → FP4 ica_cache", shape:"ops", layer:7, col:1, tag:"ICA" },
-    { id:"idx", label:"MQA logits + topk", sub:"DSA 稀疏 · deep_select 512", shape:"topk", layer:8, col:1, tag:"稀疏" },
-    { id:"load", label:"load_paged_kv_cache", sub:"ca / swa → 连续 buffer", shape:"cache", layer:9, col:1 },
-    // 右列：YOCO + 共享专家
-    { id:"yoco", label:"shared_hidden（YOCO）", sub:"层 20 捕获 · CrossLayerRuntime", shape:"ops", layer:2, col:2, tag:"跨层" },
-    { id:"sgu", label:"shared gate_up", sub:"5120→4608", shape:"gemm", layer:16, col:2 },
-    { id:"ssw", label:"shared swiglu", sub:"Silu×Up", shape:"act", layer:17, col:2 },
-    { id:"sdown", label:"shared down", sub:"2304→5120", shape:"gemm", layer:18, col:2 },
-  ],
-  edges: [
-    { from:"x", to:"mega", label:"[1,n,4,5120]" },
-    { from:"mega", to:"qkvproj", label:"x_norm [n,5120]" },
-    { from:"qkvproj", to:"qnorm", label:"q_a [n,1280]" },
-    { from:"qkvproj", to:"swa", label:"kv_swa [n,512]", tone:"kv" },
-    { from:"qnorm", to:"qbproj", label:"[n,1280]" },
-    { from:"qbproj", to:"qrope", label:"q_b + index_q_b" },
-    { from:"qrope", to:"qquant", label:"q_rope" },
-    { from:"qquant", to:"attn", label:"q FP4" },
-    { from:"attn", to:"wv", label:"ctx [n,64,512] fp8" },
-    { from:"wv", to:"outp", label:"wv [n,8,1024]" },
-    { from:"outp", to:"mega2", label:"attn_out [n,5120]" },
-    { from:"mega2", to:"gate", label:"x1_n [n,5120]" },
-    { from:"gate", to:"topk", label:"scores [n,384]" },
-    { from:"topk", to:"disp", label:"idx/w [n,6]", tone:"kv" },
-    { from:"mega2", to:"disp", label:"x_fp8", tone:"expert" },
-    { from:"disp", to:"gu", label:"[n·6,5120]" },
-    { from:"gu", to:"swiglu", label:"[n·6,4608]" },
-    { from:"swiglu", to:"down", label:"[n·6,2304]" },
-    { from:"down", to:"comb", label:"[n·6,5120]" },
-    { from:"mega2", to:"sgu", label:"[n,5120]", tone:"shared" },
-    { from:"sgu", to:"ssw", label:"[n,4608]" },
-    { from:"ssw", to:"sdown", label:"[n,2304]" },
-    { from:"sdown", to:"comb", label:"shared [n,5120]", tone:"shared" },
-    { from:"comb", to:"fold", label:"[n,5120]" },
-    { from:"fold", to:"y", label:"[n,5120]" },
-    { from:"qkvproj", to:"comp", label:"projected kv", tone:"kv" },
-    { from:"comp", to:"kproj", label:"pre_rope_kv" },
-    { from:"kproj", to:"idx", label:"ica_cache 读出" },
-    { from:"qrope", to:"idx", label:"index_q_b FP4", tone:"kv" },
-    { from:"idx", to:"load", label:"kv_ca_index [n,512]" },
-    { from:"load", to:"attn", label:"连续 kv + 索引", tone:"kv" },
-    { from:"swa", to:"attn", label:"swa_cache 读出", tone:"kv" },
-    { from:"mega", to:"yoco", label:"层 20 捕获", tone:"special" },
-    { from:"yoco", to:"comp", label:"shared_hidden 复用", tone:"special" },
-  ],
-};
-
-renderGraph(document.getElementById("model-graph"), modelSpec);
-renderGraph(document.getElementById("layer-graph"), layerSpec);
+const SPECS = [
+  ["g-model", {
+   "title": "① 模型级主干（逐调用）+ DSpark 草稿",
+   "subtitle": "decode 主链：input_ids→embed→HC-expand(expand_to_mhc_fwd)→40×DecoderLayer→hc_shifted 折叠(mhc_post_fwd/mhc_pre_apply_mix_fwd)→output_norm→LM head(bf16_gemm_nt)→logits；DSpark：层37-39 抽特征→dflash_input_store→proj→norm→main_kv_proj→update_main_cache。prefill 差异在②③④ sub 注明。",
+   "nodes": [
+    {
+     "id": "model::s1_input_ids",
+     "label": "input_ids",
+     "shape": "io",
+     "col": 0,
+     "layer": 0,
+     "sub": "输入占位 [n] int32",
+     "tag": "io",
+     "_raw": "s1_input_ids"
+    },
+    {
+     "id": "model::s1_embed",
+     "label": "embed_tokens→gather_tl",
+     "shape": "ops",
+     "col": 0,
+     "layer": 1,
+     "sub": "vocab lookup [n,vocab]→[n,5120]",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/vocab_parallel_embedding.py:23",
+     "_raw": "s1_embed"
+    },
+    {
+     "id": "model::s1_expand",
+     "label": "expand_to_mhc_fwd",
+     "shape": "ops",
+     "col": 0,
+     "layer": 2,
+     "sub": "首层 trunk 展开 [n,5120]→[n,4,5120]",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/hc.py:199",
+     "_raw": "s1_expand"
+    },
+    {
+     "id": "model::s1_loop40",
+     "label": "40×DecoderLayer",
+     "shape": "io",
+     "col": 0,
+     "layer": 3,
+     "sub": "层循环占位→②③④ 逐算子",
+     "tag": "io",
+     "_raw": "s1_loop40"
+    },
+    {
+     "id": "model::s1_hc_post",
+     "label": "mhc_post_fwd",
+     "shape": "ops",
+     "col": 0,
+     "layer": 4,
+     "sub": "末层 ffn out 折回 trunk",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/deepseek.py:255",
+     "_raw": "s1_hc_post"
+    },
+    {
+     "id": "model::s1_pre_apply_mix",
+     "label": "mhc_pre_apply_mix_fwd",
+     "shape": "ops",
+     "col": 0,
+     "layer": 5,
+     "sub": "hc_shifted 末段 mix→单路 [n,5120]",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/deepseek.py:258",
+     "_raw": "s1_pre_apply_mix"
+    },
+    {
+     "id": "model::s1_out_norm",
+     "label": "output_norm(norm_fwd)",
+     "shape": "norm",
+     "col": 0,
+     "layer": 6,
+     "sub": "RMSNorm 5120 (norm_forward)",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/deepseek.py:267",
+     "_raw": "s1_out_norm"
+    },
+    {
+     "id": "model::s1_gather_sel",
+     "label": "gather_tl (selected)",
+     "shape": "ops",
+     "col": 0,
+     "layer": 7,
+     "sub": "采样选行（prefill 亦用）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:406",
+     "_raw": "s1_gather_sel"
+    },
+    {
+     "id": "model::s1_lm_gemm",
+     "label": "bf16_gemm_nt",
+     "shape": "gemm",
+     "col": 0,
+     "layer": 8,
+     "sub": "LM head GEMM→logits",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:29",
+     "_raw": "s1_lm_gemm"
+    },
+    {
+     "id": "model::s1_logits",
+     "label": "logits",
+     "shape": "io",
+     "col": 0,
+     "layer": 9,
+     "sub": "输出占位 [n,vocab] fp32",
+     "tag": "io",
+     "_raw": "s1_logits"
+    },
+    {
+     "id": "model::s1_dflash_store",
+     "label": "dflash_input_store_tl",
+     "shape": "ops",
+     "col": 1,
+     "layer": 0,
+     "sub": "层37-39 attn-norm 后取特征 mean-reduce",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/decoder_layer.py:95",
+     "_raw": "s1_dflash_store"
+    },
+    {
+     "id": "model::s1_dproj",
+     "label": "projection(fc)",
+     "shape": "gemm",
+     "col": 1,
+     "layer": 1,
+     "sub": "[n,3×5120]→[n,5120] 目标层特征融合",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:228",
+     "_raw": "s1_dproj"
+    },
+    {
+     "id": "model::s1_dproj_norm",
+     "label": "projection_norm",
+     "shape": "norm",
+     "col": 1,
+     "layer": 2,
+     "sub": "RMSNorm 5120",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:228",
+     "_raw": "s1_dproj_norm"
+    },
+    {
+     "id": "model::s1_main_kv_proj",
+     "label": "main_kv_proj",
+     "shape": "gemm",
+     "col": 1,
+     "layer": 3,
+     "sub": "[n,5120]→[n,3×512] 3 层 main K",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:229",
+     "_raw": "s1_main_kv_proj"
+    },
+    {
+     "id": "model::s1_upd_main_cache",
+     "label": "update_main_cache",
+     "shape": "cache",
+     "col": 1,
+     "layer": 4,
+     "sub": "fused 写 DFlash main swa_cache",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:1043",
+     "_raw": "s1_upd_main_cache"
+    },
+    {
+     "id": "model::s1_dflash_layers",
+     "label": "3×DFlashDecoderLayer",
+     "shape": "io",
+     "col": 1,
+     "layer": 5,
+     "sub": "draft 层循环占位→⑤ col2/col3 逐算子",
+     "tag": "io",
+     "_raw": "s1_dflash_layers"
+    }
+   ],
+   "edges": [
+    {
+     "from": "model::s1_input_ids",
+     "to": "model::s1_embed",
+     "label": "[n]→[n,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "model::s1_embed",
+     "to": "model::s1_expand",
+     "label": "[n,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "model::s1_expand",
+     "to": "model::s1_loop40",
+     "label": "trunk [n,4,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "model::s1_loop40",
+     "to": "model::s1_hc_post",
+     "label": "第40层 ffn out",
+     "tone": "default"
+    },
+    {
+     "from": "model::s1_loop40",
+     "to": "model::s1_dflash_store",
+     "label": "37-39 层特征",
+     "tone": "special"
+    },
+    {
+     "from": "model::s1_hc_post",
+     "to": "model::s1_pre_apply_mix",
+     "label": "hc_shifted 折叠",
+     "tone": "default"
+    },
+    {
+     "from": "model::s1_pre_apply_mix",
+     "to": "model::s1_out_norm",
+     "label": "[n,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "model::s1_out_norm",
+     "to": "model::s1_gather_sel",
+     "label": "[n,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "model::s1_gather_sel",
+     "to": "model::s1_lm_gemm",
+     "label": "[n,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "model::s1_lm_gemm",
+     "to": "model::s1_logits",
+     "label": "[n,vocab]",
+     "tone": "default"
+    },
+    {
+     "from": "model::s1_dflash_store",
+     "to": "model::s1_dproj",
+     "label": "[n,3×5120]",
+     "tone": "special"
+    },
+    {
+     "from": "model::s1_dproj",
+     "to": "model::s1_dproj_norm",
+     "label": "[n,5120]",
+     "tone": "special"
+    },
+    {
+     "from": "model::s1_dproj_norm",
+     "to": "model::s1_main_kv_proj",
+     "label": "[n,5120]",
+     "tone": "special"
+    },
+    {
+     "from": "model::s1_main_kv_proj",
+     "to": "model::s1_upd_main_cache",
+     "label": "[n,3,512]",
+     "tone": "kv"
+    },
+    {
+     "from": "model::s1_upd_main_cache",
+     "to": "model::s1_dflash_layers",
+     "label": "main K→draft attn",
+     "tone": "kv"
+    }
+   ],
+   "colTitles": [
+    "主链 decode",
+    "DSpark 草稿链"
+   ]
+  }],  ["g-layer_mhc", {
+   "title": "② 层内 mHC + Q/KV 投影与量化 + Compressor",
+   "subtitle": "每层：mega_mhc(post+pre+norm+cast)×2 → v41f_qkv_lora(decode 融合)/q_a_kv_swa_proj(prefill) → q_a_norm → q_b_proj → current_hidden_proj → compress_and_update_state(C2 门控池化 / C1 直通) → CA 写+pre_rope_kv；mhc_pre_big_fuse/split_mixes/sinkhorn 为非 mega 变体。",
+   "nodes": [
+    {
+     "id": "layer_mhc::s2_expand",
+     "label": "expand_to_mhc_fwd",
+     "shape": "ops",
+     "col": 0,
+     "layer": 0,
+     "sub": "仅首层；[n,5120]→[n,4,5120]",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/hc.py:199",
+     "_raw": "s2_expand"
+    },
+    {
+     "id": "layer_mhc::s2_mega_mhc",
+     "label": "deep_gemm.mega_mhc",
+     "shape": "ops",
+     "col": 0,
+     "layer": 1,
+     "sub": "post+pre+norm+cast 融合，每子层×1（层内×2）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/hc.py:263",
+     "_raw": "s2_mega_mhc"
+    },
+    {
+     "id": "layer_mhc::s2_big_fuse",
+     "label": "mhc_pre_big_fuse_fwd",
+     "shape": "ops",
+     "col": 0,
+     "layer": 2,
+     "sub": "变体：非 shifted 首层 attn pre（含 reduce）",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mhc_modeling.py:121",
+     "_raw": "s2_big_fuse"
+    },
+    {
+     "id": "layer_mhc::s2_prenorm_gemm",
+     "label": "tf32_hc_prenorm_gemm",
+     "shape": "gemm",
+     "col": 0,
+     "layer": 3,
+     "sub": "变体：非 mega pre 的 split-K GEMM",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mhc_ops.py:106",
+     "_raw": "s2_prenorm_gemm"
+    },
+    {
+     "id": "layer_mhc::s2_reduce_norm",
+     "label": "mhc_reduce_partials+norm",
+     "shape": "norm",
+     "col": 0,
+     "layer": 4,
+     "sub": "变体：mhc_reduce_partials_and_rmsnorm",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mhc_ops.py:133",
+     "_raw": "s2_reduce_norm",
+     "w": 240
+    },
+    {
+     "id": "layer_mhc::s2_split_mixes",
+     "label": "mhc_pre_split_mixes_fwd",
+     "shape": "ops",
+     "col": 0,
+     "layer": 5,
+     "sub": "变体：hc_shifted 非 mega pre mix 拆分",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mhc_ops.py:73",
+     "_raw": "s2_split_mixes",
+     "w": 240
+    },
+    {
+     "id": "layer_mhc::s2_sinkhorn",
+     "label": "mhc_sinkhorn_fwd",
+     "shape": "ops",
+     "col": 0,
+     "layer": 6,
+     "sub": "变体：comb_res_mix 归一化",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mhc_ops.py:93",
+     "_raw": "s2_sinkhorn"
+    },
+    {
+     "id": "layer_mhc::s2_per_token_cast",
+     "label": "per_token_cast",
+     "shape": "quant",
+     "col": 0,
+     "layer": 7,
+     "sub": "变体：非 mxfp8 128-gran 时单独 cast",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/hc.py:306",
+     "_raw": "s2_per_token_cast"
+    },
+    {
+     "id": "layer_mhc::s2_q_a_kv_swa_proj",
+     "label": "q_a_kv_swa_proj",
+     "shape": "gemm",
+     "col": 1,
+     "layer": 0,
+     "sub": "Q_A+KV_SWA 融合 [5120]→[1280+512]",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:425",
+     "_raw": "s2_q_a_kv_swa_proj"
+    },
+    {
+     "id": "layer_mhc::s2_v41f_qkv",
+     "label": "v41f_qkv_lora",
+     "shape": "gemm",
+     "col": 1,
+     "layer": 1,
+     "sub": "decode 融合 Q_A+KV_A+q_a_norm+q_b+KV 写",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/v41f_projections.py:138",
+     "_raw": "s2_v41f_qkv"
+    },
+    {
+     "id": "layer_mhc::s2_q_a_norm",
+     "label": "q_a_norm(norm+cast)",
+     "shape": "norm",
+     "col": 1,
+     "layer": 2,
+     "sub": "norm_forward_and_cast [1280]",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:492",
+     "_raw": "s2_q_a_norm"
+    },
+    {
+     "id": "layer_mhc::s2_q_b_proj",
+     "label": "q_b_proj",
+     "shape": "gemm",
+     "col": 1,
+     "layer": 3,
+     "sub": "q_b 含 index q_B 列 [1280]→[32768+]",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:492",
+     "_raw": "s2_q_b_proj"
+    },
+    {
+     "id": "layer_mhc::s2_q_b_rope",
+     "label": "fused_norm_rope_cast_store",
+     "shape": "rope",
+     "col": 1,
+     "layer": 4,
+     "sub": "q_b norm+rope；仅非 fused-attn 配置兜底",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:171",
+     "_raw": "s2_q_b_rope",
+     "w": 240
+    },
+    {
+     "id": "layer_mhc::s2_kv_swa_proj",
+     "label": "kv_swa_proj",
+     "shape": "gemm",
+     "col": 1,
+     "layer": 5,
+     "sub": "YOCO swa_share_hidden 变体投影",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:428",
+     "_raw": "s2_kv_swa_proj"
+    },
+    {
+     "id": "layer_mhc::s2_cur_hidden_proj",
+     "label": "current_hidden_proj",
+     "shape": "gemm",
+     "col": 2,
+     "layer": 0,
+     "sub": "KV A+Gate+index 融合（fp32 输出）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:527",
+     "_raw": "s2_cur_hidden_proj"
+    },
+    {
+     "id": "layer_mhc::s2_shared_kv_proj",
+     "label": "shared_hidden_kv_proj",
+     "shape": "gemm",
+     "col": 2,
+     "layer": 1,
+     "sub": "YOCO：共享 hidden→KV（consumer 源）",
+     "tag": "yoco",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:842",
+     "_raw": "s2_shared_kv_proj"
+    },
+    {
+     "id": "layer_mhc::s2_compress_decode",
+     "label": "compress_and_update_state",
+     "shape": "ops",
+     "col": 2,
+     "layer": 2,
+     "sub": "…_decode：C2 门控池化+state 更新（decode）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/compress.py:115",
+     "_raw": "s2_compress_decode",
+     "w": 240
+    },
+    {
+     "id": "layer_mhc::s2_compress_prefill",
+     "label": "compress_and_update_state",
+     "shape": "ops",
+     "col": 2,
+     "layer": 3,
+     "sub": "…_prefill：C2 门控池化（prefill 差异）",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/compress.py:102",
+     "_raw": "s2_compress_prefill",
+     "w": 240
+    },
+    {
+     "id": "layer_mhc::s2_ca_store",
+     "label": "fused_norm_rope_cast_store",
+     "shape": "cache",
+     "col": 2,
+     "layer": 4,
+     "sub": "CA 写 + pre_rope_kv 输出",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/compress.py:176",
+     "_raw": "s2_ca_store",
+     "w": 240
+    },
+    {
+     "id": "layer_mhc::s2_gather_c1",
+     "label": "gather_tl",
+     "shape": "ops",
+     "col": 2,
+     "layer": 5,
+     "sub": "C1 直通：CP 行序恢复/镜像（prefill CP）",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/compress.py:96",
+     "_raw": "s2_gather_c1"
+    }
+   ],
+   "edges": [
+    {
+     "from": "layer_mhc::s2_mega_mhc",
+     "to": "layer_mhc::s2_v41f_qkv",
+     "label": "attn-norm 输出 fp8",
+     "tone": "default"
+    },
+    {
+     "from": "layer_mhc::s2_v41f_qkv",
+     "to": "layer_mhc::s2_cur_hidden_proj",
+     "label": "KV 投影（hidden 侧）",
+     "tone": "kv"
+    },
+    {
+     "from": "layer_mhc::s2_q_a_kv_swa_proj",
+     "to": "layer_mhc::s2_q_a_norm",
+     "label": "q_a [n,1280]",
+     "tone": "default"
+    },
+    {
+     "from": "layer_mhc::s2_q_a_norm",
+     "to": "layer_mhc::s2_q_b_proj",
+     "label": "[n,1280]",
+     "tone": "default"
+    },
+    {
+     "from": "layer_mhc::s2_cur_hidden_proj",
+     "to": "layer_mhc::s2_compress_decode",
+     "label": "[n,1152] fp32",
+     "tone": "kv"
+    },
+    {
+     "from": "layer_mhc::s2_compress_decode",
+     "to": "layer_mhc::s2_ca_store",
+     "label": "[n,576] C2",
+     "tone": "kv"
+    },
+    {
+     "from": "layer_mhc::s2_compress_prefill",
+     "to": "layer_mhc::s2_ca_store",
+     "label": "prefill 变体",
+     "tone": "kv"
+    },
+    {
+     "from": "layer_mhc::s2_shared_kv_proj",
+     "to": "layer_mhc::s2_compress_decode",
+     "label": "YOCO KV（shared hidden）",
+     "tone": "special"
+    },
+    {
+     "from": "layer_mhc::s2_gather_c1",
+     "to": "layer_mhc::s2_ca_store",
+     "label": "C1 直通（CP 排序）",
+     "tone": "kv"
+    },
+    {
+     "from": "layer_mhc::s2_ca_store",
+     "to": "layer_mhc::s2_mega_mhc",
+     "label": "经③注意力后→ffn post+pre+norm",
+     "tone": "default"
+    }
+   ],
+   "colTitles": [
+    "mHC 融合算子",
+    "Q/KV 投影与量化",
+    "Compressor C1/C2"
+   ]
+  }],  ["g-attn_cache", {
+   "title": "③ SWA/CA/ICA 缓存 + 稀疏 index + 注意力 + O 投影",
+   "subtitle": "SWA 写(fused store)/CA·SWA load → index Q/K FP4 量化写读(store_index_kv) → MQA logits(fused_norm_rope_attn_rope_cast 内含 q norm+rope+attn+rope+cast；回退 flash_mla_*)→ deep_select.topk → Wv fp8_einsum / v41f_wv_o_proj 融合 → out_proj。",
+   "nodes": [
+    {
+     "id": "attn_cache::s3_kvswa_store",
+     "label": "fused_norm_rope_cast_store",
+     "shape": "cache",
+     "col": 0,
+     "layer": 0,
+     "sub": "kv_swa norm+rope+e4m3 cast+store",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:467",
+     "_raw": "s3_kvswa_store",
+     "w": 240
+    },
+    {
+     "id": "attn_cache::s3_swa_store",
+     "label": "store_kv_cache_tl",
+     "shape": "cache",
+     "col": 0,
+     "layer": 1,
+     "sub": "SWA 环形写 cache（prefill）",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:947",
+     "_raw": "s3_swa_store"
+    },
+    {
+     "id": "attn_cache::s3_load_ca",
+     "label": "load_paged_kv_cache_tl",
+     "shape": "cache",
+     "col": 0,
+     "layer": 2,
+     "sub": "CA 主 KV 解压 load [total_k_compressed]",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:922",
+     "_raw": "s3_load_ca"
+    },
+    {
+     "id": "attn_cache::s3_load_swa",
+     "label": "load_paged_kv_cache_tl",
+     "shape": "cache",
+     "col": 0,
+     "layer": 3,
+     "sub": "SWA KV load [num_seqs×window]",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:933",
+     "_raw": "s3_load_swa"
+    },
+    {
+     "id": "attn_cache::s3_kv_index_cat",
+     "label": "kv_index_cat_tl",
+     "shape": "ops",
+     "col": 0,
+     "layer": 4,
+     "sub": "prefill：SWA+CA 索引拼接（跨层缓存复用）",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:643",
+     "_raw": "s3_kv_index_cat"
+    },
+    {
+     "id": "attn_cache::s3_idxq_quant",
+     "label": "fused_norm_rope_cast_store",
+     "shape": "quant",
+     "col": 1,
+     "layer": 0,
+     "sub": "index Q rope+e2m1 FP4 量化",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:164",
+     "_raw": "s3_idxq_quant",
+     "w": 240
+    },
+    {
+     "id": "attn_cache::s3_kproj",
+     "label": "k_proj (KProject)",
+     "shape": "gemm",
+     "col": 1,
+     "layer": 1,
+     "sub": "pre_rope_kv→index K 线性",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:141",
+     "_raw": "s3_kproj"
+    },
+    {
+     "id": "attn_cache::s3_idxk_store",
+     "label": "store_index_kv",
+     "shape": "cache",
+     "col": 1,
+     "layer": 2,
+     "sub": "KProject norm+rope+FP4→ica_cache",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:143",
+     "_raw": "s3_idxk_store"
+    },
+    {
+     "id": "attn_cache::s3_load_ica",
+     "label": "load_paged_kv_cache_tl",
+     "shape": "cache",
+     "col": 1,
+     "layer": 3,
+     "sub": "ica_cache load（prefill；decode 直读）",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:187",
+     "_raw": "s3_load_ica"
+    },
+    {
+     "id": "attn_cache::s3_restore_cand",
+     "label": "restore_candidate_indices",
+     "shape": "ops",
+     "col": 1,
+     "layer": 4,
+     "sub": "候选块内 topk→全局 index（in-place）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:371",
+     "_raw": "s3_restore_cand",
+     "w": 240
+    },
+    {
+     "id": "attn_cache::s3_convert_idx",
+     "label": "convert_kv_index_tl",
+     "shape": "ops",
+     "col": 1,
+     "layer": 5,
+     "sub": "decode：逻辑 index→kvcache 物理 slot",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:505",
+     "_raw": "s3_convert_idx"
+    },
+    {
+     "id": "attn_cache::s3_meta_sparse",
+     "label": "get_sparse_mqa_logits_meta",
+     "shape": "ops",
+     "col": 2,
+     "layer": 0,
+     "sub": "…_sparse_mqa_logits_metadata prefill",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:270",
+     "_raw": "s3_meta_sparse",
+     "w": 240
+    },
+    {
+     "id": "attn_cache::s3_meta_paged",
+     "label": "get_paged_mqa_logits_meta",
+     "shape": "ops",
+     "col": 2,
+     "layer": 1,
+     "sub": "…_paged_mqa_logits_metadata decode",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:389",
+     "_raw": "s3_meta_paged",
+     "w": 240
+    },
+    {
+     "id": "attn_cache::s3_meta_paged_sparse",
+     "label": "get_paged_sparse_mqa_meta",
+     "shape": "ops",
+     "col": 2,
+     "layer": 2,
+     "sub": "…_paged_sparse_mqa_logits_metadata",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:407",
+     "_raw": "s3_meta_paged_sparse",
+     "w": 240
+    },
+    {
+     "id": "attn_cache::s3_mqa_dense_pf",
+     "label": "fp8_fp4_mqa_logits",
+     "shape": "gemm",
+     "col": 2,
+     "layer": 3,
+     "sub": "prefill 密集 MQA logits（relu·weights）",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:296",
+     "_raw": "s3_mqa_dense_pf"
+    },
+    {
+     "id": "attn_cache::s3_mqa_sparse_pf",
+     "label": "fp8_fp4_sparse_mqa_logits",
+     "shape": "gemm",
+     "col": 2,
+     "layer": 4,
+     "sub": "prefill 候选块内 MQA（candidate 复用）",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:314",
+     "_raw": "s3_mqa_sparse_pf",
+     "w": 240
+    },
+    {
+     "id": "attn_cache::s3_mqa_paged_dc",
+     "label": "fp8_fp4_paged_mqa_logits",
+     "shape": "gemm",
+     "col": 2,
+     "layer": 5,
+     "sub": "decode 分页 MQA logits",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:431",
+     "_raw": "s3_mqa_paged_dc",
+     "w": 240
+    },
+    {
+     "id": "attn_cache::s3_mqa_paged_sp",
+     "label": "fp8_fp4_paged_sp_logits",
+     "shape": "gemm",
+     "col": 2,
+     "layer": 6,
+     "sub": "…_paged_sparse_mqa_logits decode",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:444",
+     "_raw": "s3_mqa_paged_sp",
+     "w": 240
+    },
+    {
+     "id": "attn_cache::s3_topk",
+     "label": "deep_select.topk",
+     "shape": "topk",
+     "col": 2,
+     "layer": 7,
+     "sub": "每 query 选 top-512（候选 2048 内）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:491",
+     "_raw": "s3_topk"
+    },
+    {
+     "id": "attn_cache::s3_attn_fused",
+     "label": "fused_norm_rope_attn_cast",
+     "shape": "attn",
+     "col": 3,
+     "layer": 0,
+     "sub": "fused_norm_rope_attn_rope_cast 融合",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/attention_backend.py:104",
+     "_raw": "s3_attn_fused",
+     "w": 240
+    },
+    {
+     "id": "attn_cache::s3_attn_kvcache",
+     "label": "flash_mla_with_kvcache",
+     "shape": "attn",
+     "col": 3,
+     "layer": 1,
+     "sub": "非 fused 回退（decode）",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/attention_backend.py:120",
+     "_raw": "s3_attn_kvcache"
+    },
+    {
+     "id": "attn_cache::s3_attn_sparse",
+     "label": "flash_mla_sparse_fwd",
+     "shape": "attn",
+     "col": 3,
+     "layer": 2,
+     "sub": "非 fused 回退（prefill）",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/attention_backend.py:62",
+     "_raw": "s3_attn_sparse"
+    },
+    {
+     "id": "attn_cache::s3_ctx_cast",
+     "label": "per_token_cast",
+     "shape": "quant",
+     "col": 3,
+     "layer": 3,
+     "sub": "context→fp8（仅非 fused 输出路径）",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:212",
+     "_raw": "s3_ctx_cast"
+    },
+    {
+     "id": "attn_cache::s3_wv_einsum",
+     "label": "deep_gemm.fp8_einsum",
+     "shape": "gemm",
+     "col": 3,
+     "layer": 4,
+     "sub": "Wv 分组 bhr,hdr→bhd [n,8,1024]",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:230",
+     "_raw": "s3_wv_einsum"
+    },
+    {
+     "id": "attn_cache::s3_v41f_wv_o",
+     "label": "v41f_wv_o_proj",
+     "shape": "gemm",
+     "col": 3,
+     "layer": 5,
+     "sub": "decode 融合 Wv einsum+out_proj",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/v41f_projections.py:99",
+     "_raw": "s3_v41f_wv_o"
+    },
+    {
+     "id": "attn_cache::s3_out_proj",
+     "label": "out_proj (fp8_fp4_gemm)",
+     "shape": "gemm",
+     "col": 3,
+     "layer": 6,
+     "sub": "[n,8×1024]→[n,5120]（prefill/回退）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:240",
+     "_raw": "s3_out_proj",
+     "w": 240
+    }
+   ],
+   "edges": [
+    {
+     "from": "attn_cache::s3_kvswa_store",
+     "to": "attn_cache::s3_swa_store",
+     "label": "prefill 双写路径",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_idxq_quant",
+     "to": "attn_cache::s3_mqa_paged_dc",
+     "label": "q_fp4/sf",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_idxq_quant",
+     "to": "attn_cache::s3_mqa_dense_pf",
+     "label": "prefill q_fp4",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_kproj",
+     "to": "attn_cache::s3_idxk_store",
+     "label": "index K",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_idxk_store",
+     "to": "attn_cache::s3_load_ica",
+     "label": "写后读 ica_cache（prefill）",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_load_ica",
+     "to": "attn_cache::s3_mqa_sparse_pf",
+     "label": "index K（prefill）",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_meta_paged",
+     "to": "attn_cache::s3_mqa_paged_dc",
+     "label": "sched meta",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_meta_paged_sparse",
+     "to": "attn_cache::s3_mqa_paged_sp",
+     "label": "sched meta",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_meta_sparse",
+     "to": "attn_cache::s3_mqa_sparse_pf",
+     "label": "sched meta",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_mqa_paged_dc",
+     "to": "attn_cache::s3_topk",
+     "label": "p_sum [n,2048]",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_mqa_dense_pf",
+     "to": "attn_cache::s3_topk",
+     "label": "p_sum [n,2048]",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_mqa_sparse_pf",
+     "to": "attn_cache::s3_topk",
+     "label": "p_sum [n,2048]",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_mqa_paged_sp",
+     "to": "attn_cache::s3_topk",
+     "label": "p_sum [n,2048]",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_topk",
+     "to": "attn_cache::s3_restore_cand",
+     "label": "候选内索引",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_topk",
+     "to": "attn_cache::s3_convert_idx",
+     "label": "topk idx",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_convert_idx",
+     "to": "attn_cache::s3_attn_fused",
+     "label": "kv_ca_index",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_restore_cand",
+     "to": "attn_cache::s3_attn_fused",
+     "label": "prefill index",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_load_ca",
+     "to": "attn_cache::s3_attn_fused",
+     "label": "CA KV（prefill load）",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_load_swa",
+     "to": "attn_cache::s3_attn_fused",
+     "label": "SWA KV",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_attn_fused",
+     "to": "attn_cache::s3_v41f_wv_o",
+     "label": "context fp8",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_attn_fused",
+     "to": "attn_cache::s3_wv_einsum",
+     "label": "context fp8（prefill/回退）",
+     "tone": "kv"
+    },
+    {
+     "from": "attn_cache::s3_attn_fused",
+     "to": "attn_cache::s3_ctx_cast",
+     "label": "非 fused 输出需 cast",
+     "tone": "default"
+    },
+    {
+     "from": "attn_cache::s3_wv_einsum",
+     "to": "attn_cache::s3_out_proj",
+     "label": "[n,8×1024]",
+     "tone": "default"
+    }
+   ],
+   "colTitles": [
+    "SWA/CA 缓存读写",
+    "index_attn Q/K 量化与缓存",
+    "MQA logits + topk",
+    "注意力 + Wv/O 投影"
+   ]
+  }],  ["g-moe", {
+   "title": "④ MoE 路由 + EP 计算 + 共享专家",
+   "subtitle": "bf16_mega_gate（内含 sqrtsoftplus 评分 + noaux_tc topk + norm_topk_prob 归一化）→ EPBuffer.dispatch → m_grouped_fp8_fp4_gemm_nt_contiguous(gate_up) → swiglu_forward_and_per_token_cast → m_grouped_fp8_fp4_gemm_nt_contiguous(down) → EPBuffer.combine(+shared)；NVL 域内走 deep_gemm.fp8_fp4_mega_moe 全融合变体。",
+   "nodes": [
+    {
+     "id": "moe::s4_gate",
+     "label": "deep_gemm.bf16_mega_gate",
+     "shape": "ops",
+     "col": 0,
+     "layer": 0,
+     "sub": "内含 sqrtsoftplus+noaux_tc topk+norm",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:402",
+     "_raw": "s4_gate",
+     "w": 240
+    },
+    {
+     "id": "moe::s4_dispatch",
+     "label": "EPBuffer.dispatch",
+     "shape": "comm",
+     "col": 1,
+     "layer": 0,
+     "sub": "topk→EP 通信流（do_expand）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:471",
+     "_raw": "s4_dispatch"
+    },
+    {
+     "id": "moe::s4_gate_up",
+     "label": "m_grouped_fp8_fp4_gemm",
+     "shape": "gemm",
+     "col": 1,
+     "layer": 1,
+     "sub": "…_nt_contiguous（gate_up）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:125",
+     "_raw": "s4_gate_up"
+    },
+    {
+     "id": "moe::s4_swiglu",
+     "label": "swiglu_forward_and_cast",
+     "shape": "act",
+     "col": 1,
+     "layer": 2,
+     "sub": "…_per_token_cast + topk 权重乘",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:438",
+     "_raw": "s4_swiglu",
+     "w": 240
+    },
+    {
+     "id": "moe::s4_down",
+     "label": "m_grouped_fp8_fp4_gemm",
+     "shape": "gemm",
+     "col": 1,
+     "layer": 3,
+     "sub": "…_nt_contiguous（down）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:451",
+     "_raw": "s4_down"
+    },
+    {
+     "id": "moe::s4_combine",
+     "label": "EPBuffer.combine",
+     "shape": "comm",
+     "col": 1,
+     "layer": 4,
+     "sub": "专家结果×topk_weights 合并+shared bias",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:502",
+     "_raw": "s4_combine"
+    },
+    {
+     "id": "moe::s4_shared_up",
+     "label": "shared_gate_up_proj",
+     "shape": "gemm",
+     "col": 2,
+     "layer": 0,
+     "sub": "[5120]→[2×2048]（bf16/fp8）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:520",
+     "_raw": "s4_shared_up"
+    },
+    {
+     "id": "moe::s4_shared_swiglu",
+     "label": "swiglu_forward_and_cast",
+     "shape": "act",
+     "col": 2,
+     "layer": 1,
+     "sub": "shared swiglu（复用同一 kernel）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:521",
+     "_raw": "s4_shared_swiglu",
+     "w": 240
+    },
+    {
+     "id": "moe::s4_shared_down",
+     "label": "shared_down_proj",
+     "shape": "gemm",
+     "col": 2,
+     "layer": 2,
+     "sub": "[2048]→[5120]",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:526",
+     "_raw": "s4_shared_down"
+    },
+    {
+     "id": "moe::s4_mega_moe_fp8",
+     "label": "deep_gemm.fp8_fp4_mega_moe",
+     "shape": "gemm",
+     "col": 3,
+     "layer": 0,
+     "sub": "NVL 域内：gate+gemm+combine+shared 全融合",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:549",
+     "_raw": "s4_mega_moe_fp8",
+     "w": 240
+    },
+    {
+     "id": "moe::s4_mega_moe_bf16",
+     "label": "deep_gemm.bf16_mega_moe",
+     "shape": "gemm",
+     "col": 3,
+     "layer": 1,
+     "sub": "bf16 变体（非 fp8 act）",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:262",
+     "_raw": "s4_mega_moe_bf16",
+     "w": 240
+    },
+    {
+     "id": "moe::s4_grouped_bf16",
+     "label": "m_grouped_bf16_gemm_nt",
+     "shape": "gemm",
+     "col": 3,
+     "layer": 2,
+     "sub": "m_grouped_bf16_gemm_nt_contiguous 兜底",
+     "tag": "variant",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/mlp.py:136",
+     "_raw": "s4_grouped_bf16"
+    }
+   ],
+   "edges": [
+    {
+     "from": "moe::s4_gate",
+     "to": "moe::s4_dispatch",
+     "label": "topk_idx/weights",
+     "tone": "expert"
+    },
+    {
+     "from": "moe::s4_dispatch",
+     "to": "moe::s4_gate_up",
+     "label": "dispatched tokens",
+     "tone": "expert"
+    },
+    {
+     "from": "moe::s4_gate_up",
+     "to": "moe::s4_swiglu",
+     "label": "gate_up out",
+     "tone": "expert"
+    },
+    {
+     "from": "moe::s4_swiglu",
+     "to": "moe::s4_down",
+     "label": "fp8 activations",
+     "tone": "expert"
+    },
+    {
+     "from": "moe::s4_down",
+     "to": "moe::s4_combine",
+     "label": "expert out",
+     "tone": "expert"
+    },
+    {
+     "from": "moe::s4_shared_up",
+     "to": "moe::s4_shared_swiglu",
+     "label": "[n,2×2048]",
+     "tone": "shared"
+    },
+    {
+     "from": "moe::s4_shared_swiglu",
+     "to": "moe::s4_shared_down",
+     "label": "[n,2048]",
+     "tone": "shared"
+    },
+    {
+     "from": "moe::s4_shared_down",
+     "to": "moe::s4_combine",
+     "label": "shared bias",
+     "tone": "shared"
+    },
+    {
+     "from": "moe::s4_gate",
+     "to": "moe::s4_mega_moe_fp8",
+     "label": "变体：gate 在内部",
+     "tone": "special"
+    }
+   ],
+   "colTitles": [
+    "routing",
+    "EP dispatch+计算",
+    "共享专家",
+    "mega_moe 变体"
+   ]
+  }],  ["g-yoco_spec", {
+   "title": "⑤ YOCO 截断/CP、跨层共享、DFlash 投机链、主采样验证",
+   "subtitle": "YOCO：compact 截断+shared_hidden/pre_rope_kv/topk 跨层传递（CrossLayerRuntime）；share-kv/index/candidate 区段复用；DFlash：main cache 写入→3×DFlashDecoderLayer(draft attn+MoE)→hc 折叠→markov_w1/w2→confidence_head_fused→fused_sample→store_mtp_info；主采样含 DSpark 拒绝验证（remap_draft_topk/get_accept_result）。",
+   "nodes": [
+    {
+     "id": "yoco_spec::s5_yoco_compact",
+     "label": "compact_yoco_boundary",
+     "shape": "ops",
+     "col": 0,
+     "layer": 0,
+     "sub": "prefill 截断：yoco_boundary_compact",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/yoco.py:126",
+     "_raw": "s5_yoco_compact"
+    },
+    {
+     "id": "yoco_spec::s5_yoco_full_kv",
+     "label": "store_yoco_full_kv",
+     "shape": "cache",
+     "col": 0,
+     "layer": 1,
+     "sub": "prefill compact：full hidden→KV 写",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:764",
+     "_raw": "s5_yoco_full_kv"
+    },
+    {
+     "id": "yoco_spec::s5_cp_ag",
+     "label": "userbuffer.cp.all_gather",
+     "shape": "comm",
+     "col": 0,
+     "layer": 2,
+     "sub": "CP>1 prefill：KV 跨 rank all-gather",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:484",
+     "_raw": "s5_cp_ag",
+     "w": 240
+    },
+    {
+     "id": "yoco_spec::s5_gather_mirror",
+     "label": "gather_tl",
+     "shape": "ops",
+     "col": 0,
+     "layer": 3,
+     "sub": "mirror_cp_reverse_index 行序恢复",
+     "tag": "prefill",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/deepseek.py:272",
+     "_raw": "s5_gather_mirror"
+    },
+    {
+     "id": "yoco_spec::s5_cand_max",
+     "label": "candidate_block_max_tl",
+     "shape": "topk",
+     "col": 1,
+     "layer": 0,
+     "sub": "候选块 score reduce（source 层）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:212",
+     "_raw": "s5_cand_max"
+    },
+    {
+     "id": "yoco_spec::s5_cand_topk",
+     "label": "deep_select.topk",
+     "shape": "topk",
+     "col": 1,
+     "layer": 1,
+     "sub": "候选 2048 blocks→top-512 块索引（跨层复用）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:213",
+     "_raw": "s5_cand_topk"
+    },
+    {
+     "id": "yoco_spec::s5_block_cand",
+     "label": "block_candidate_idxs",
+     "shape": "io",
+     "col": 1,
+     "layer": 2,
+     "sub": "跨层候选块复用占位（CrossLayerRuntime）",
+     "tag": "io",
+     "_raw": "s5_block_cand"
+    },
+    {
+     "id": "yoco_spec::s5_cand_lens",
+     "label": "get_candidate_compact_lens",
+     "shape": "ops",
+     "col": 1,
+     "layer": 3,
+     "sub": "候选块内有效长度（组内复用）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:239",
+     "_raw": "s5_cand_lens",
+     "w": 240
+    },
+    {
+     "id": "yoco_spec::s5_draft_embed",
+     "label": "embed_draft_init_tokens",
+     "shape": "ops",
+     "col": 2,
+     "layer": 0,
+     "sub": "golden+noise token→embed（gather）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:248",
+     "_raw": "s5_draft_embed",
+     "w": 240
+    },
+    {
+     "id": "yoco_spec::s5_draft_attn_norm",
+     "label": "deep_gemm.mega_mhc",
+     "shape": "ops",
+     "col": 2,
+     "layer": 1,
+     "sub": "draft attn-norm（post+pre+norm）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/decoder_layer.py:231",
+     "_raw": "s5_draft_attn_norm"
+    },
+    {
+     "id": "yoco_spec::s5_draft_qkv",
+     "label": "v41f_qkv_lora",
+     "shape": "gemm",
+     "col": 2,
+     "layer": 2,
+     "sub": "draft q/kv 融合投影+KV 写（decode）",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:1068",
+     "_raw": "s5_draft_qkv"
+    },
+    {
+     "id": "yoco_spec::s5_draft_kv_store",
+     "label": "fused_norm_rope_cast_store",
+     "shape": "cache",
+     "col": 2,
+     "layer": 3,
+     "sub": "draft KV norm+rope+e4m3 写 swa_cache",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:1086",
+     "_raw": "s5_draft_kv_store",
+     "w": 240
+    },
+    {
+     "id": "yoco_spec::s5_draft_attn",
+     "label": "fused_norm_rope_attn_cast",
+     "shape": "attn",
+     "col": 2,
+     "layer": 4,
+     "sub": "draft decode attn（fused）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:1109",
+     "_raw": "s5_draft_attn",
+     "w": 240
+    },
+    {
+     "id": "yoco_spec::s5_draft_wv_o",
+     "label": "v41f_wv_o_proj",
+     "shape": "gemm",
+     "col": 2,
+     "layer": 5,
+     "sub": "draft Wv+O 融合",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:1123",
+     "_raw": "s5_draft_wv_o"
+    },
+    {
+     "id": "yoco_spec::s5_draft_ffn_norm",
+     "label": "deep_gemm.mega_mhc",
+     "shape": "ops",
+     "col": 2,
+     "layer": 6,
+     "sub": "draft ffn-norm（post+pre+norm）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/decoder_layer.py:237",
+     "_raw": "s5_draft_ffn_norm"
+    },
+    {
+     "id": "yoco_spec::s5_draft_moe",
+     "label": "DFlash MoE",
+     "shape": "io",
+     "col": 2,
+     "layer": 7,
+     "sub": "同④：bf16_mega_gate→…→combine/mega_moe",
+     "tag": "io",
+     "_raw": "s5_draft_moe"
+    },
+    {
+     "id": "yoco_spec::s5_draft_hc_post",
+     "label": "mhc_post_fwd",
+     "shape": "ops",
+     "col": 3,
+     "layer": 0,
+     "sub": "draft trunk 折叠",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:268",
+     "_raw": "s5_draft_hc_post"
+    },
+    {
+     "id": "yoco_spec::s5_draft_mix",
+     "label": "mhc_pre_apply_mix_fwd",
+     "shape": "ops",
+     "col": 3,
+     "layer": 1,
+     "sub": "hc_shifted 折叠（draft）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:271",
+     "_raw": "s5_draft_mix"
+    },
+    {
+     "id": "yoco_spec::s5_post_norm",
+     "label": "post_norm(norm_fwd)",
+     "shape": "norm",
+     "col": 3,
+     "layer": 2,
+     "sub": "RMSNorm 5120",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:300",
+     "_raw": "s5_post_norm"
+    },
+    {
+     "id": "yoco_spec::s5_logits_next",
+     "label": "bf16_gemm_nt",
+     "shape": "gemm",
+     "col": 3,
+     "layer": 3,
+     "sub": "draft logits [n×block, vocab]",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:301",
+     "_raw": "s5_logits_next"
+    },
+    {
+     "id": "yoco_spec::s5_markov_w1",
+     "label": "markov_w1",
+     "shape": "ops",
+     "col": 3,
+     "layer": 4,
+     "sub": "vocab→markov_rank embedding lookup",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:314",
+     "_raw": "s5_markov_w1"
+    },
+    {
+     "id": "yoco_spec::s5_markov_w2",
+     "label": "markov_w2",
+     "shape": "gemm",
+     "col": 3,
+     "layer": 5,
+     "sub": "markov_rank→vocab GEMM（out_acc 累加）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:315",
+     "_raw": "s5_markov_w2"
+    },
+    {
+     "id": "yoco_spec::s5_conf_head",
+     "label": "confidence_head_fused",
+     "shape": "act",
+     "col": 3,
+     "layer": 6,
+     "sub": "sigmoid(cat(h,markov)@w/temp) 每步×1",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:77",
+     "_raw": "s5_conf_head"
+    },
+    {
+     "id": "yoco_spec::s5_draft_topk",
+     "label": "deep_select.topk",
+     "shape": "topk",
+     "col": 3,
+     "layer": 7,
+     "sub": "force_topk 截断 logits",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:327",
+     "_raw": "s5_draft_topk"
+    },
+    {
+     "id": "yoco_spec::s5_draft_sample",
+     "label": "fused_sample_tl",
+     "shape": "ops",
+     "col": 3,
+     "layer": 8,
+     "sub": "draft 采样（tag=mtp）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:334",
+     "_raw": "s5_draft_sample"
+    },
+    {
+     "id": "yoco_spec::s5_mtp_store",
+     "label": "store_mtp_info_tl",
+     "shape": "cache",
+     "col": 3,
+     "layer": 9,
+     "sub": "写 mtp_info_pool（供下轮验证）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:346",
+     "_raw": "s5_mtp_store"
+    },
+    {
+     "id": "yoco_spec::s5_prep_verify",
+     "label": "prepare_verification_input",
+     "shape": "ops",
+     "col": 4,
+     "layer": 0,
+     "sub": "decode 验证输入打包",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:417",
+     "_raw": "s5_prep_verify",
+     "w": 240
+    },
+    {
+     "id": "yoco_spec::s5_main_topk",
+     "label": "deep_select.topk",
+     "shape": "topk",
+     "col": 4,
+     "layer": 1,
+     "sub": "force_topk 截断（prefill 同）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:166",
+     "_raw": "s5_main_topk"
+    },
+    {
+     "id": "yoco_spec::s5_remap",
+     "label": "remap_draft_topk_tl",
+     "shape": "ops",
+     "col": 4,
+     "layer": 2,
+     "sub": "draft topk 空间→当前 topk 空间",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:173",
+     "_raw": "s5_remap"
+    },
+    {
+     "id": "yoco_spec::s5_main_sample",
+     "label": "fused_sample_tl",
+     "shape": "ops",
+     "col": 4,
+     "layer": 3,
+     "sub": "rejection 采样（is_verify）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:185",
+     "_raw": "s5_main_sample"
+    },
+    {
+     "id": "yoco_spec::s5_accept",
+     "label": "get_accept_result_tl",
+     "shape": "ops",
+     "col": 4,
+     "layer": 4,
+     "sub": "接受决策+confidence 统计",
+     "tag": "decode",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:528",
+     "_raw": "s5_accept"
+    },
+    {
+     "id": "yoco_spec::s5_map_lookup",
+     "label": "map_lookup_tl",
+     "shape": "ops",
+     "col": 4,
+     "layer": 5,
+     "sub": "候选→vocab id/logprob 反查",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:518",
+     "_raw": "s5_map_lookup"
+    },
+    {
+     "id": "yoco_spec::s5_finalize",
+     "label": "finalize_sampling_tl",
+     "shape": "ops",
+     "col": 4,
+     "layer": 6,
+     "sub": "token/logprob/统计落盘",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:598",
+     "_raw": "s5_finalize"
+    },
+    {
+     "id": "yoco_spec::s5_bitmask",
+     "label": "apply_token_bitmask",
+     "shape": "ops",
+     "col": 4,
+     "layer": 7,
+     "sub": "结构化输出掩码（可选）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:385",
+     "_raw": "s5_bitmask"
+    },
+    {
+     "id": "yoco_spec::s5_sum_smaller",
+     "label": "get_sum_smaller_probs",
+     "shape": "ops",
+     "col": 4,
+     "layer": 8,
+     "sub": "sum_smaller_probs（可选）",
+     "k": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:577",
+     "_raw": "s5_sum_smaller"
+    }
+   ],
+   "edges": [
+    {
+     "from": "yoco_spec::s5_yoco_compact",
+     "to": "yoco_spec::s5_yoco_full_kv",
+     "label": "full hidden（compact 前）",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_cand_max",
+     "to": "yoco_spec::s5_cand_topk",
+     "label": "block scores",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_cand_topk",
+     "to": "yoco_spec::s5_block_cand",
+     "label": "候选块索引（跨层）",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_block_cand",
+     "to": "yoco_spec::s5_cand_lens",
+     "label": "consumer 换算",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_draft_embed",
+     "to": "yoco_spec::s5_draft_attn_norm",
+     "label": "[n×block,5120]",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_draft_attn_norm",
+     "to": "yoco_spec::s5_draft_qkv",
+     "label": "fp8 attn-norm",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_draft_qkv",
+     "to": "yoco_spec::s5_draft_kv_store",
+     "label": "draft KV",
+     "tone": "kv"
+    },
+    {
+     "from": "yoco_spec::s5_draft_kv_store",
+     "to": "yoco_spec::s5_draft_attn",
+     "label": "写后读 swa_cache",
+     "tone": "kv"
+    },
+    {
+     "from": "yoco_spec::s5_draft_attn",
+     "to": "yoco_spec::s5_draft_wv_o",
+     "label": "context fp8",
+     "tone": "kv"
+    },
+    {
+     "from": "yoco_spec::s5_draft_wv_o",
+     "to": "yoco_spec::s5_draft_ffn_norm",
+     "label": "[n×block,5120]",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_draft_ffn_norm",
+     "to": "yoco_spec::s5_draft_moe",
+     "label": "→④",
+     "tone": "expert"
+    },
+    {
+     "from": "yoco_spec::s5_draft_moe",
+     "to": "yoco_spec::s5_draft_hc_post",
+     "label": "draft 末层 out",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_draft_hc_post",
+     "to": "yoco_spec::s5_draft_mix",
+     "label": "hc_shifted",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_draft_mix",
+     "to": "yoco_spec::s5_post_norm",
+     "label": "[n×block,5120]",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_post_norm",
+     "to": "yoco_spec::s5_logits_next",
+     "label": "[n×block,5120]",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_logits_next",
+     "to": "yoco_spec::s5_markov_w1",
+     "label": "[n×block,vocab]",
+     "tone": "default"
+    },
+    {
+     "from": "yoco_spec::s5_markov_w1",
+     "to": "yoco_spec::s5_markov_w2",
+     "label": "[n×block,rank]",
+     "tone": "default"
+    },
+    {
+     "from": "yoco_spec::s5_markov_w2",
+     "to": "yoco_spec::s5_conf_head",
+     "label": "修正后 logits",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_markov_w1",
+     "to": "yoco_spec::s5_conf_head",
+     "label": "markov_emb",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_markov_w2",
+     "to": "yoco_spec::s5_draft_topk",
+     "label": "logits",
+     "tone": "default"
+    },
+    {
+     "from": "yoco_spec::s5_draft_topk",
+     "to": "yoco_spec::s5_draft_sample",
+     "label": "topk logits",
+     "tone": "default"
+    },
+    {
+     "from": "yoco_spec::s5_draft_sample",
+     "to": "yoco_spec::s5_mtp_store",
+     "label": "draft tokens/logprobs",
+     "tone": "kv"
+    },
+    {
+     "from": "yoco_spec::s5_mtp_store",
+     "to": "yoco_spec::s5_prep_verify",
+     "label": "下轮验证读取 pool",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_main_topk",
+     "to": "yoco_spec::s5_remap",
+     "label": "topk 空间",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_remap",
+     "to": "yoco_spec::s5_main_sample",
+     "label": "对齐后 draft logprobs",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_main_sample",
+     "to": "yoco_spec::s5_accept",
+     "label": "accept_result",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_main_sample",
+     "to": "yoco_spec::s5_map_lookup",
+     "label": "candidate ids",
+     "tone": "default"
+    },
+    {
+     "from": "yoco_spec::s5_accept",
+     "to": "yoco_spec::s5_finalize",
+     "label": "统计/置信",
+     "tone": "special"
+    },
+    {
+     "from": "yoco_spec::s5_map_lookup",
+     "to": "yoco_spec::s5_finalize",
+     "label": "token/logprob",
+     "tone": "default"
+    }
+   ],
+   "colTitles": [
+    "YOCO/CP 跨层",
+    "share/candidate 复用",
+    "DFlash draft attn",
+    "DFlash 采样头",
+    "主采样/验证"
+   ]
+  }]
+];
+SPECS.forEach(([id, spec]) => {
+  const el = document.getElementById(id);
+  if (el) renderGraph(el, spec);
+});
 </script>
 </body>
 </html>

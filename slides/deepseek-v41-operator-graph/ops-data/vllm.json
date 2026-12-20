@@ -1,0 +1,1610 @@
+{
+ "framework": "vLLM + Ascend NPU",
+ "sections": [
+  {
+   "id": "model",
+   "title": "① 模型级主干（逐调用）",
+   "subtitle": "input_ids→embed→Engram(可选)→hc_expand→40层→hc_collapse→final norm→lm_head→logits；采样(图外 sampler)单列；prefill 差异在②③ sub 注明",
+   "columns": [
+    "主链",
+    "Engram(启用时)",
+    "采样(图外)"
+   ],
+   "nodes": [
+    {
+     "id": "model_input_ids",
+     "label": "input_ids",
+     "sub": "[n] int32",
+     "kind": "io",
+     "col": 0,
+     "evidence": "",
+     "tag": ""
+    },
+    {
+     "id": "model_embed",
+     "label": "embed_tokens",
+     "sub": "vocab→[n,5120]",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1185,1478",
+     "tag": ""
+    },
+    {
+     "id": "model_hc_expand",
+     "label": "hc_expand",
+     "sub": "[n,1,5120]→[n,3,5120]",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1985-1987",
+     "tag": ""
+    },
+    {
+     "id": "model_pre_mix",
+     "label": "pre_mix 初始化",
+     "sub": "zeros; [:,0]=1.0",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1986-1987",
+     "tag": ""
+    },
+    {
+     "id": "model_layer_loop",
+     "label": "40×DecoderLayer",
+     "sub": "dsa_v41_forward 边界;见②③④",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1990-2044",
+     "tag": ""
+    },
+    {
+     "id": "model_aux_mean",
+     "label": "aux 层均值",
+     "sub": "pre-MoE 均值→MTP(dspark)",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:2013",
+     "tag": ""
+    },
+    {
+     "id": "model_hc_collapse",
+     "label": "hc_collapse",
+     "sub": "Σ pre_mix·x (mul+sum)",
+     "kind": "add",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:2066,1069-1070",
+     "tag": ""
+    },
+    {
+     "id": "model_final_norm",
+     "label": "final RMSNorm",
+     "sub": "npu_rms_norm [n,5120]",
+     "kind": "norm",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/ops/layernorm.py:108; vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:2069",
+     "tag": ""
+    },
+    {
+     "id": "model_lm_head",
+     "label": "lm_head",
+     "sub": "[n,5120]→[n,V/TP]",
+     "kind": "gemm",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:2318; vllm-ascend/vllm_ascend/ops/vocab_parallel_embedding.py:584-590",
+     "tag": ""
+    },
+    {
+     "id": "model_logits_gather",
+     "label": "logits TP 归并",
+     "sub": "all_gather / lmheadTP",
+     "kind": "comm",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/ops/vocab_parallel_embedding.py:625-641",
+     "tag": ""
+    },
+    {
+     "id": "model_logits",
+     "label": "logits",
+     "sub": "[n,129280] fp32",
+     "kind": "io",
+     "col": 0,
+     "evidence": "",
+     "tag": "io"
+    },
+    {
+     "id": "model_eg_mask",
+     "label": "engram dead_mask",
+     "sub": "sentinel 屏蔽+padding",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1550-1557",
+     "tag": ""
+    },
+    {
+     "id": "model_eg_req",
+     "label": "engram req 索引",
+     "sub": "triton _engram_req_index_kernel",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/engram/hash_state.py:111-113",
+     "tag": ""
+    },
+    {
+     "id": "model_eg_hash",
+     "label": "engram hash ids",
+     "sub": "triton _hash_ids_kernel",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/engram/hash_state.py:121-123",
+     "tag": ""
+    },
+    {
+     "id": "model_eg_gather",
+     "label": "hash EDP all_gather",
+     "sub": "dp 组 gather 哈希行",
+     "kind": "comm",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/engram/parallel.py:61-76",
+     "tag": ""
+    },
+    {
+     "id": "model_eg_lookup",
+     "label": "engram lookup",
+     "sub": "gather+dequant int8",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/engram/embedding.py:601-626; vllm-ascend/vllm_ascend/ops/triton/engram_lookup.py:62",
+     "tag": ""
+    },
+    {
+     "id": "model_eg_wkv",
+     "label": "engram wkv",
+     "sub": "[n,(3+1)*5120] Linear",
+     "kind": "gemm",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/engram/layer.py:28-46",
+     "tag": ""
+    },
+    {
+     "id": "model_eg_gate",
+     "label": "fused_engram_gate",
+     "sub": "triton q·k 门控注入",
+     "kind": "act",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/engram/layer.py:50; vllm-ascend/vllm_ascend/ops/triton/engram_gate.py:51",
+     "tag": ""
+    },
+    {
+     "id": "model_eg_inject",
+     "label": "Engram 注入",
+     "sub": "hidden[:n]+=gated 行",
+     "kind": "add",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:2038-2043",
+     "tag": ""
+    },
+    {
+     "id": "model_sp_mask",
+     "label": "sampling_mask",
+     "sub": "triton 打包 mask",
+     "kind": "ops",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/ops/triton/sample/sampling_mask.py:69",
+     "tag": ""
+    },
+    {
+     "id": "model_sp_cat",
+     "label": "categorical_sample",
+     "sub": "triton 分类采样",
+     "kind": "ops",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/ops/triton/sample/categorical_sample.py:309",
+     "tag": ""
+    },
+    {
+     "id": "model_sp_logprob",
+     "label": "fill_logprob_token_ids",
+     "sub": "triton logprob 回填",
+     "kind": "ops",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/ops/triton/sample/fill_logprob_token_idx.py:66",
+     "tag": ""
+    }
+   ],
+   "chains": [
+    [
+     "model_input_ids",
+     "model_embed",
+     "model_hc_expand",
+     "model_pre_mix",
+     "model_layer_loop",
+     "model_aux_mean",
+     "model_hc_collapse",
+     "model_final_norm",
+     "model_lm_head",
+     "model_logits_gather",
+     "model_logits"
+    ],
+    [
+     "model_eg_mask",
+     "model_eg_req",
+     "model_eg_hash",
+     "model_eg_gather",
+     "model_eg_lookup",
+     "model_eg_wkv",
+     "model_eg_gate",
+     "model_eg_inject"
+    ],
+    [
+     "model_sp_mask",
+     "model_sp_cat",
+     "model_sp_logprob"
+    ]
+   ],
+   "edges": [
+    {
+     "from": "model_embed",
+     "to": "model_hc_expand",
+     "label": "[n,5120]",
+     "tone": "default"
+    },
+    {
+     "from": "model_hc_expand",
+     "to": "model_layer_loop",
+     "label": "hc 流",
+     "tone": "default"
+    },
+    {
+     "from": "model_eg_inject",
+     "to": "model_layer_loop",
+     "tone": "special"
+    },
+    {
+     "from": "model_layer_loop",
+     "to": "model_aux_mean",
+     "label": "截层 aux",
+     "tone": "default"
+    },
+    {
+     "from": "model_aux_mean",
+     "to": "model_hc_collapse",
+     "tone": "default"
+    },
+    {
+     "from": "model_hc_collapse",
+     "to": "model_final_norm",
+     "tone": "default"
+    },
+    {
+     "from": "model_final_norm",
+     "to": "model_lm_head",
+     "tone": "default"
+    },
+    {
+     "from": "model_lm_head",
+     "to": "model_logits_gather",
+     "tone": "default"
+    },
+    {
+     "from": "model_logits_gather",
+     "to": "model_logits",
+     "tone": "default"
+    },
+    {
+     "from": "model_logits",
+     "to": "model_sp_mask",
+     "tone": "special"
+    }
+   ]
+  },
+  {
+   "id": "layer_proj",
+   "title": "② 层内 mHC+投影+RoPE/量化（逐层）",
+   "subtitle": "decode 逐 token：npu_hc_pre_v3→attn_norm→Q/KV 投影(量化→matmul)→RoPE；C1/C2 压缩（C2 含 softmax 门控池化）；indexer K 源层写缓存、Q/权重投影",
+   "columns": [
+    "mHC pre+norm",
+    "Q 投影链",
+    "KV latent 链",
+    "Compressor(C2)",
+    "Indexer K(源层)",
+    "Indexer Q/权重"
+   ],
+   "nodes": [
+    {
+     "id": "lp_hcpre",
+     "label": "npu_hc_pre_v3",
+     "sub": "attn mix→x/post/comb/pre",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1072-1083",
+     "tag": ""
+    },
+    {
+     "id": "lp_attn_norm",
+     "label": "attn RMSNorm",
+     "sub": "npu_rms_norm [n,5120]",
+     "kind": "norm",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1124; vllm-ascend/vllm_ascend/ops/layernorm.py:108",
+     "tag": ""
+    },
+    {
+     "id": "lp_sp_gather",
+     "label": "sp_all_gather",
+     "sub": "仅 SP 模式",
+     "kind": "comm",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1126",
+     "tag": ""
+    },
+    {
+     "id": "lp_wqa_q",
+     "label": "cv_wq_a.quantize",
+     "sub": "npu_dynamic_mx_quant FP8",
+     "kind": "quant",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:572; vllm-ascend/vllm_ascend/ops/cv_linear.py:122-128",
+     "tag": ""
+    },
+    {
+     "id": "lp_wqa_mm",
+     "label": "cv_wq_a.matmul",
+     "sub": "npu_quant_matmul→[n,1536]",
+     "kind": "gemm",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:582; vllm-ascend/vllm_ascend/ops/cv_linear.py:154",
+     "tag": ""
+    },
+    {
+     "id": "lp_qnorm",
+     "label": "q_norm",
+     "sub": "npu_rms_norm 1536",
+     "kind": "norm",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:592",
+     "tag": ""
+    },
+    {
+     "id": "lp_wqb_q",
+     "label": "cv_wq_b.quantize",
+     "sub": "npu_dynamic_mx_quant",
+     "kind": "quant",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:593",
+     "tag": ""
+    },
+    {
+     "id": "lp_wqb_mm",
+     "label": "cv_wq_b.matmul",
+     "sub": "npu_quant_matmul→[n,32,128]",
+     "kind": "gemm",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:606",
+     "tag": ""
+    },
+    {
+     "id": "lp_qrope",
+     "label": "q RoPE",
+     "sub": "inplace_partial_rotary_mul",
+     "kind": "rope",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:475; vllm-ascend/vllm_ascend/device/device_op.py:217-231",
+     "tag": ""
+    },
+    {
+     "id": "lp_wkv_q",
+     "label": "cv_wkv.quantize",
+     "sub": "npu_dynamic_mx_quant",
+     "kind": "quant",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:580",
+     "tag": ""
+    },
+    {
+     "id": "lp_wkv_mm",
+     "label": "cv_wkv.matmul",
+     "sub": "npu_quant_matmul→[n,128]",
+     "kind": "gemm",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:590",
+     "tag": ""
+    },
+    {
+     "id": "lp_kvnorm",
+     "label": "kv_norm",
+     "sub": "npu_rms_norm 128",
+     "kind": "norm",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:602",
+     "tag": ""
+    },
+    {
+     "id": "lp_kvrope",
+     "label": "k RoPE",
+     "sub": "inplace_partial_rotary_mul",
+     "kind": "rope",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:603",
+     "tag": ""
+    },
+    {
+     "id": "lp_swa_write",
+     "label": "SWA cache 写",
+     "sub": "A5: kv_compress_epilog_v2(win)",
+     "kind": "cache",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:414,326-346; vllm-ascend/vllm_ascend/models/deepseek_v41/mixed_quant_attention.py:303-321",
+     "tag": ""
+    },
+    {
+     "id": "lp_f32",
+     "label": "x.float()",
+     "sub": "C2 输入转 fp32",
+     "kind": "ops",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:634",
+     "tag": ""
+    },
+    {
+     "id": "lp_cwkv",
+     "label": "compressor.wkv",
+     "sub": "Linear [n,128] fp32",
+     "kind": "gemm",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:638; vllm-ascend/vllm_ascend/models/deepseek_v41/compressor.py:23",
+     "tag": ""
+    },
+    {
+     "id": "lp_cwg",
+     "label": "compressor.wgate",
+     "sub": "Linear [n,128] fp32",
+     "kind": "gemm",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:639; vllm-ascend/vllm_ascend/models/deepseek_v41/compressor.py:26",
+     "tag": ""
+    },
+    {
+     "id": "lp_pool",
+     "label": "compressor_from_projected",
+     "sub": "triton 门控池化+ring 写",
+     "kind": "softmax",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:640; vllm-ascend/vllm_ascend/models/deepseek_v41/compressor.py:57-74; vllm-ascend/vllm_ascend/ops/triton/compressor/compressor_triton.py:737",
+     "tag": ""
+    },
+    {
+     "id": "lp_cnorm",
+     "label": "pooled norm",
+     "sub": "npu_rms_norm 128",
+     "kind": "norm",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/compressor.py:74",
+     "tag": ""
+    },
+    {
+     "id": "lp_wk",
+     "label": "indexer.wk",
+     "sub": "Linear [n,64] bf16",
+     "kind": "gemm",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:153,105-110",
+     "tag": ""
+    },
+    {
+     "id": "lp_knorm",
+     "label": "indexer k_norm",
+     "sub": "npu_rms_norm 64",
+     "kind": "norm",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:153",
+     "tag": ""
+    },
+    {
+     "id": "lp_krope",
+     "label": "indexer k RoPE",
+     "sub": "inplace_partial_rotary_mul",
+     "kind": "rope",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:154",
+     "tag": ""
+    },
+    {
+     "id": "lp_kquant",
+     "label": "npu_dynamic_quant",
+     "sub": "key int8 + scale",
+     "kind": "quant",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:162",
+     "tag": ""
+    },
+    {
+     "id": "lp_kscatter",
+     "label": "indexer K 写缓存",
+     "sub": "npu_scatter_nd_update_sk",
+     "kind": "cache",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:163-168; vllm-ascend/vllm_ascend/attention/dsa_v41.py:326-346",
+     "tag": ""
+    },
+    {
+     "id": "lp_fold",
+     "label": "fold_indexer_cache_rows",
+     "sub": "triton 折叠缓存(A5)",
+     "kind": "cache",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:159-160; vllm-ascend/vllm_ascend/ops/triton/fold_indexer_cache.py:57",
+     "tag": ""
+    },
+    {
+     "id": "lp_idxq",
+     "label": "indexer.wq_b",
+     "sub": "qr→[n,32,64]",
+     "kind": "gemm",
+     "col": 5,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:211,76-83",
+     "tag": ""
+    },
+    {
+     "id": "lp_wproj",
+     "label": "weights_proj",
+     "sub": "hidden→[n,32]",
+     "kind": "gemm",
+     "col": 5,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:231-232",
+     "tag": ""
+    },
+    {
+     "id": "lp_iqrope",
+     "label": "indexer q RoPE",
+     "sub": "inplace_partial_rotary_mul",
+     "kind": "rope",
+     "col": 5,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:229",
+     "tag": ""
+    },
+    {
+     "id": "lp_iqquant",
+     "label": "quantize_indexer_query",
+     "sub": "triton int8; A5:mxfp4",
+     "kind": "quant",
+     "col": 5,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:234-237; vllm-ascend/vllm_ascend/ops/triton/quantize_indexer_query.py:105; vllm-ascend/vllm_ascend/ops/triton/quantize_mxfp4_indexer.py:187",
+     "tag": ""
+    },
+    {
+     "id": "lp_prologue",
+     "label": "indexer_prologue_qw",
+     "sub": "融合QW+rope+quant",
+     "kind": "gemm",
+     "col": 5,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:101-103",
+     "tag": "alt(Flash 形状融合路径)"
+    }
+   ],
+   "chains": [
+    [
+     "lp_hcpre",
+     "lp_attn_norm",
+     "lp_sp_gather"
+    ],
+    [
+     "lp_wqa_q",
+     "lp_wqa_mm",
+     "lp_qnorm",
+     "lp_wqb_q",
+     "lp_wqb_mm",
+     "lp_qrope"
+    ],
+    [
+     "lp_wkv_q",
+     "lp_wkv_mm",
+     "lp_kvnorm",
+     "lp_kvrope",
+     "lp_swa_write"
+    ],
+    [
+     "lp_f32",
+     "lp_cwkv",
+     "lp_cwg",
+     "lp_pool",
+     "lp_cnorm"
+    ],
+    [
+     "lp_wk",
+     "lp_knorm",
+     "lp_krope",
+     "lp_kquant",
+     "lp_kscatter",
+     "lp_fold"
+    ],
+    [
+     "lp_idxq",
+     "lp_wproj",
+     "lp_iqrope",
+     "lp_iqquant"
+    ]
+   ],
+   "edges": [
+    {
+     "from": "lp_attn_norm",
+     "to": "lp_wqa_q",
+     "tone": "default"
+    },
+    {
+     "from": "lp_attn_norm",
+     "to": "lp_wkv_q",
+     "tone": "kv"
+    },
+    {
+     "from": "lp_qnorm",
+     "to": "lp_wqb_q",
+     "tone": "default"
+    },
+    {
+     "from": "lp_wqb_mm",
+     "to": "lp_qrope",
+     "tone": "default"
+    },
+    {
+     "from": "lp_qnorm",
+     "to": "lp_idxq",
+     "label": "qr 复用",
+     "tone": "special"
+    },
+    {
+     "from": "lp_attn_norm",
+     "to": "lp_wproj",
+     "label": "aux 流",
+     "tone": "special"
+    },
+    {
+     "from": "lp_cwkv",
+     "to": "lp_pool",
+     "label": "kv",
+     "tone": "kv"
+    },
+    {
+     "from": "lp_cwg",
+     "to": "lp_pool",
+     "label": "scores",
+     "tone": "default"
+    },
+    {
+     "from": "lp_pool",
+     "to": "lp_cnorm",
+     "tone": "default"
+    },
+    {
+     "from": "lp_cnorm",
+     "to": "lp_wk",
+     "label": "latent",
+     "tone": "kv"
+    },
+    {
+     "from": "lp_wk",
+     "to": "lp_knorm",
+     "tone": "default"
+    },
+    {
+     "from": "lp_knorm",
+     "to": "lp_krope",
+     "tone": "default"
+    },
+    {
+     "from": "lp_krope",
+     "to": "lp_kquant",
+     "tone": "default"
+    },
+    {
+     "from": "lp_kquant",
+     "to": "lp_kscatter",
+     "tone": "default"
+    },
+    {
+     "from": "lp_kscatter",
+     "to": "lp_fold",
+     "tone": "kv"
+    }
+   ]
+  },
+  {
+   "id": "dsa",
+   "title": "③ DSA 索引/缓存/注意力/O 投影",
+   "subtitle": "QLI topk→prepare indices→稀疏 MLA(decode PA_BBND,prefill TND)→逆RoPE→wo_a(分组)→wo_b→hc_post；A5 打包缓存走 kv_compress_epilog_v2 + mixed_quant_sparse_flash_mla",
+   "columns": [
+    "Indexer 选择",
+    "缓存写(A5)",
+    "稀疏 MLA",
+    "逆RoPE+O 投影",
+    "hc_post/残差"
+   ],
+   "nodes": [
+    {
+     "id": "ds_qli_meta",
+     "label": "QLI metadata",
+     "sub": "v2_metadata 元数据构建",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/device/device_op.py:84; vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:333-350",
+     "tag": ""
+    },
+    {
+     "id": "ds_qli",
+     "label": "npu_quant_lightning_idx3",
+     "sub": "INT8 K topk 候选块",
+     "kind": "topk",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:351-367",
+     "tag": ""
+    },
+    {
+     "id": "ds_prep",
+     "label": "prepare_indexer_indices",
+     "sub": "triton 位置 topk 展开",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/indexer.py:370-376; vllm-ascend/vllm_ascend/ops/triton/prepare_indexer_indices.py:213",
+     "tag": ""
+    },
+    {
+     "id": "ds_a5_qli",
+     "label": "quant_lightning_indexer",
+     "sub": "A5 MXFP4 QLI(PA_BBND)",
+     "kind": "topk",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/mixed_quant_attention.py:82-103",
+     "tag": "alt(A5 打包缓存路径)"
+    },
+    {
+     "id": "ds_a5_qsli",
+     "label": "A5 QSLI indexer",
+     "sub": "quant_sparse_lightning_indexer",
+     "kind": "topk",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/mixed_quant_attention.py:156-175",
+     "tag": "alt(candidate filter 路径)"
+    },
+    {
+     "id": "ds_cmp_write",
+     "label": "kv_compress_epilog_v2",
+     "sub": "MXFP4 压缩 cache 写",
+     "kind": "cache",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/mixed_quant_attention.py:313-321; ops-transformer/attention/kv_compress_epilog/torch_extension/kv_compress_epilog.py:170",
+     "tag": ""
+    },
+    {
+     "id": "ds_idx_write",
+     "label": "write_mxfp4_indexer_cache",
+     "sub": "triton MXFP4 写",
+     "kind": "cache",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/mixed_quant_attention.py:329; vllm-ascend/vllm_ascend/ops/triton/quantize_mxfp4_indexer.py:213",
+     "tag": ""
+    },
+    {
+     "id": "ds_win",
+     "label": "build_window_indices",
+     "sub": "triton 窗口索引",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/mixed_quant_attention.py:239; vllm-ascend/vllm_ascend/ops/triton/build_window_indices.py:45",
+     "tag": ""
+    },
+    {
+     "id": "ds_slot",
+     "label": "build_packed_slot_mapping",
+     "sub": "triton A5 槽位映射",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/mixed_quant_attention.py:335; vllm-ascend/vllm_ascend/ops/triton/packed_cache_slot_mapping.py:67",
+     "tag": ""
+    },
+    {
+     "id": "ds_smla_meta",
+     "label": "sparse_flash_mla_metadata",
+     "sub": "CANN 元数据构建",
+     "kind": "ops",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:1543-1677; ops-transformer/attention/sparse_flash_mla/torch_extension/sparse_flash_mla.py:56",
+     "tag": ""
+    },
+    {
+     "id": "ds_smla",
+     "label": "npu_sparse_flash_mla",
+     "sub": "decode PA_BBND; prefill TND",
+     "kind": "attn",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:778-803; ops-transformer/attention/sparse_flash_mla/torch_extension/sparse_flash_mla.py:56",
+     "tag": ""
+    },
+    {
+     "id": "ds_a5_smla",
+     "label": "mixed_quant_sparse_mla",
+     "sub": "A5 MXFP 混合量化 SMLA",
+     "kind": "attn",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/mixed_quant_attention.py:272-293; ops-transformer/attention/mixed_quant_sparse_flash_mla/torch_extension/mixed_quant_sparse_flash_mla.py:51",
+     "tag": "alt(A5 打包缓存路径)"
+    },
+    {
+     "id": "ds_invrope",
+     "label": "逆 RoPE",
+     "sub": "inplace_partial_rotary_mul",
+     "kind": "rope",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v41.py:849",
+     "tag": ""
+    },
+    {
+     "id": "ds_woa",
+     "label": "wo_a 分组投影",
+     "sub": "npu_transpose_batchmatmul",
+     "kind": "gemm",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v1.py:2272-2318",
+     "tag": ""
+    },
+    {
+     "id": "ds_woa_fp8",
+     "label": "wo_a FP8 路径",
+     "sub": "mx_quant+transpose_quant_bmm",
+     "kind": "quant",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v1.py:2274-2287",
+     "tag": "alt(FP8 attention)"
+    },
+    {
+     "id": "ds_wob",
+     "label": "wo_b",
+     "sub": "RowParallelLinear→[n,5120]",
+     "kind": "gemm",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v1.py:2412-2414; vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:496-504",
+     "tag": ""
+    },
+    {
+     "id": "ds_otp",
+     "label": "OTP all_to_all",
+     "sub": "oproj TP 交换",
+     "kind": "comm",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v1.py:2394",
+     "tag": "alt(oproj_tp_enable)"
+    },
+    {
+     "id": "ds_otp_rs",
+     "label": "OTP reduce_scatter",
+     "sub": "oproj TP RS 归约",
+     "kind": "comm",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/attention/dsa_v1.py:2409",
+     "tag": "alt(oproj_tp_enable)"
+    },
+    {
+     "id": "ds_hcpost",
+     "label": "npu_hc_post",
+     "sub": "attn 残差+comb",
+     "kind": "add",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1085-1091,1130",
+     "tag": ""
+    },
+    {
+     "id": "ds_hcpre_ffn",
+     "label": "npu_hc_pre_v3",
+     "sub": "ffn mix→norm+pre_mix",
+     "kind": "ops",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1133-1139",
+     "tag": ""
+    },
+    {
+     "id": "ds_ffn_norm",
+     "label": "ffn RMSNorm",
+     "sub": "npu_rms_norm",
+     "kind": "norm",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1140",
+     "tag": ""
+    }
+   ],
+   "chains": [
+    [
+     "ds_qli_meta",
+     "ds_qli",
+     "ds_prep"
+    ],
+    [
+     "ds_cmp_write",
+     "ds_idx_write",
+     "ds_win",
+     "ds_slot"
+    ],
+    [
+     "ds_smla_meta",
+     "ds_smla"
+    ],
+    [
+     "ds_invrope",
+     "ds_woa",
+     "ds_wob"
+    ],
+    [
+     "ds_hcpost",
+     "ds_hcpre_ffn",
+     "ds_ffn_norm"
+    ]
+   ],
+   "edges": [
+    {
+     "from": "lp_iqquant",
+     "to": "ds_qli",
+     "label": "[n,32,64] int8",
+     "tone": "kv"
+    },
+    {
+     "from": "lp_kscatter",
+     "to": "ds_qli",
+     "label": "paged INT8 K",
+     "tone": "kv"
+    },
+    {
+     "from": "ds_qli_meta",
+     "to": "ds_qli",
+     "tone": "default"
+    },
+    {
+     "from": "ds_qli",
+     "to": "ds_prep",
+     "tone": "default"
+    },
+    {
+     "from": "ds_prep",
+     "to": "ds_smla",
+     "label": "compressed indices",
+     "tone": "kv"
+    },
+    {
+     "from": "lp_swa_write",
+     "to": "ds_smla",
+     "label": "SWA PA cache",
+     "tone": "kv"
+    },
+    {
+     "from": "ds_cmp_write",
+     "to": "ds_smla",
+     "label": "cmp MXFP4 cache",
+     "tone": "kv"
+    },
+    {
+     "from": "ds_win",
+     "to": "ds_smla",
+     "label": "ori indices",
+     "tone": "kv"
+    },
+    {
+     "from": "ds_smla",
+     "to": "ds_invrope",
+     "tone": "default"
+    },
+    {
+     "from": "ds_invrope",
+     "to": "ds_woa",
+     "tone": "default"
+    },
+    {
+     "from": "ds_woa",
+     "to": "ds_wob",
+     "tone": "default"
+    },
+    {
+     "from": "ds_wob",
+     "to": "ds_hcpost",
+     "tone": "default"
+    },
+    {
+     "from": "ds_hcpost",
+     "to": "ds_hcpre_ffn",
+     "tone": "default"
+    },
+    {
+     "from": "ds_hcpre_ffn",
+     "to": "ds_ffn_norm",
+     "tone": "default"
+    }
+   ]
+  },
+  {
+   "id": "moe",
+   "title": "④ MoE+共享专家（逐调用）",
+   "subtitle": "gate Linear→sqrtsoftplus+bias topk→分发(MC2/AllGather/AllToAllV 变体)→npu_grouped_matmul→npu_swiglu→npu_grouped_matmul→合并→TP 归约；共享专家独立列；muls_add_triton 尾加",
+   "columns": [
+    "路由",
+    "分发",
+    "专家 GEMM",
+    "合并/归约",
+    "共享专家",
+    "输出"
+   ],
+   "nodes": [
+    {
+     "id": "mo_gate",
+     "label": "gate Linear",
+     "sub": "MatMulV3→[n,384] fp32",
+     "kind": "gemm",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:251-259; vllm-ascend/vllm_ascend/ops/fused_moe/gate_linear.py:99-126",
+     "tag": ""
+    },
+    {
+     "id": "mo_topk",
+     "label": "moe_gating_top_k_hash",
+     "sub": "sqrtsoftplus+bias+topk+renorm",
+     "kind": "topk",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/router/fused_topk_router.py:286-306; ops-transformer/moe/moe_gating_top_k/op_host/moe_gating_top_k_def.cpp:18",
+     "tag": ""
+    },
+    {
+     "id": "mo_topk2",
+     "label": "npu_moe_gating_top_k",
+     "sub": "CANN 非hash 回退",
+     "kind": "topk",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/router/fused_topk_router.py:326-338",
+     "tag": "alt"
+    },
+    {
+     "id": "mo_topk3",
+     "label": "vllm_topk_softplus_sqrt",
+     "sub": "torch 回退(CPU/fallback)",
+     "kind": "topk",
+     "col": 0,
+     "evidence": "vllm/vllm/model_executor/layers/fused_moe/router/fused_topk_bias_router.py:236-249",
+     "tag": "alt"
+    },
+    {
+     "id": "mo_dispatch",
+     "label": "moe_distribute_dispatch_v2",
+     "sub": "MC2 alltoallv 分发",
+     "kind": "comm",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/token_dispatcher.py:259; ops-transformer/mc2/moe_distribute_dispatch/torch_extension/moe_distribute_dispatch.py:97",
+     "tag": ""
+    },
+    {
+     "id": "mo_initr",
+     "label": "npu_moe_init_routing_v2",
+     "sub": "AllGather 排序+quant",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/token_dispatcher.py:445; vllm-ascend/vllm_ascend/device/device_op.py:369-393; ops-transformer/moe/moe_init_routing_v2/op_host/moe_init_routing_v2_def.cpp:18",
+     "tag": "alt(AllGather)"
+    },
+    {
+     "id": "mo_permute",
+     "label": "npu_moe_token_permute",
+     "sub": "AlltoAllV 本地置换",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/token_dispatcher.py:668,779",
+     "tag": "alt(AllToAllV)"
+    },
+    {
+     "id": "mo_mega",
+     "label": "mega_moe/ffn_combine",
+     "sub": "FUSED_MC2 融合",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/moe_comm_method.py:655,712; ops-transformer/mc2/mega_moe",
+     "tag": "alt(FUSED_MC2)"
+    },
+    {
+     "id": "mo_gmm1",
+     "label": "npu_grouped_matmul",
+     "sub": "gate_up split_item=2",
+     "kind": "gemm",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/routed_experts.py:249-257",
+     "tag": ""
+    },
+    {
+     "id": "mo_swiglu",
+     "label": "npu_swiglu",
+     "sub": "SiluAndMul(可含 clamp)",
+     "kind": "act",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/moe_mlp.py:115-119",
+     "tag": ""
+    },
+    {
+     "id": "mo_gmm2",
+     "label": "npu_grouped_matmul",
+     "sub": "down 投影",
+     "kind": "gemm",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/routed_experts.py:312-320",
+     "tag": ""
+    },
+    {
+     "id": "mo_combine",
+     "label": "moe_distribute_combine_v2",
+     "sub": "MC2 combine+topk 权重",
+     "kind": "comm",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/token_dispatcher.py:360-366; ops-transformer/mc2/moe_distribute_combine_v2/op_host/moe_distribute_combine_v2_def.cpp:20",
+     "tag": ""
+    },
+    {
+     "id": "mo_unperm",
+     "label": "npu_moe_token_unpermute",
+     "sub": "AllGather 反置换×probs",
+     "kind": "ops",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/token_dispatcher.py:473-477; ops-transformer/moe/moe_token_unpermute/op_host/moe_token_unpermute_def.cpp:18",
+     "tag": "alt(AllGather)"
+    },
+    {
+     "id": "mo_ar",
+     "label": "TP all_reduce",
+     "sub": "routed 输出归约(非SP)",
+     "kind": "comm",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/fused_moe.py:473-487",
+     "tag": ""
+    },
+    {
+     "id": "mo_sh_gateup",
+     "label": "shared gate_up_proj",
+     "sub": "MergedColumnParallelLinear",
+     "kind": "gemm",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:197-204; vllm-ascend/vllm_ascend/ops/fused_moe/shared_experts.py:798",
+     "tag": ""
+    },
+    {
+     "id": "mo_sh_act",
+     "label": "shared npu_swiglu",
+     "sub": "AscendSiluAndMul",
+     "kind": "act",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/ops/activation.py:37-39; vllm-ascend/vllm_ascend/ops/fused_moe/shared_experts.py:801-802",
+     "tag": ""
+    },
+    {
+     "id": "mo_sh_down",
+     "label": "shared down_proj",
+     "sub": "RowParallelLinear",
+     "kind": "gemm",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:205-213; vllm-ascend/vllm_ascend/ops/fused_moe/shared_experts.py:809",
+     "tag": ""
+    },
+    {
+     "id": "mo_sh_red",
+     "label": "shared TP 归约",
+     "sub": "all_reduce / reduce_scatter",
+     "kind": "comm",
+     "col": 4,
+     "evidence": "vllm-ascend/vllm_ascend/ops/fused_moe/fused_moe.py:444-458; vllm-ascend/vllm_ascend/ops/fused_moe/shared_experts.py:887-904",
+     "tag": ""
+    },
+    {
+     "id": "mo_muls",
+     "label": "muls_add_triton",
+     "sub": "routed·scale+shared",
+     "kind": "add",
+     "col": 5,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:373-381; vllm-ascend/vllm_ascend/ops/triton/mul_add.py:29",
+     "tag": ""
+    },
+    {
+     "id": "mo_hcpost",
+     "label": "npu_hc_post",
+     "sub": "ffn 残差+comb",
+     "kind": "add",
+     "col": 5,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1146",
+     "tag": ""
+    },
+    {
+     "id": "mo_out",
+     "label": "层输出 hc 流",
+     "sub": "[n,3,5120]→下一层",
+     "kind": "io",
+     "col": 5,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1146-1147",
+     "tag": "io"
+    }
+   ],
+   "chains": [
+    [
+     "mo_gate",
+     "mo_topk"
+    ],
+    [
+     "mo_dispatch"
+    ],
+    [
+     "mo_gmm1",
+     "mo_swiglu",
+     "mo_gmm2"
+    ],
+    [
+     "mo_combine",
+     "mo_ar"
+    ],
+    [
+     "mo_sh_gateup",
+     "mo_sh_act",
+     "mo_sh_down",
+     "mo_sh_red"
+    ],
+    [
+     "mo_muls",
+     "mo_hcpost",
+     "mo_out"
+    ]
+   ],
+   "edges": [
+    {
+     "from": "ds_ffn_norm",
+     "to": "mo_gate",
+     "tone": "default"
+    },
+    {
+     "from": "mo_gate",
+     "to": "mo_topk",
+     "tone": "default"
+    },
+    {
+     "from": "mo_topk",
+     "to": "mo_dispatch",
+     "label": "topk ids/weights",
+     "tone": "expert"
+    },
+    {
+     "from": "mo_dispatch",
+     "to": "mo_gmm1",
+     "label": "专家排序 token",
+     "tone": "expert"
+    },
+    {
+     "from": "mo_gmm1",
+     "to": "mo_swiglu",
+     "tone": "default"
+    },
+    {
+     "from": "mo_swiglu",
+     "to": "mo_gmm2",
+     "tone": "default"
+    },
+    {
+     "from": "mo_gmm2",
+     "to": "mo_combine",
+     "label": "expert 输出",
+     "tone": "expert"
+    },
+    {
+     "from": "mo_combine",
+     "to": "mo_ar",
+     "tone": "default"
+    },
+    {
+     "from": "ds_ffn_norm",
+     "to": "mo_sh_gateup",
+     "tone": "shared"
+    },
+    {
+     "from": "mo_sh_gateup",
+     "to": "mo_sh_act",
+     "tone": "shared"
+    },
+    {
+     "from": "mo_sh_act",
+     "to": "mo_sh_down",
+     "tone": "shared"
+    },
+    {
+     "from": "mo_sh_down",
+     "to": "mo_sh_red",
+     "tone": "shared"
+    },
+    {
+     "from": "mo_ar",
+     "to": "mo_muls",
+     "tone": "default"
+    },
+    {
+     "from": "mo_sh_red",
+     "to": "mo_muls",
+     "tone": "shared"
+    },
+    {
+     "from": "mo_muls",
+     "to": "mo_hcpost",
+     "tone": "default"
+    },
+    {
+     "from": "mo_hcpost",
+     "to": "mo_out",
+     "tone": "default"
+    }
+   ]
+  },
+  {
+   "id": "dspark",
+   "title": "⑤ MTP/DSpark 与框架特有（启用时）",
+   "subtitle": "DSpark：context_wkv→main_proj→3 草稿层(复用 dsa_v41 链)→collapse→norm→lm_head→markov/置信头；decoder_replay 与 CUDA 图注记单列",
+   "columns": [
+    "DSpark 上下文KV",
+    "DSpark 主干",
+    "Markov/置信头",
+    "框架特有"
+   ],
+   "nodes": [
+    {
+     "id": "dp_ctxwkv",
+     "label": "context_wkv_proj",
+     "sub": "MergedLinear [n,3·128]",
+     "kind": "gemm",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:205-213,346",
+     "tag": ""
+    },
+    {
+     "id": "dp_ctxnorm",
+     "label": "ctx kv_norm",
+     "sub": "npu_rms_norm 128",
+     "kind": "norm",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:330",
+     "tag": ""
+    },
+    {
+     "id": "dp_ctxrope",
+     "label": "ctx k RoPE",
+     "sub": "rotary_emb(cos,sin)",
+     "kind": "rope",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:332",
+     "tag": ""
+    },
+    {
+     "id": "dp_ctxcat",
+     "label": "k_nope+k_pe",
+     "sub": "concat+contiguous",
+     "kind": "ops",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:333",
+     "tag": ""
+    },
+    {
+     "id": "dp_ctxstore",
+     "label": "ctx SWA 写",
+     "sub": "scatter/epilog_v2(win)",
+     "kind": "cache",
+     "col": 0,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:261-284",
+     "tag": ""
+    },
+    {
+     "id": "dp_embed",
+     "label": "draft embed_tokens",
+     "sub": "vocab→[n,5120]",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:287",
+     "tag": ""
+    },
+    {
+     "id": "dp_expand",
+     "label": "hc_expand",
+     "sub": "[n,1,5120]→[n,3,5120]",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:298",
+     "tag": ""
+    },
+    {
+     "id": "dp_layers",
+     "label": "3×DSpark层",
+     "sub": "复用 dsa_v41 链(无压缩)",
+     "kind": "ops",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:302-310; vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:109-147",
+     "tag": ""
+    },
+    {
+     "id": "dp_collapse",
+     "label": "hc_collapse",
+     "sub": "Σ pre_mix·x",
+     "kind": "add",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:312",
+     "tag": ""
+    },
+    {
+     "id": "dp_norm",
+     "label": "draft RMSNorm",
+     "sub": "npu_rms_norm",
+     "kind": "norm",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:385",
+     "tag": ""
+    },
+    {
+     "id": "dp_lmhead",
+     "label": "draft lm_head",
+     "sub": "ParallelLMHead→logits",
+     "kind": "gemm",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:415-419,379-385",
+     "tag": ""
+    },
+    {
+     "id": "dp_mainproj",
+     "label": "main_proj",
+     "sub": "aux→[n,5120]",
+     "kind": "gemm",
+     "col": 1,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:229-241,320-321",
+     "tag": "aux 汇聚分支"
+    },
+    {
+     "id": "dp_markov_emb",
+     "label": "markov embed",
+     "sub": "Embedding [n,rank]",
+     "kind": "ops",
+     "col": 2,
+     "evidence": "vllm/vllm/model_executor/models/qwen3_dspark.py:84-86; vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:373-374",
+     "tag": ""
+    },
+    {
+     "id": "dp_markov_bias",
+     "label": "markov_w2 bias",
+     "sub": "ParallelLMHead logits",
+     "kind": "gemm",
+     "col": 2,
+     "evidence": "vllm/vllm/model_executor/models/qwen3_dspark.py:88-94; vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:376-377",
+     "tag": ""
+    },
+    {
+     "id": "dp_conf_cat",
+     "label": "cat(hidden,markov)",
+     "sub": "concat fp32",
+     "kind": "ops",
+     "col": 2,
+     "evidence": "vllm/vllm/model_executor/models/qwen3_dspark.py:186-190",
+     "tag": ""
+    },
+    {
+     "id": "dp_conf_proj",
+     "label": "confidence proj",
+     "sub": "Linear→[n,1]",
+     "kind": "gemm",
+     "col": 2,
+     "evidence": "vllm/vllm/model_executor/models/qwen3_dspark.py:177-190",
+     "tag": ""
+    },
+    {
+     "id": "dp_conf_sig",
+     "label": "sigmoid",
+     "sub": "接受概率",
+     "kind": "act",
+     "col": 2,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:495-497",
+     "tag": ""
+    },
+    {
+     "id": "dp_replay",
+     "label": "decoder_replay_forward",
+     "sub": "CUDA图 尾部重放",
+     "kind": "ops",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1997-2004; vllm-ascend/vllm_ascend/models/deepseek_v41/decoder_replay_layers.py:103-125",
+     "tag": ""
+    },
+    {
+     "id": "dp_gather_replay",
+     "label": "gather_replay_batch",
+     "sub": "triton 回放行 gather",
+     "kind": "ops",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/ops/triton/decoder_replay.py:69",
+     "tag": "alt(重放内部)"
+    },
+    {
+     "id": "dp_hchead",
+     "label": "hc_head(MTP)",
+     "sub": "rsqrt+linear+sigmoid",
+     "kind": "act",
+     "col": 3,
+     "evidence": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:364-371",
+     "tag": "alt(V4 MTP;dspark 草稿不调用)"
+    }
+   ],
+   "chains": [
+    [
+     "dp_ctxwkv",
+     "dp_ctxnorm",
+     "dp_ctxrope",
+     "dp_ctxcat",
+     "dp_ctxstore"
+    ],
+    [
+     "dp_embed",
+     "dp_expand",
+     "dp_layers",
+     "dp_collapse",
+     "dp_norm",
+     "dp_lmhead"
+    ],
+    [
+     "dp_markov_emb",
+     "dp_markov_bias",
+     "dp_conf_cat",
+     "dp_conf_proj",
+     "dp_conf_sig"
+    ],
+    [
+     "dp_replay"
+    ]
+   ],
+   "edges": [
+    {
+     "from": "model_aux_mean",
+     "to": "dp_mainproj",
+     "label": "aux hc 流",
+     "tone": "special"
+    },
+    {
+     "from": "dp_mainproj",
+     "to": "dp_layers",
+     "tone": "special"
+    },
+    {
+     "from": "dp_layers",
+     "to": "dp_collapse",
+     "tone": "default"
+    },
+    {
+     "from": "dp_collapse",
+     "to": "dp_norm",
+     "tone": "default"
+    },
+    {
+     "from": "dp_norm",
+     "to": "dp_lmhead",
+     "tone": "default"
+    },
+    {
+     "from": "dp_markov_emb",
+     "to": "dp_markov_bias",
+     "tone": "default"
+    },
+    {
+     "from": "dp_layers",
+     "to": "dp_conf_cat",
+     "label": "last hidden",
+     "tone": "special"
+    },
+    {
+     "from": "dp_markov_emb",
+     "to": "dp_conf_cat",
+     "tone": "special"
+    },
+    {
+     "from": "dp_conf_cat",
+     "to": "dp_conf_proj",
+     "tone": "default"
+    },
+    {
+     "from": "dp_conf_proj",
+     "to": "dp_conf_sig",
+     "tone": "default"
+    }
+   ]
+  }
+ ]
+}
