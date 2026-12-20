@@ -71,7 +71,7 @@
 | **接口线** | [89-deepseek-recipe](89-deepseek-recipe.md) | deepseek-recipe（请求/响应格式转换层：统一 Conversation → prompt → tokenize） |
 | **XPU 线** | [90-sgl-kernel-xpu](90-sgl-kernel-xpu.md) | sgl-kernel-xpu（SGLang 的 Intel XPU kernel 库，Xe20/Xe35 分架构） |
 | **算子计算图** | `slides/deepseek-v41-operator-graph/`（index 入口 → vllm/sglang/deepinfer 三页） | DeepSeek-V4.1-Flash 算子数据流图（每框架一页：全部具体算子 + GEMM 缺口梯形 + 数据流边） |
-| **算子调用总图** | `slides/deepseek-v41-operator-graph/map.html`（三框架 tab 切换） | **从头到尾的真实算子调用地图（ops-data 逐调用，113/92/108 节点）：可缩放/平移/点击局部放大；LOD 语义缩放（缩小看结构、放大看真实调用）；GEMM 标注激活来源箭头 + 权重矩阵 W 芯片；门控激活=尖朝下三角形** |
+| **算子调用总图** | `slides/deepseek-v41-operator-graph/map.html`（三框架 tab 切换） | **单张连通的真实算子调用地图（全部 ops-data 节点合并成一张图，按最长路径分层 + 泳道；vLLM 113 / SGLang 92 / DeepInfer 108 节点）：可缩放/平移/点击局部放大；LOD（缩小只看主干、放大显示分支/细节）；×40 层循环；GEMM 标注激活来源箭头 + 权重矩阵 W 芯片；门控激活=尖朝下三角形** |
 | **仓库全景** | [72-repo-overview](72-repo-overview.md) | DeepInfer 生产框架 + 全家桶全景（已学 vs 待深挖） |
 | | [73-deepinfer-async-scheduling](73-deepinfer-async-scheduling.md) | DeepInfer 异步调度（ZOS + DeferredRelease，CPU/GPU 重叠） |
 | | [74-deepinfer-swa-replay](74-deepinfer-swa-replay.md) | SWA bounded replay（YoCo 截断，只重放 window+回退余量） |
