@@ -35,6 +35,11 @@
   <h1>DeepSeek-V4.1-Flash · 算子调用计算图</h1>
   <div class="sub">粒度：<b>每个真实执行的算子/kernel 调用单独一个节点</b>（如 <code>indexer_prologue_qw</code>、<code>npu_quant_lightning_indexer_v3</code>、<code>m_grouped_fp8_fp4_gemm_nt_contiguous</code>），不合并抽象阶段。每个框架一页、5 节；<b>悬停节点可见该调用的源码位置</b>（file:line）。几何：<b style="color:#4338ca">梯形+顶部缺口 = GEMM</b> · 圆角 = Norm · 六边形 = RoPE · 平行四边形 = 量化 · 圆柱 = KV cache · 菱形 = topk/选择 · 双线 = 通信 · <b>尖朝下三角形 = 门控激活</b></div>
 
+  <div style="text-align:center;margin:16px 0 4px">
+    <a href="map.html" style="display:inline-block;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;border-radius:10px;padding:11px 20px;font-weight:700;text-decoration:none;font-size:14px">🗺 打开算子调用总图（可缩放 · 从头到尾串起来）→</a>
+    <div style="font-size:12px;color:#6b7280;margin-top:6px">缩小时看大结构，放大后看具体算子；GEMM 标注激活来源箭头 + 权重矩阵 W</div>
+  </div>
+
   <div class="cards">
     <a class="card vllm" href="vllm.html">
       <div class="name">vLLM（+ Ascend NPU）</div>
