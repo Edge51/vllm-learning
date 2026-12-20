@@ -850,7 +850,8 @@ window.MAP_DATA = {
     "col": 1,
     "row": 54,
     "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:205-213,346",
-    "wt": "context_wkv"
+    "wt": "context_wkv",
+    "spec": 1
    },
    {
     "id": "dp_embed",
@@ -859,7 +860,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 2,
     "row": 54,
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:287"
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:287",
+    "spec": 1
    },
    {
     "id": "dp_mainproj",
@@ -870,7 +872,8 @@ window.MAP_DATA = {
     "row": 54,
     "tag": "aux 汇聚分支",
     "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:229-241,320-321",
-    "wt": "main_proj"
+    "wt": "main_proj",
+    "spec": 1
    },
    {
     "id": "dp_replay",
@@ -879,7 +882,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 4,
     "row": 54,
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1997-2004; vllm-ascend/vllm_ascend/models/deepseek_v41/decoder_replay_layers.py:103-125"
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/model.py:1997-2004; vllm-ascend/vllm_ascend/models/deepseek_v41/decoder_replay_layers.py:103-125",
+    "spec": 1
    },
    {
     "id": "model_final_norm",
@@ -898,7 +902,8 @@ window.MAP_DATA = {
     "kind": "norm",
     "col": 1,
     "row": 55,
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:330"
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:330",
+    "spec": 1
    },
    {
     "id": "dp_expand",
@@ -907,7 +912,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 2,
     "row": 55,
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:298"
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:298",
+    "spec": 1
    },
    {
     "id": "dp_gather_replay",
@@ -917,7 +923,8 @@ window.MAP_DATA = {
     "col": 4,
     "row": 55,
     "tag": "alt(重放内部)",
-    "ev": "vllm-ascend/vllm_ascend/ops/triton/decoder_replay.py:69"
+    "ev": "vllm-ascend/vllm_ascend/ops/triton/decoder_replay.py:69",
+    "spec": 1
    },
    {
     "id": "model_lm_head",
@@ -937,7 +944,8 @@ window.MAP_DATA = {
     "kind": "rope",
     "col": 1,
     "row": 56,
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:332"
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:332",
+    "spec": 1
    },
    {
     "id": "dp_layers",
@@ -946,7 +954,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 2,
     "row": 56,
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:302-310; vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:109-147"
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:302-310; vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:109-147",
+    "spec": 1
    },
    {
     "id": "dp_hchead",
@@ -956,7 +965,8 @@ window.MAP_DATA = {
     "col": 4,
     "row": 56,
     "tag": "alt(V4 MTP;dspark 草稿不调用)",
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:364-371"
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:364-371",
+    "spec": 1
    },
    {
     "id": "model_logits_gather",
@@ -975,7 +985,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 1,
     "row": 57,
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:333"
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:333",
+    "spec": 1
    },
    {
     "id": "dp_collapse",
@@ -984,17 +995,8 @@ window.MAP_DATA = {
     "kind": "add",
     "col": 2,
     "row": 57,
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:312"
-   },
-   {
-    "id": "model_logits",
-    "label": "logits",
-    "sub": "[n,129280] fp32",
-    "kind": "io",
-    "col": 0,
-    "row": 58,
-    "tag": "io",
-    "sp": 1
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:312",
+    "spec": 1
    },
    {
     "id": "dp_ctxstore",
@@ -1003,7 +1005,8 @@ window.MAP_DATA = {
     "kind": "cache",
     "col": 1,
     "row": 58,
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:261-284"
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:261-284",
+    "spec": 1
    },
    {
     "id": "dp_norm",
@@ -1012,7 +1015,8 @@ window.MAP_DATA = {
     "kind": "norm",
     "col": 2,
     "row": 58,
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:385"
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:385",
+    "spec": 1
    },
    {
     "id": "model_sp_mask",
@@ -1031,7 +1035,8 @@ window.MAP_DATA = {
     "col": 2,
     "row": 59,
     "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:415-419,379-385",
-    "wt": "draft lm_head"
+    "wt": "draft lm_head",
+    "spec": 1
    },
    {
     "id": "model_sp_cat",
@@ -1049,7 +1054,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 2,
     "row": 60,
-    "ev": "vllm/vllm/model_executor/models/qwen3_dspark.py:84-86; vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:373-374"
+    "ev": "vllm/vllm/model_executor/models/qwen3_dspark.py:84-86; vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:373-374",
+    "spec": 1
    },
    {
     "id": "model_sp_logprob",
@@ -1068,7 +1074,8 @@ window.MAP_DATA = {
     "col": 2,
     "row": 61,
     "ev": "vllm/vllm/model_executor/models/qwen3_dspark.py:88-94; vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:376-377",
-    "wt": "markov_w2"
+    "wt": "markov_w2",
+    "spec": 1
    },
    {
     "id": "dp_conf_cat",
@@ -1077,7 +1084,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 2,
     "row": 62,
-    "ev": "vllm/vllm/model_executor/models/qwen3_dspark.py:186-190"
+    "ev": "vllm/vllm/model_executor/models/qwen3_dspark.py:186-190",
+    "spec": 1
    },
    {
     "id": "dp_conf_proj",
@@ -1087,7 +1095,8 @@ window.MAP_DATA = {
     "col": 2,
     "row": 63,
     "ev": "vllm/vllm/model_executor/models/qwen3_dspark.py:177-190",
-    "wt": "confidence"
+    "wt": "confidence",
+    "spec": 1
    },
    {
     "id": "dp_conf_sig",
@@ -1096,7 +1105,19 @@ window.MAP_DATA = {
     "kind": "act",
     "col": 2,
     "row": 64,
-    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:495-497"
+    "ev": "vllm-ascend/vllm_ascend/models/deepseek_v41/dspark.py:495-497",
+    "spec": 1
+   },
+   {
+    "id": "model_logits",
+    "label": "logits",
+    "sub": "[n,129280] fp32",
+    "kind": "io",
+    "col": 0,
+    "row": 65,
+    "tag": "io",
+    "sp": 1,
+    "out": 1
    }
   ],
   "edges": [
@@ -1788,7 +1809,7 @@ window.MAP_DATA = {
    "label": "×40"
   },
   "lanes": 5,
-  "rows": 65
+  "rows": 66
  },
  "sglang": {
   "name": "SGLang",
@@ -2692,10 +2713,11 @@ window.MAP_DATA = {
     "sub": "[n,5120]→[n,vocab] 对数几率",
     "kind": "gemm",
     "col": 0,
-    "row": 55,
+    "row": 56,
     "ev": "third_party/sglang/python/sglang/srt/models/deepseek_v4.py:5140",
     "wt": "lm_head",
-    "sp": 1
+    "sp": 1,
+    "out": 1
    }
   ],
   "edges": [
@@ -3360,7 +3382,7 @@ window.MAP_DATA = {
    "label": "×40"
   },
   "lanes": 6,
-  "rows": 56
+  "rows": 57
  },
  "deepinfer": {
   "name": "DeepInfer",
@@ -3685,7 +3707,8 @@ window.MAP_DATA = {
     "col": 4,
     "row": 9,
     "tag": "prefill",
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/yoco.py:126"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/yoco.py:126",
+    "spec": 1
    },
    {
     "id": "s2_sinkhorn",
@@ -3733,7 +3756,8 @@ window.MAP_DATA = {
     "col": 4,
     "row": 10,
     "tag": "prefill",
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:764"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:764",
+    "spec": 1
    },
    {
     "id": "s2_per_token_cast",
@@ -3812,7 +3836,8 @@ window.MAP_DATA = {
     "col": 7,
     "row": 11,
     "tag": "prefill",
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:484"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:484",
+    "spec": 1
    },
    {
     "id": "s5_draft_embed",
@@ -3821,7 +3846,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 1,
     "row": 12,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:248"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:248",
+    "spec": 1
    },
    {
     "id": "s3_mqa_sparse_pf",
@@ -3861,7 +3887,8 @@ window.MAP_DATA = {
     "col": 7,
     "row": 12,
     "tag": "prefill",
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/deepseek.py:272"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/deepseek.py:272",
+    "spec": 1
    },
    {
     "id": "s5_draft_attn_norm",
@@ -3870,7 +3897,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 1,
     "row": 13,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/decoder_layer.py:231"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/decoder_layer.py:231",
+    "spec": 1
    },
    {
     "id": "s3_topk",
@@ -3888,7 +3916,8 @@ window.MAP_DATA = {
     "kind": "topk",
     "col": 1,
     "row": 14,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:212"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:212",
+    "spec": 1
    },
    {
     "id": "s3_convert_idx",
@@ -3909,7 +3938,8 @@ window.MAP_DATA = {
     "row": 14,
     "tag": "decode",
     "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:1068",
-    "wt": "draft q/kv"
+    "wt": "draft q/kv",
+    "spec": 1
    },
    {
     "id": "s3_restore_cand",
@@ -3957,7 +3987,8 @@ window.MAP_DATA = {
     "kind": "topk",
     "col": 3,
     "row": 15,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:213"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:213",
+    "spec": 1
    },
    {
     "id": "s5_draft_kv_store",
@@ -3966,7 +3997,8 @@ window.MAP_DATA = {
     "kind": "cache",
     "col": 4,
     "row": 15,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:1086"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:1086",
+    "spec": 1
    },
    {
     "id": "s3_v41f_wv_o",
@@ -3997,7 +4029,8 @@ window.MAP_DATA = {
     "kind": "io",
     "col": 3,
     "row": 16,
-    "tag": "io"
+    "tag": "io",
+    "spec": 1
    },
    {
     "id": "s5_draft_attn",
@@ -4006,7 +4039,8 @@ window.MAP_DATA = {
     "kind": "attn",
     "col": 4,
     "row": 16,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:1109"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:1109",
+    "spec": 1
    },
    {
     "id": "s3_wv_einsum",
@@ -4025,7 +4059,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 3,
     "row": 17,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:239"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/index_attn.py:239",
+    "spec": 1
    },
    {
     "id": "s5_draft_wv_o",
@@ -4036,7 +4071,8 @@ window.MAP_DATA = {
     "row": 17,
     "tag": "decode",
     "ev": "third_party/DeepInfer/deepinfer/model_executor/models/v4_modules/attn.py:1123",
-    "wt": "draft wv+o"
+    "wt": "draft wv+o",
+    "spec": 1
    },
    {
     "id": "s3_out_proj",
@@ -4055,7 +4091,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 4,
     "row": 18,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/decoder_layer.py:237"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/decoder_layer.py:237",
+    "spec": 1
    },
    {
     "id": "s4_gate",
@@ -4084,7 +4121,8 @@ window.MAP_DATA = {
     "kind": "io",
     "col": 4,
     "row": 19,
-    "tag": "io"
+    "tag": "io",
+    "spec": 1
    },
    {
     "id": "s4_dispatch",
@@ -4145,7 +4183,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 5,
     "row": 20,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:268"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:268",
+    "spec": 1
    },
    {
     "id": "s4_gate_up",
@@ -4175,7 +4214,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 5,
     "row": 21,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:271"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:271",
+    "spec": 1
    },
    {
     "id": "s4_swiglu",
@@ -4194,7 +4234,8 @@ window.MAP_DATA = {
     "kind": "norm",
     "col": 5,
     "row": 22,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:300"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:300",
+    "spec": 1
    },
    {
     "id": "s4_down",
@@ -4215,7 +4256,8 @@ window.MAP_DATA = {
     "col": 5,
     "row": 23,
     "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:301",
-    "wt": "draft lm_head"
+    "wt": "draft lm_head",
+    "spec": 1
    },
    {
     "id": "s4_combine",
@@ -4234,7 +4276,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 5,
     "row": 24,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:314"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:314",
+    "spec": 1
    },
    {
     "id": "s1_hc_post",
@@ -4254,7 +4297,8 @@ window.MAP_DATA = {
     "col": 5,
     "row": 25,
     "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:315",
-    "wt": "markov_w2"
+    "wt": "markov_w2",
+    "spec": 1
    },
    {
     "id": "s1_pre_apply_mix",
@@ -4273,7 +4317,8 @@ window.MAP_DATA = {
     "kind": "act",
     "col": 5,
     "row": 26,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:77"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:77",
+    "spec": 1
    },
    {
     "id": "s1_out_norm",
@@ -4292,7 +4337,8 @@ window.MAP_DATA = {
     "kind": "topk",
     "col": 5,
     "row": 27,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:327"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:327",
+    "spec": 1
    },
    {
     "id": "s1_gather_sel",
@@ -4311,7 +4357,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 5,
     "row": 28,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:334"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:334",
+    "spec": 1
    },
    {
     "id": "s1_lm_gemm",
@@ -4331,17 +4378,8 @@ window.MAP_DATA = {
     "kind": "cache",
     "col": 5,
     "row": 29,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:346"
-   },
-   {
-    "id": "s1_logits",
-    "label": "logits",
-    "sub": "输出占位 [n,vocab] fp32",
-    "kind": "io",
-    "col": 0,
-    "row": 30,
-    "tag": "io",
-    "sp": 1
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/models/mtp/dflash.py:346",
+    "spec": 1
    },
    {
     "id": "s5_prep_verify",
@@ -4351,7 +4389,8 @@ window.MAP_DATA = {
     "col": 5,
     "row": 30,
     "tag": "decode",
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:417"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:417",
+    "spec": 1
    },
    {
     "id": "s5_main_topk",
@@ -4360,7 +4399,8 @@ window.MAP_DATA = {
     "kind": "topk",
     "col": 5,
     "row": 31,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:166"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:166",
+    "spec": 1
    },
    {
     "id": "s5_remap",
@@ -4370,7 +4410,8 @@ window.MAP_DATA = {
     "col": 5,
     "row": 32,
     "tag": "decode",
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:173"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:173",
+    "spec": 1
    },
    {
     "id": "s5_main_sample",
@@ -4379,7 +4420,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 5,
     "row": 33,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:185"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:185",
+    "spec": 1
    },
    {
     "id": "s5_bitmask",
@@ -4388,7 +4430,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 1,
     "row": 34,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:385"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:385",
+    "spec": 1
    },
    {
     "id": "s5_sum_smaller",
@@ -4397,7 +4440,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 2,
     "row": 34,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:577"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:577",
+    "spec": 1
    },
    {
     "id": "s5_accept",
@@ -4407,7 +4451,8 @@ window.MAP_DATA = {
     "col": 5,
     "row": 34,
     "tag": "decode",
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:528"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:528",
+    "spec": 1
    },
    {
     "id": "s5_map_lookup",
@@ -4416,7 +4461,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 5,
     "row": 35,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:518"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:518",
+    "spec": 1
    },
    {
     "id": "s5_finalize",
@@ -4425,7 +4471,19 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 5,
     "row": 36,
-    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:598"
+    "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:598",
+    "spec": 1
+   },
+   {
+    "id": "s1_logits",
+    "label": "logits",
+    "sub": "输出占位 [n,vocab] fp32",
+    "kind": "io",
+    "col": 0,
+    "row": 37,
+    "tag": "io",
+    "sp": 1,
+    "out": 1
    }
   ],
   "edges": [
@@ -5092,6 +5150,6 @@ window.MAP_DATA = {
    "label": "×40"
   },
   "lanes": 8,
-  "rows": 37
+  "rows": 38
  }
 };

@@ -252,6 +252,16 @@ def build(fw):
         if nid in r["spine"]:
             item["sp"] = 1
         nodes.append(item)
+    # 主干终点（输出）放到最底一行，保证它是整张图最下面的节点
+    spine_ids = [n for n in nodes if n.get("sp")]
+    if spine_ids:
+        last = max(spine_ids, key=lambda n: n["row"])
+        last["row"] = r["rows"]
+        last["out"] = 1
+    # 投机解码分支节点打上「投机」标记
+    for n in nodes:
+        if n["id"].startswith("dp_") or n["id"].startswith("s5_"):
+            n["spec"] = 1
     nodes.sort(key=lambda x: (x["row"], x["col"]))
     edges = [{"from": a, "to": b, "tone": t} for a, b, t in r["fwd"]]
     backs = [{"from": a, "to": b} for a, b in sorted(r["back"])]
@@ -263,7 +273,7 @@ def build(fw):
         "back": backs,
         "loop": {"from": lo, "to": li, "label": "×40"},
         "lanes": r["lanes"],
-        "rows": r["rows"],
+        "rows": r["rows"] + 1,
     }
 
 

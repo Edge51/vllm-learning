@@ -61,7 +61,7 @@
                `L ${x + w} ${y} L ${x + w - inset} ${y + h} L ${x + inset} ${y + h} Z`;
       }
       case "rope": {
-        const n = Math.min(14, w * 0.09);
+        const n = Math.min(20, w * 0.1);
         return `M ${x + n} ${y} L ${x + w - n} ${y} L ${x + w} ${cy} ` +
                `L ${x + w - n} ${y + h} L ${x + n} ${y + h} L ${x} ${cy} Z`;
       }
@@ -69,8 +69,12 @@
         const s = Math.min(14, w * 0.09);
         return `M ${x + s} ${y} L ${x + w} ${y} L ${x + w - s} ${y + h} L ${x} ${y + h} Z`;
       }
-      case "topk":
-        return `M ${cx} ${y} L ${x + w} ${cy} L ${cx} ${y + h} L ${x} ${cy} Z`;
+      case "topk": {
+        // 宽菱形（平顶六边形）：给文字留出宽度
+        const n = Math.min(44, w * 0.22);
+        return `M ${x + n} ${y} L ${x + w - n} ${y} L ${x + w} ${cy} ` +
+               `L ${x + w - n} ${y + h} L ${x + n} ${y + h} L ${x} ${cy} Z`;
+      }
       case "cache": {
         const ry = 8;
         return `M ${x} ${y + ry} A ${w / 2} ${ry} 0 0 1 ${x + w} ${y + ry} ` +
@@ -78,8 +82,11 @@
       }
       case "comm":
         return rounded(x, y, w, h, 12);
-      case "act":
-        return `M ${x} ${y} L ${x + w} ${y} L ${cx} ${y + h} Z`;
+      case "act": {
+        // 门控：上宽下窄的倒三角（底部截平，给第二行文字留空间）
+        const bw = w * 0.42;
+        return `M ${x} ${y} L ${x + w} ${y} L ${cx + bw / 2} ${y + h} L ${cx - bw / 2} ${y + h} Z`;
+      }
       case "softmax":
       case "add":
         return rounded(x, y, w, h, h / 2);
@@ -101,6 +108,29 @@
     let fs = base;
     while (fs > min && textWidth(s, fs) > maxW) fs -= 0.5;
     return fs;
+  }
+  // 按形状可用宽度收缩 + 超长截断
+  function fitText(s, base, maxW, min) {
+    let fs = fitFont(s, base, maxW, min);
+    let out = s;
+    if (textWidth(out, fs) > maxW) {
+      while (out.length > 2 && textWidth(out + "…", fs) > maxW) out = out.slice(0, -1);
+      out = out + "…";
+    }
+    return { fs, text: out };
+  }
+  function shapeMaxW(kind) {
+    switch (kind) {
+      case "gemm": return { l: 0.78, s: 0.62 };
+      case "rope": return { l: 0.84, s: 0.70 };
+      case "quant": return { l: 0.84, s: 0.70 };
+      case "topk": return { l: 0.68, s: 0.66 };
+      case "act": return { l: 0.66, s: 0.42 };
+      case "softmax": case "add": return { l: 0.84, s: 0.74 };
+      case "cache": return { l: 0.86, s: 0.76 };
+      case "comm": return { l: 0.84, s: 0.74 };
+      default: return { l: 0.88, s: 0.78 };
+    }
   }
 
   function showTip(ev, n) {
@@ -149,30 +179,47 @@
       }));
     }
     const cx = x + NODE_W / 2, cy = y + NODE_H / 2;
-    const maxW = NODE_W - 22;
-    const fs1 = fitFont(n.label, 13, maxW, 8);
+    const mw = shapeMaxW(n.kind);
+    const ft1 = fitText(n.label, 13, NODE_W * mw.l, 7.5);
     const t1 = el("text", {
       x: cx, y: n.sub ? cy - 5 : cy + 4, "text-anchor": "middle",
-      "font-size": fs1, "font-weight": "600", fill: "#111827", "font-family": SANS,
+      "font-size": ft1.fs, "font-weight": "600", fill: "#111827", "font-family": SANS,
     });
-    t1.textContent = n.label;
+    t1.textContent = ft1.text;
     g.appendChild(t1);
     if (n.sub) {
-      const fs2 = fitFont(n.sub, 9.5, maxW, 7);
+      const ft2 = fitText(n.sub, 9.5, NODE_W * mw.s, 6.5);
       const t2 = el("text", {
-        x: cx, y: cy + 11, "text-anchor": "middle", "font-size": fs2,
+        x: cx, y: cy + 11, "text-anchor": "middle", "font-size": ft2.fs,
         fill: "#6b7280", "font-family": MONO, class: "sub",
       });
-      t2.textContent = n.sub;
+      t2.textContent = ft2.text;
       g.appendChild(t2);
     }
-    if (n.tag) {
+    // 标签（变体/投机）画在节点上方右侧，避免压住节点内文字
+    let tagTxt = n.tag || "";
+    if (n.spec) tagTxt = tagTxt ? tagTxt + " · 投机" : "投机";
+    if (tagTxt) {
+      const ft3 = fitText(tagTxt, 8.5, NODE_W, 6);
       const t3 = el("text", {
-        x: x + NODE_W - 7, y: y + 12, "text-anchor": "end",
-        "font-size": "9", fill: "#b45309", "font-weight": "600", class: "sub",
+        x: x + NODE_W, y: y - 6, "text-anchor": "end",
+        "font-size": ft3.fs, fill: "#b45309", "font-weight": "600", class: "sub",
       });
-      t3.textContent = n.tag;
+      t3.textContent = ft3.text;
       g.appendChild(t3);
+    }
+    // 输出节点：加外框 + 「输出」标记
+    if (n.out) {
+      g.appendChild(el("rect", {
+        x: x - 7, y: y - 7, width: NODE_W + 14, height: NODE_H + 14, rx: 14,
+        fill: "none", stroke: "#111827", "stroke-width": 2,
+      }));
+      const to = el("text", {
+        x: x - 4, y: y - 6, "text-anchor": "start", "font-size": "12",
+        "font-weight": "700", fill: "#111827", "font-family": SANS, class: "sp",
+      });
+      to.textContent = "输出";
+      g.appendChild(to);
     }
     g.setAttribute("data-bbox", `${x},${y},${NODE_W},${NODE_H}`);
     g.style.cursor = "zoom-in";
