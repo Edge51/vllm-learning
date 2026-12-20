@@ -1025,7 +1025,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 1,
     "row": 59,
-    "ev": "vllm-ascend/vllm_ascend/ops/triton/sample/sampling_mask.py:69"
+    "ev": "vllm-ascend/vllm_ascend/ops/triton/sample/sampling_mask.py:69",
+    "tag": "采样（图外）"
    },
    {
     "id": "dp_lmhead",
@@ -1045,7 +1046,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 1,
     "row": 60,
-    "ev": "vllm-ascend/vllm_ascend/ops/triton/sample/categorical_sample.py:309"
+    "ev": "vllm-ascend/vllm_ascend/ops/triton/sample/categorical_sample.py:309",
+    "tag": "采样（图外）"
    },
    {
     "id": "dp_markov_emb",
@@ -1064,7 +1066,8 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 1,
     "row": 61,
-    "ev": "vllm-ascend/vllm_ascend/ops/triton/sample/fill_logprob_token_idx.py:66"
+    "ev": "vllm-ascend/vllm_ascend/ops/triton/sample/fill_logprob_token_idx.py:66",
+    "tag": "采样（图外）"
    },
    {
     "id": "dp_markov_bias",
@@ -4390,7 +4393,7 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 5,
     "row": 30,
-    "tag": "decode",
+    "tag": "decode · 采样（图外）",
     "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:417",
     "spec": 1
    },
@@ -4402,7 +4405,8 @@ window.MAP_DATA = {
     "col": 5,
     "row": 31,
     "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:166",
-    "spec": 1
+    "spec": 1,
+    "tag": "采样（图外）"
    },
    {
     "id": "s5_remap",
@@ -4411,7 +4415,7 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 5,
     "row": 32,
-    "tag": "decode",
+    "tag": "decode · 采样（图外）",
     "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:173",
     "spec": 1
    },
@@ -4423,7 +4427,8 @@ window.MAP_DATA = {
     "col": 5,
     "row": 33,
     "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/sampler_utils.py:185",
-    "spec": 1
+    "spec": 1,
+    "tag": "采样（图外）"
    },
    {
     "id": "s5_bitmask",
@@ -4433,7 +4438,8 @@ window.MAP_DATA = {
     "col": 1,
     "row": 34,
     "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:385",
-    "spec": 1
+    "spec": 1,
+    "tag": "采样（图外）"
    },
    {
     "id": "s5_sum_smaller",
@@ -4443,7 +4449,8 @@ window.MAP_DATA = {
     "col": 2,
     "row": 34,
     "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:577",
-    "spec": 1
+    "spec": 1,
+    "tag": "采样（图外）"
    },
    {
     "id": "s5_accept",
@@ -4452,7 +4459,7 @@ window.MAP_DATA = {
     "kind": "ops",
     "col": 5,
     "row": 34,
-    "tag": "decode",
+    "tag": "decode · 采样（图外）",
     "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:528",
     "spec": 1
    },
@@ -4464,7 +4471,8 @@ window.MAP_DATA = {
     "col": 5,
     "row": 35,
     "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:518",
-    "spec": 1
+    "spec": 1,
+    "tag": "采样（图外）"
    },
    {
     "id": "s5_finalize",
@@ -4474,7 +4482,8 @@ window.MAP_DATA = {
     "col": 5,
     "row": 36,
     "ev": "third_party/DeepInfer/deepinfer/model_executor/layers/target_sampling.py:598",
-    "spec": 1
+    "spec": 1,
+    "tag": "采样（图外）"
    },
    {
     "id": "s1_logits",

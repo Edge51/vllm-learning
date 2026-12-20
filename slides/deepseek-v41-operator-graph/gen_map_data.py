@@ -131,6 +131,14 @@ GLUE = {
     ],
 }
 
+# 采样（图外）节点：打上「采样（图外）」标签
+SAMPLING = {
+    "vllm": ["model_sp_mask", "model_sp_cat", "model_sp_logprob"],
+    "sglang": [],
+    "deepinfer": ["s5_prep_verify", "s5_main_topk", "s5_remap", "s5_main_sample",
+                  "s5_accept", "s5_map_lookup", "s5_finalize", "s5_bitmask", "s5_sum_smaller"],
+}
+
 # ×40 层循环（层出口 → 层入口）
 LOOPS = {
     "vllm": ("mo_out", "lp_hcpre"),
@@ -269,6 +277,10 @@ def build(fw):
     for n in nodes:
         if n["id"].startswith("dp_") or n["id"].startswith("s5_"):
             n["spec"] = 1
+    # 采样（图外）节点打标
+    for n in nodes:
+        if n["id"] in SAMPLING.get(fw, []):
+            n["tag"] = (n.get("tag", "") + " · " if n.get("tag") else "") + "采样（图外）"
     nodes.sort(key=lambda x: (x["row"], x["col"]))
     elab = EDGE_LABELS.get(fw, {})
     edges = []
