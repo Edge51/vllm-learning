@@ -558,6 +558,17 @@
 
     build(state.fw);
 
+    // 调试：?zoom=0.7 强制缩放（便于验证 LOD 阈值）
+    if (params.get("zoom")) {
+      const z = parseFloat(params.get("zoom"));
+      if (isFinite(z) && z > 0) {
+        state.k = z;
+        state.tx = (vp.clientWidth - state.W * z) / 2;
+        state.ty = (vp.clientHeight - state.H * z) / 2;
+        apply();
+      }
+    }
+
     const zin = document.getElementById("zin");
     const zout = document.getElementById("zout");
     const zfit = document.getElementById("zfit");
