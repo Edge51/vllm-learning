@@ -39,7 +39,7 @@
     <button class="tab" data-fw="sglang">SGLang</button>
     <button class="tab" data-fw="deepinfer">DeepInfer</button>
   </div>
-  <div class="sub">从头到尾串起来的算子调用地图 —— 缩小时看大结构，放大后看具体算子。<b>实线箭头 = 激活值（上一步的计算结果）来源</b>；<b>虚线框 W = 权重矩阵</b>（标了权重名与形状）。</div>
+  <div class="sub">从头到尾串起来的<b>真实算子调用</b>地图（每个节点 = 源码里一个真实调用/kernel）。缩小时看大结构，放大后看具体算子；悬停节点可见源码位置。<b>实线箭头 = 激活值（上一步的计算结果）来源</b>；<b>虚线框 W = 权重矩阵</b>（标模块名）。</div>
   <div class="legend">
     <span class="l"><i style="background:#eef2ff;border-color:#4338ca"></i>GEMM（梯形 + 顶部缺口）</span>
     <span class="l"><i style="background:#f0f9ff;border-color:#0369a1"></i>注意力 kernel</span>
@@ -50,8 +50,9 @@
     <span class="l"><i style="background:#f0fdf4;border-color:#15803d"></i>残差 / 合并</span>
     <span class="l"><i style="background:#faf5ff;border-color:#7c3aed"></i>KV cache</span>
     <span class="l"><i style="background:#fff7ed;border-color:#c2410c"></i>通信</span>
-    <span class="l"><i style="background:#f0fdfa;border-color:#0f766e"></i>激活 / 点算子</span>
-    <span class="l"><span class="wchip"></span>权重矩阵 W（虚线）</span>
+    <span class="l"><i style="background:#f0fdfa;border-color:#0f766e"></i>门控激活（尖朝下三角形）</span>
+    <span class="l"><i style="background:#f8fafc;border-color:#64748b"></i>其他点算子</span>
+    <span class="l"><span class="wchip"></span>权重矩阵 W（虚线，标模块名）</span>
   </div>
 </header>
 
@@ -61,7 +62,7 @@
   <button id="zfit">适应窗口</button>
   <button id="z100">1:1</button>
   <span id="zoomLabel">100%</span>
-  <span class="hint">滚轮缩放 · 拖拽平移 · 点击方框局部放大 · 双击放大</span>
+  <span class="hint">滚轮缩放 · 拖拽平移 · 点击方框局部放大 · 双击放大 · 0 适应窗口</span>
 </div>
 
 <div class="stage"><svg id="vp"></svg></div>

@@ -1,8 +1,9 @@
-/* DeepSeek-V4.1-Flash 算子调用总图 · 可缩放渲染器
- *  - 滚轮 / 按钮缩放，拖拽平移
- *  - 点击方框局部放大（点击 → 适配该区域）
- *  - 语义缩放（LOD）：缩小时只显示大结构；放大后显示子块；再放大显示具体算子
- *  - GEMM 标注：实线箭头 = 激活值（上一步计算结果）来源；虚线框 W = 权重矩阵
+/* DeepSeek-V4.1-Flash 算子调用总图 v3 · 可缩放渲染器
+ *  - 细粒度 = 真实逐算子调用（来自 ops-data）
+ *  - 滚轮缩放 / 拖拽平移 / 点击方框局部放大 / 双击放大
+ *  - 语义缩放（LOD）：缩小时只显示大结构；放大显示分节；再放大显示真实算子
+ *  - GEMM 标注：实线箭头 = 激活值（上一步结果）来源；虚线 W 芯片 = 权重矩阵
+ *  - 门控激活（act）= 尖朝下的三角形
  */
 (function () {
   "use strict";
@@ -35,26 +36,19 @@
     weight:  "#4338ca",
   };
 
-  // 布局常量
-  const WORLD_W = 1460;
-  const LAYER_X = 20, LAYER_W = 1420, LAYER_Y = 360;
-  const ROW0 = 236, RH = 58, NODE_H = 44, NODE_W = 210;
-  const COLX = [60, 540, 1020];
-  const MODEL_W = 320, MODEL_H = 64, MODEL_X = (WORLD_W - MODEL_W) / 2;
-  const CHIP_W = 168, CHIP_H = 34;
-  const BRANCH_X = 1040, BRANCH_W = 280, BRANCH_H = 56;
+  const NODE_W = 200, NODE_H = 46, RH = 72, COLGAP = 330;
+  const CHIP_W = 110, CHIP_H = 28;
+  const BAND_HEADER = 84;
+  const LOD1 = 0.14, LOD2 = 0.5, SUMK = 0.35;
 
-  const LOD1 = 0.19, LOD2 = 0.62;
-
-  let vp = null, world = null;
-  const state = { fw: "vllm", k: 1, tx: 0, ty: 0, W: WORLD_W, H: 1000 };
+  let vp = null, world = null, tipEl = null;
+  const state = { fw: "vllm", k: 1, tx: 0, ty: 0, W: 1000, H: 1000 };
 
   function el(tag, attrs) {
     const e = document.createElementNS(SVGNS, tag);
     for (const k in attrs) e.setAttribute(k, attrs[k]);
     return e;
   }
-
   function rounded(x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
     return `M ${x + r} ${y} L ${x + w - r} ${y} Q ${x + w} ${y} ${x + w} ${y + r} ` +
@@ -62,14 +56,13 @@
            `L ${x + r} ${y + h} Q ${x} ${y + h} ${x} ${y + h - r} ` +
            `L ${x} ${y + r} Q ${x} ${y} ${x + r} ${y} Z`;
   }
-
   function shapePath(shape, x, y, w, h) {
     const cx = x + w / 2, cy = y + h / 2;
     switch (shape) {
       case "gemm": {
         const inset = Math.min(24, w * 0.15);
         const gw = Math.min(20, w * 0.12);
-        const gh = Math.min(15, h * 0.34);
+        const gh = Math.min(11, h * 0.26);
         return `M ${x} ${y} L ${cx - gw} ${y} L ${cx} ${y + gh} L ${cx + gw} ${y} ` +
                `L ${x + w} ${y} L ${x + w - inset} ${y + h} L ${x + inset} ${y + h} Z`;
       }
@@ -92,7 +85,8 @@
       case "comm":
         return rounded(x, y, w, h, 12);
       case "act":
-        return `M ${cx} ${y} L ${x + w} ${y + h} L ${x} ${y + h} Z`;
+        // 门控激活：尖朝下的三角形（门控过滤）
+        return `M ${x} ${y} L ${x + w} ${y} L ${cx} ${y + h} Z`;
       case "softmax":
       case "add":
         return rounded(x, y, w, h, h / 2);
@@ -100,7 +94,6 @@
         return rounded(x, y, w, h, 10);
     }
   }
-
   function textWidth(s, size) {
     let w = 0;
     for (const ch of s) {
@@ -117,147 +110,236 @@
     return fs;
   }
 
-  // ---------------- 绘制辅助 ----------------
-  function drawNode(parent, o, lvClass) {
-    const g = el("g", { class: "gnode " + lvClass });
-    const col = SHAPES[o.kind] || SHAPES.ops;
+  // ---------------- tooltip ----------------
+  function showTip(ev, n) {
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.style.cssText = "position:fixed;z-index:999;display:none;max-width:420px;padding:10px 12px;" +
+        "border-radius:10px;background:#fff;border:1px solid #cbd5e1;box-shadow:0 12px 32px rgba(15,23,42,.18);" +
+        "font-size:12px;color:#1f2328;line-height:1.55;pointer-events:none;";
+      document.body.appendChild(tipEl);
+    }
+    tipEl.innerHTML = "";
+    const add = (txt, css) => {
+      const d = document.createElement("div");
+      d.style.cssText = css;
+      d.textContent = txt;
+      tipEl.appendChild(d);
+    };
+    add(n.label, "font-weight:700;font-size:13px;");
+    if (n.sub) add(n.sub, "color:#6b7280;font-family:" + MONO + ";font-size:11px;margin-top:3px;");
+    if (n.wt) add("W  " + n.wt, "color:#4338ca;font-family:" + MONO + ";font-size:11px;margin-top:3px;");
+    if (n.tag) add("标签：" + n.tag, "color:#b45309;font-size:11px;margin-top:3px;");
+    if (n.ev) add("源码：" + n.ev, "color:#6d28d9;font-family:" + MONO + ";font-size:10.5px;margin-top:3px;word-break:break-all;");
+    tipEl.style.display = "block";
+    const r = tipEl.getBoundingClientRect();
+    let x = ev.clientX + 14, y = ev.clientY + 12;
+    if (x + r.width > window.innerWidth - 8) x = ev.clientX - r.width - 14;
+    if (y + r.height > window.innerHeight - 8) y = ev.clientY - r.height - 12;
+    tipEl.style.left = x + "px";
+    tipEl.style.top = y + "px";
+  }
+  function hideTip() { if (tipEl) tipEl.style.display = "none"; }
+
+  // ---------------- 节点绘制 ----------------
+  function drawOp(parent, n, x, y, lv, opts) {
+    opts = opts || {};
+    const g = el("g", { class: "gnode " + lv });
+    const col = SHAPES[n.kind] || SHAPES.ops;
     g.appendChild(el("path", {
-      d: shapePath(o.kind, o._x, o._y, o._w, o._h),
-      fill: col.fill, stroke: col.stroke, "stroke-width": o.kind === "attn" ? 1.8 : 1.5,
+      d: shapePath(n.kind, x, y, NODE_W, NODE_H),
+      fill: col.fill, stroke: col.stroke, "stroke-width": n.kind === "attn" ? 1.8 : 1.5,
     }));
-    if (o.kind === "comm") {
+    if (n.kind === "comm") {
       g.appendChild(el("rect", {
-        x: o._x + 5, y: o._y + 5, width: o._w - 10, height: o._h - 10, rx: 8,
+        x: x + 5, y: y + 5, width: NODE_W - 10, height: NODE_H - 10, rx: 8,
         fill: "none", stroke: col.stroke, "stroke-width": 1, "stroke-opacity": 0.55,
       }));
     }
-    const cx = o._x + o._w / 2, cy = o._y + o._h / 2;
-    const maxW = o._w - 26;
-    const fs1 = fitFont(o.label, 13.5, maxW, 8.5);
+    const cx = x + NODE_W / 2, cy = y + NODE_H / 2;
+    const maxW = NODE_W - 24;
+    const big = !!opts.big;
+    const fs1 = fitFont(n.label, big ? 26 : 13, maxW, big ? 12 : 8);
     const t1 = el("text", {
-      x: cx, y: o.sub ? cy - 4 : cy + 4, "text-anchor": "middle",
+      x: cx, y: n.sub ? cy - 5 : cy + 4, "text-anchor": "middle",
       "font-size": fs1, "font-weight": "600", fill: "#111827", "font-family": SANS,
     });
-    t1.textContent = o.label;
+    t1.textContent = n.label;
     g.appendChild(t1);
-    if (o.sub) {
-      const fs2 = fitFont(o.sub, 10, maxW, 7);
+    if (n.sub) {
+      const fs2 = fitFont(n.sub, big ? 12 : 10, maxW, big ? 7 : 7);
       const t2 = el("text", {
-        x: cx, y: cy + 12.5, "text-anchor": "middle", "font-size": fs2,
+        x: cx, y: cy + 11, "text-anchor": "middle", "font-size": fs2,
         fill: "#6b7280", "font-family": MONO,
       });
-      t2.textContent = o.sub;
+      t2.textContent = n.sub;
       g.appendChild(t2);
     }
-    if (o.tag) {
+    if (n.tag) {
       const t3 = el("text", {
-        x: o._x + o._w - 8, y: o._y + 12, "text-anchor": "end",
+        x: x + NODE_W - 7, y: y + 12, "text-anchor": "end",
         "font-size": "9", fill: "#b45309", "font-weight": "600",
       });
-      t3.textContent = o.tag;
+      t3.textContent = n.tag;
       g.appendChild(t3);
     }
-    g.setAttribute("data-bbox", `${o._x},${o._y},${o._w},${o._h}`);
+    g.setAttribute("data-bbox", `${x},${y},${NODE_W},${NODE_H}`);
+    g.style.cursor = "zoom-in";
+    g.addEventListener("mousemove", ev => showTip(ev, n));
+    g.addEventListener("mouseleave", hideTip);
     parent.appendChild(g);
-    return g;
-  }
 
-  function drawEdge(parent, a, b, e, lvClass, labelFont) {
-    const acx = a._x + a._w / 2, acy = a._y + a._h / 2;
-    const bcx = b._x + b._w / 2, bcy = b._y + b._h / 2;
-    const acol = a.col || 0, bcol = b.col || 0;
-    let d, lx, ly;
-    if (acol === bcol) {
-      const ay = a._y + a._h, by = b._y;
-      const midY = (ay + by) / 2;
-      d = `M ${acx} ${ay} C ${acx} ${midY} ${bcx} ${midY} ${bcx} ${by}`;
-      lx = (acx + bcx) / 2; ly = midY;
-    } else if (bcol > acol) {
-      const sx = a._x + a._w, ex = b._x;
-      const midX = (sx + ex) / 2;
-      d = `M ${sx} ${acy} C ${midX} ${acy} ${midX} ${bcy} ${ex} ${bcy}`;
-      lx = midX; ly = (acy + bcy) / 2;
-    } else {
-      const sx = a._x, ex = b._x + b._w;
-      const midX = (sx + ex) / 2;
-      d = `M ${sx} ${acy} C ${midX} ${acy} ${midX} ${bcy} ${ex} ${bcy}`;
-      lx = midX; ly = (acy + bcy) / 2;
-    }
-    const tone = e.tone || "default";
-    const g = el("g", { class: lvClass });
-    g.appendChild(el("path", {
-      d, fill: "none", stroke: EDGE[tone] || EDGE.default,
-      "stroke-width": 1.5, "stroke-opacity": 0.8, "marker-end": `url(#arr-${tone})`,
-    }));
-    if (e.label) {
-      const fs = labelFont || 10.5;
-      const tw = textWidth(e.label, fs);
-      g.appendChild(el("rect", {
-        x: lx - tw / 2 - 5, y: ly - 8, width: tw + 10, height: 16, rx: 8,
-        fill: "#ffffff", stroke: "#e5e7eb", "stroke-width": 1, opacity: 0.96,
+    // 权重芯片
+    if (n.wt) {
+      const chipX = x + NODE_W + 14, chipY = y + (NODE_H - CHIP_H) / 2;
+      const cg = el("g", { class: lv });
+      cg.appendChild(el("rect", {
+        x: chipX, y: chipY, width: CHIP_W, height: CHIP_H, rx: 7,
+        fill: "#fbfbff", stroke: "#a5b4fc", "stroke-width": 1.1, "stroke-dasharray": "4 3",
       }));
-      const t = el("text", {
-        x: lx, y: ly + 3.6, "text-anchor": "middle", "font-size": fs,
-        fill: "#64748b", "font-family": MONO,
+      const nm = "W " + n.wt;
+      const fs = fitFont(nm, 10, CHIP_W - 12, 6);
+      const tt = el("text", {
+        x: chipX + 6, y: chipY + CHIP_H / 2 + 3.5, "font-size": fs,
+        fill: "#4338ca", "font-weight": "600", "font-family": MONO,
       });
-      t.textContent = e.label;
-      g.appendChild(t);
+      tt.textContent = nm;
+      cg.appendChild(tt);
+      parent.appendChild(cg);
+      const ag = el("g", { class: lv });
+      ag.appendChild(el("path", {
+        d: `M ${chipX} ${chipY + CHIP_H / 2} L ${x + NODE_W} ${y + NODE_H / 2}`,
+        fill: "none", stroke: EDGE.weight, "stroke-width": 1.2, "marker-end": "url(#arr-weight)",
+      }));
+      parent.appendChild(ag);
     }
+    return g;
+  }
+
+  // ---------------- 边绘制 ----------------
+  function drawEdge(parent, a, b, tone, lv, dashed) {
+    const acx = a.x + a.w / 2, acy = a.y + a.h / 2;
+    const bcx = b.x + b.w / 2, bcy = b.y + b.h / 2;
+    let d;
+    if ((a.col || 0) === (b.col || 0) || a.col == null || b.col == null) {
+      const ay = a.y + a.h, by = b.y;
+      const my = (ay + by) / 2;
+      d = `M ${acx} ${ay} C ${acx} ${my} ${bcx} ${my} ${bcx} ${by}`;
+    } else if (b.col > a.col) {
+      const sx = a.x + a.w, ex = b.x;
+      const mx = (sx + ex) / 2;
+      d = `M ${sx} ${acy} C ${mx} ${acy} ${mx} ${bcy} ${ex} ${bcy}`;
+    } else {
+      const sx = a.x, ex = b.x + b.w;
+      const mx = (sx + ex) / 2;
+      d = `M ${sx} ${acy} C ${mx} ${acy} ${mx} ${bcy} ${ex} ${bcy}`;
+    }
+    const g = el("g", { class: lv });
+    const attrs = {
+      d, fill: "none", stroke: EDGE[tone] || EDGE.default,
+      "stroke-width": 1.5, "stroke-opacity": 0.78, "marker-end": `url(#arr-${tone || "default"})`,
+    };
+    if (dashed) attrs["stroke-dasharray"] = "5 4";
+    g.appendChild(el("path", attrs));
     parent.appendChild(g);
     return g;
   }
 
-  function drawChip(parent, x, y, w, name, shape, lvClass) {
-    const g = el("g", { class: lvClass });
-    g.appendChild(el("rect", {
-      x, y, width: w, height: CHIP_H, rx: 8, fill: "#fbfbff",
-      stroke: "#a5b4fc", "stroke-width": 1.2, "stroke-dasharray": "4 3",
-    }));
-    const nm = "W  " + name;
-    const fs = fitFont(nm, 11.5, w - 14, 6.5);
-    const t1 = el("text", { x: x + 7, y: y + 14, "font-size": fs, fill: "#4338ca", "font-weight": "600", "font-family": MONO });
-    t1.textContent = nm;
-    g.appendChild(t1);
-    const t2 = el("text", { x: x + 7, y: y + 27, "font-size": "9.5", fill: "#6b7280", "font-family": MONO });
-    t2.textContent = shape;
-    g.appendChild(t2);
-    parent.appendChild(g);
-    return g;
+  function chainEdges(parent, nodes, chains, extra, lv) {
+    const m = {};
+    nodes.forEach(n => { m[n.id] = n; });
+    const seen = {};
+    const one = (a, b, tone) => {
+      if (!a || !b) return;
+      const key = a.id + ">" + b.id;
+      if (seen[key]) return;
+      seen[key] = 1;
+      drawEdge(parent, a, b, tone || "default", lv);
+    };
+    (chains || []).forEach(c => {
+      for (let i = 0; i + 1 < c.length; i++) one(m[c[i]], m[c[i + 1]]);
+    });
+    (extra || []).forEach(e => one(m[e.from], m[e.to], e.tone));
   }
 
   // ---------------- 构建 ----------------
   function build(fw) {
-    const data = MAP_DATA[fw];
+    const d = MAP_DATA[fw];
     vp.innerHTML = "";
     world = el("g", { class: "world" });
     vp.appendChild(world);
-    state.world = world;
 
-    const layerData = data.layer;
-    const ops = layerData.ops.map(o => Object.assign({}, o));
-    const maxRow = Math.max(...ops.map(o => o.row));
-    const rows = maxRow + 1;
-    const layerH = ROW0 + rows * RH + 40;
-    const layerBottom = LAYER_Y + layerH;
+    let maxCols = 1;
+    d.layer.sections.forEach(s => { maxCols = Math.max(maxCols, s.ncols || 1); });
+    maxCols = Math.max(maxCols, d.branch.ncols || 1, 1);
+    const W = 40 + (maxCols - 1) * COLGAP + NODE_W + 14 + CHIP_W + 40;
+    const centerX = W / 2;
 
-    // ---- 模型级节点几何 ----
-    const layerIdx = data.model.nodes.findIndex(n => n.id === "layer");
-    const pre = data.model.nodes.slice(0, layerIdx);
-    const rest = data.model.nodes.slice(layerIdx + 1);
-    const post = rest.filter(n => !n.branch);
-    const branch = rest.filter(n => n.branch);
-    const postY0 = layerBottom + 56;
+    // ---------- 布局 ----------
+    const preX = centerX - NODE_W / 2;
+    const preTop = 30;
+    const preH = d.pre.length * RH;
 
-    const mNodes = [];
-    pre.forEach((n, i) => mNodes.push(Object.assign({}, n, { _x: MODEL_X, _y: 10 + i * 116, _w: MODEL_W, _h: MODEL_H, lv: 0 })));
-    post.forEach((n, i) => mNodes.push(Object.assign({}, n, { _x: MODEL_X, _y: postY0 + i * 116, _w: MODEL_W, _h: MODEL_H, lv: 0 })));
-    branch.forEach((n, i) => mNodes.push(Object.assign({}, n, { _x: BRANCH_X, _y: postY0 + i * 116, _w: BRANCH_W, _h: BRANCH_H, lv: 0 })));
-    const layerBox = { id: "layer", _x: LAYER_X, _y: LAYER_Y, _w: LAYER_W, _h: layerH, lv: 0, col: 0 };
-    const worldH = postY0 + Math.max(post.length - 1, 0) * 116 + MODEL_H + 40;
-    state.W = WORLD_W;
+    // 侧支盒子：采样类放底部（post 旁），其余放顶部右侧
+    const sideTopList = [], sideBottomList = [];
+    d.side.forEach(s => {
+      const t = (s.title || "").toLowerCase();
+      if (t.includes("采样") || t.includes("sampl")) sideBottomList.push(s);
+      else sideTopList.push(s);
+    });
+
+    const sideGap = 22;
+    let sx = centerX + 260;
+    let sideTopH = 0;
+    const sideW = s => (s.nodes.some(n => n.wt) ? NODE_W + 14 + CHIP_W + 28 : NODE_W + 28);
+    const sideTopLayout = sideTopList.map(s => {
+      const rows = Math.max(...s.nodes.map(n => n.row)) + 1;
+      const h = 58 + rows * RH + 16;
+      const sw = sideW(s);
+      const o = { s, x: sx, y: preTop, w: sw, h, rows };
+      sx += sw + sideGap;
+      sideTopH = Math.max(sideTopH, h);
+      return o;
+    });
+    const topH = Math.max(preH, sideTopH);
+
+    // 层容器
+    const layerTop = preTop + topH + 44;
+    const layerX = 20, layerW = W - 40;
+    let cy = layerTop + 140;
+    const secLayout = d.layer.sections.map(sec => {
+      const rows = sec.rows || 1;
+      const h = BAND_HEADER + rows * RH + 16;
+      const bw = (sec.ncols - 1) * COLGAP + NODE_W + 14 + CHIP_W + 20;
+      const o = { sec, x: layerX + 20, y: cy, w: bw, h, rows };
+      cy += h + 16;
+      return o;
+    });
+    const layerH = cy - layerTop + 8;
+
+    // post 链
+    const postTop = layerTop + layerH + 44;
+    const postH = d.post.length * RH;
+
+    let sideBottomH = 0;
+    const sideBottomLayout = sideBottomList.map(s => {
+      const rows = Math.max(...s.nodes.map(n => n.row)) + 1;
+      const h = 58 + rows * RH + 16;
+      const o = { s, x: centerX + 260, y: postTop, w: sideW(s), h, rows };
+      sideBottomH = Math.max(sideBottomH, h);
+      return o;
+    });
+
+    // 分支盒子（⑤ 框架特有）
+    const branchTop = postTop + Math.max(postH, sideBottomH) + 44;
+    const br = d.branch;
+    const branchH = BAND_HEADER + (br.rows || 1) * RH + 16;
+    const worldH = branchTop + branchH + 40;
+
+    state.W = W;
     state.H = worldH;
 
-    // ---- defs ----
+    // ---------- defs ----------
     const defs = el("defs", {});
     Object.keys(EDGE).forEach(tone => {
       const m = el("marker", {
@@ -269,212 +351,178 @@
     });
     world.appendChild(defs);
 
-    // ---- 层容器（L0） ----
+    // ---------- 层容器（L0） ----------
     const layerG = el("g", { class: "lv0" });
     const lbox = el("rect", {
-      x: LAYER_X, y: LAYER_Y, width: LAYER_W, height: layerH, rx: 16,
-      fill: "#ffffff", stroke: "#cbd5e1", "stroke-width": 1.4,
+      x: layerX, y: layerTop, width: layerW, height: layerH, rx: 18,
+      fill: "#ffffff", stroke: "#cbd5e1", "stroke-width": 1.6,
     });
-    lbox.setAttribute("data-bbox", `${LAYER_X},${LAYER_Y},${LAYER_W},${layerH}`);
+    lbox.setAttribute("data-bbox", `${layerX},${layerTop},${layerW},${layerH}`);
     lbox.style.cursor = "zoom-in";
     layerG.appendChild(lbox);
-    const lfs = fitFont(layerData.title, 76, LAYER_W - 60, 28);
-    const ltitle = el("text", { x: LAYER_X + 24, y: LAYER_Y + 78, "font-size": lfs, "font-weight": "700", fill: "#111827", "font-family": SANS });
-    ltitle.textContent = layerData.title;
+    const lfs = fitFont(d.layer.title, 48, layerW - 80, 22);
+    const ltitle = el("text", {
+      x: layerX + 30, y: layerTop + 76, "font-size": lfs, "font-weight": "700",
+      fill: "#111827", "font-family": SANS,
+    });
+    ltitle.textContent = d.layer.title;
     layerG.appendChild(ltitle);
-    const sfs = fitFont(layerData.summary, 28, LAYER_W - 60, 13);
-    const lsum = el("text", { x: LAYER_X + 24, y: LAYER_Y + 126, "font-size": sfs, fill: "#6b7280", "font-family": SANS, class: "lv0only" });
-    lsum.textContent = layerData.summary;
+    const sfs = fitFont(d.layer.summary, 22, layerW - 80, 11);
+    const lsum = el("text", {
+      x: layerX + 30, y: layerTop + 112, "font-size": sfs, fill: "#6b7280",
+      "font-family": SANS, class: "lv0only",
+    });
+    lsum.textContent = d.layer.summary;
     layerG.appendChild(lsum);
     world.appendChild(layerG);
 
-    // ---- 子块（L1） ----
-    const subBoxes = layerData.subBoxes.map(sb => {
-      const x0 = COLX[sb.cols[0]] - 16;
-      let x1 = COLX[sb.cols[1]] + NODE_W + 16;
-      // 若该列有 GEMM（带权重芯片），把芯片也算进子块
-      const hasChip = ops.some(o => o.col === sb.cols[1] && o.w && typeof o.w === "object");
-      if (hasChip) x1 += CHIP_W + 16;
-      const rowY = r => LAYER_Y + ROW0 + r * RH;
-      const y0 = rowY(sb.rows[0]) - 84;
-      const y1 = rowY(sb.rows[1]) + NODE_H + 16;
-      return Object.assign({}, sb, { _x: x0, _y: y0, _w: x1 - x0, _h: y1 - y0 });
-    });
-
-    subBoxes.forEach(sb => {
+    // ---------- 分节（L1） ----------
+    secLayout.forEach(sl => {
+      const sec = sl.sec;
       const g = el("g", { class: "lv1" });
       const rect = el("rect", {
-        x: sb._x, y: sb._y, width: sb._w, height: sb._h, rx: 12,
+        x: sl.x, y: sl.y, width: sl.w, height: sl.h, rx: 12,
         fill: "#f8fafc", stroke: "#cbd5e1", "stroke-width": 1.2, "stroke-dasharray": "6 4",
       });
-      rect.setAttribute("data-bbox", `${sb._x},${sb._y},${sb._w},${sb._h}`);
+      rect.setAttribute("data-bbox", `${sl.x},${sl.y},${sl.w},${sl.h}`);
       rect.style.cursor = "zoom-in";
       g.appendChild(rect);
-      const tfs = fitFont(sb.title, 40, sb._w - 40, 16);
-      const t = el("text", { x: sb._x + 18, y: sb._y + 34, "font-size": tfs, "font-weight": "700", fill: "#334155", "font-family": SANS });
-      t.textContent = sb.title;
+      const tfs = fitFont(sec.title, 30, sl.w - 40, 14);
+      const t = el("text", {
+        x: sl.x + 18, y: sl.y + 38, "font-size": tfs, "font-weight": "700",
+        fill: "#334155", "font-family": SANS,
+      });
+      t.textContent = sec.title;
       g.appendChild(t);
-      const sfs2 = fitFont(sb.summary, 24, sb._w - 40, 11);
-      const s = el("text", { x: sb._x + 18, y: sb._y + 68, "font-size": sfs2, fill: "#6b7280", "font-family": SANS, class: "lv1only" });
-      s.textContent = sb.summary;
+      const sfs2 = fitFont(sec.summary || "", 18, sl.w - 40, 9);
+      const s = el("text", {
+        x: sl.x + 18, y: sl.y + 64, "font-size": sfs2, fill: "#6b7280",
+        "font-family": SANS, class: "lv1s",
+      });
+      s.textContent = sec.summary || "";
       g.appendChild(s);
       world.appendChild(g);
+
+      // 节点（L2）
+      const nodes = sec.nodes.map(n => Object.assign({}, n, {
+        x: sl.x + (n.col || 0) * COLGAP,
+        y: sl.y + BAND_HEADER + n.row * RH,
+        w: NODE_W, h: NODE_H,
+      }));
+      chainEdges(world, nodes, sec.chains, sec.edges, "lv2");
+      nodes.forEach(n => drawOp(world, n, n.x, n.y, "lv2"));
     });
 
-    // ---- 模型级边（L0） ----
-    const mMap = {};
-    mNodes.forEach(n => { mMap[n.id] = n; });
-    mMap.layer = layerBox;
-    (data.model.edges || []).forEach(e => {
-      const a = mMap[e.from], b = mMap[e.to];
-      if (!a || !b) return;
+    // ---------- 模型主干（L0） ----------
+    const preNodes = d.pre.map((n, i) => Object.assign({}, n, { x: preX, y: preTop + i * RH, w: NODE_W, h: NODE_H, col: 0 }));
+    const postNodes = d.post.map((n, i) => Object.assign({}, n, { x: preX, y: postTop + i * RH, w: NODE_W, h: NODE_H, col: 0 }));
+    chainEdges(world, preNodes, [d.pre.map(n => n.id)], [], "lv0");
+    chainEdges(world, postNodes, [d.post.map(n => n.id)], [], "lv0");
+    preNodes.forEach(n => drawOp(world, n, n.x, n.y, "lv0", { big: true }));
+    postNodes.forEach(n => drawOp(world, n, n.x, n.y, "lv0", { big: true }));
+
+    // 连接：pre → 层容器 → post
+    const topConn = el("g", { class: "lv0" });
+    topConn.appendChild(el("path", {
+      d: `M ${centerX} ${preTop + preH - (RH - NODE_H) / 2} L ${centerX} ${layerTop}`,
+      fill: "none", stroke: EDGE.default, "stroke-width": 2,
+      "stroke-opacity": 0.75, "marker-end": "url(#arr-default)",
+    }));
+    world.appendChild(topConn);
+    const botConn = el("g", { class: "lv0" });
+    botConn.appendChild(el("path", {
+      d: `M ${centerX} ${layerTop + layerH} L ${centerX} ${postTop}`,
+      fill: "none", stroke: EDGE.default, "stroke-width": 2,
+      "stroke-opacity": 0.75, "marker-end": "url(#arr-default)",
+    }));
+    world.appendChild(botConn);
+
+    // 分支盒（L0 + L2 内容）
+    const bg = el("g", { class: "lv0" });
+    const brect = el("rect", {
+      x: layerX, y: branchTop, width: W - 40, height: branchH, rx: 16,
+      fill: "#ffffff", stroke: "#cbd5e1", "stroke-width": 1.4,
+    });
+    brect.setAttribute("data-bbox", `${layerX},${branchTop},${W - 40},${branchH}`);
+    brect.style.cursor = "zoom-in";
+    bg.appendChild(brect);
+    const bfs = fitFont(br.title, 30, W - 80, 14);
+    const bt = el("text", {
+      x: layerX + 24, y: branchTop + 38, "font-size": bfs, "font-weight": "700",
+      fill: "#334155", "font-family": SANS,
+    });
+    bt.textContent = br.title;
+    bg.appendChild(bt);
+    world.appendChild(bg);
+    // 分支盒的节点/边（L2）
+    const bnodes = br.nodes.map(n => Object.assign({}, n, {
+      x: layerX + 20 + (n.col || 0) * COLGAP,
+      y: branchTop + BAND_HEADER + n.row * RH,
+      w: NODE_W, h: NODE_H,
+    }));
+    chainEdges(world, bnodes, br.chains, br.edges, "lv2");
+    bnodes.forEach(n => drawOp(world, n, n.x, n.y, "lv2"));
+    // 层容器 → 分支盒（虚线）
+    const bconn = el("g", { class: "lv0" });
+    bconn.appendChild(el("path", {
+      d: `M ${layerX + layerW - 120} ${layerTop + layerH} L ${layerX + layerW - 120} ${branchTop}`,
+      fill: "none", stroke: EDGE.special, "stroke-width": 1.8, "stroke-dasharray": "6 4",
+      "stroke-opacity": 0.8, "marker-end": "url(#arr-special)",
+    }));
+    world.appendChild(bconn);
+
+    // 侧支盒（顶部右侧 / 底部右侧）
+    const drawSide = (sl, bottom) => {
+      const s = sl.s;
       const g = el("g", { class: "lv0" });
-      let d, lx, ly;
-      if (b.branch) {
-        const sx = a._x + a._w - 80, sy = a._y + a._h;
-        const ex = b._x + b._w / 2, ey = b._y;
-        const my = (sy + ey) / 2;
-        d = `M ${sx} ${sy} C ${sx} ${my} ${ex} ${my} ${ex} ${ey}`;
-        lx = (sx + ex) / 2; ly = my;
-      } else {
-        const ax = a._x + a._w / 2, ay = a._y + a._h;
-        const bx = b._x + b._w / 2, by = b._y;
-        const my = (ay + by) / 2;
-        d = `M ${ax} ${ay} C ${ax} ${my} ${bx} ${my} ${bx} ${by}`;
-        lx = (ax + bx) / 2; ly = my;
-      }
-      const tone = e.tone || "default";
-      g.appendChild(el("path", {
-        d, fill: "none", stroke: EDGE[tone] || EDGE.default, "stroke-width": 2,
-        "stroke-opacity": 0.75, "marker-end": `url(#arr-${tone})`,
-      }));
-      if (e.label) {
-        const fs = 20;
-        const tw = textWidth(e.label, fs);
-        g.appendChild(el("rect", {
-          x: lx - tw / 2 - 7, y: ly - 14, width: tw + 14, height: 28, rx: 12,
-          fill: "#ffffff", stroke: "#e5e7eb", "stroke-width": 1, opacity: 0.96,
-        }));
-        const t = el("text", { x: lx, y: ly + 7, "text-anchor": "middle", "font-size": fs, fill: "#64748b", "font-family": MONO });
-        t.textContent = e.label;
-        g.appendChild(t);
-      }
-      world.appendChild(g);
-    });
-
-    // ---- 模型级节点（L0） ----
-    mNodes.forEach(n => {
-      if (n.kind === "container") return;
-      const g = el("g", { class: "lv0 gnode" });
-      const col = SHAPES[n.kind] || SHAPES.ops;
-      g.appendChild(el("path", {
-        d: shapePath(n.kind, n._x, n._y, n._w, n._h),
-        fill: col.fill, stroke: col.stroke, "stroke-width": 2,
-      }));
-      const cx = n._x + n._w / 2, cy = n._y + n._h / 2;
-      const mfs = fitFont(n.label, 44, n._w - 30, 16);
-      const t1 = el("text", {
-        x: cx, y: n.sub ? cy - 6 : cy + 6, "text-anchor": "middle",
-        "font-size": mfs, "font-weight": "600", fill: "#111827", "font-family": SANS,
+      const rect = el("rect", {
+        x: sl.x, y: sl.y, width: sl.w, height: sl.h, rx: 12,
+        fill: "#f8fafc", stroke: "#cbd5e1", "stroke-width": 1.2, "stroke-dasharray": "5 4",
       });
-      t1.textContent = n.label;
-      g.appendChild(t1);
-      if (n.sub) {
-        const sfs3 = fitFont(n.sub, 20, n._w - 24, 11);
-        const t2 = el("text", { x: cx, y: cy + 20, "text-anchor": "middle", "font-size": sfs3, fill: "#6b7280", "font-family": MONO });
-        t2.textContent = n.sub;
-        g.appendChild(t2);
-      }
-      g.setAttribute("data-bbox", `${n._x},${n._y},${n._w},${n._h}`);
-      g.style.cursor = "zoom-in";
+      rect.setAttribute("data-bbox", `${sl.x},${sl.y},${sl.w},${sl.h}`);
+      rect.style.cursor = "zoom-in";
+      g.appendChild(rect);
+      const tfs2 = fitFont(s.title || "侧支", 22, sl.w - 20, 11);
+      const t = el("text", {
+        x: sl.x + 14, y: sl.y + 32, "font-size": tfs2, "font-weight": "700",
+        fill: "#475569", "font-family": SANS,
+      });
+      t.textContent = s.title || "侧支";
+      g.appendChild(t);
       world.appendChild(g);
-      // 模型级 GEMM 的权重芯片（L0）
-      if (n.w) {
-        const chipX = n._x + n._w + 16, chipY = n._y + (n._h - CHIP_H) / 2;
-        const cg = drawChip(world, chipX, chipY, CHIP_W, n.w.name, n.w.shape, "lv0");
-        world.appendChild(cg);
-        const ag = el("g", { class: "lv0" });
-        ag.appendChild(el("path", {
-          d: `M ${chipX} ${chipY + CHIP_H / 2} L ${n._x + n._w} ${n._y + n._h / 2}`,
-          fill: "none", stroke: EDGE.weight, "stroke-width": 1.4, "marker-end": "url(#arr-weight)",
-        }));
-        world.appendChild(ag);
-      }
-    });
-
-    // ---- 细算子（L2） ----
-    const opMap = {};
-    ops.forEach(o => {
-      o._x = COLX[o.col] + (o.dx || 0);
-      o._y = LAYER_Y + ROW0 + o.row * RH;
-      o._w = (typeof o.w === "number") ? o.w : NODE_W;
-      o._h = NODE_H;
-      opMap[o.id] = o;
-    });
-
-    // 细边
-    (layerData.edges || []).forEach(e => {
-      const a = opMap[e.from], b = opMap[e.to];
-      if (!a || !b) return;
-      const acx = a._x + a._w / 2, acy = a._y + a._h / 2;
-      const bcx = b._x + b._w / 2, bcy = b._y + b._h / 2;
-      let d, lx, ly;
-      if (a.col === b.col) {
-        const ay = a._y + a._h, by = b._y;
-        const my = (ay + by) / 2;
-        d = `M ${acx} ${ay} C ${acx} ${my} ${bcx} ${my} ${bcx} ${by}`;
-        lx = (acx + bcx) / 2; ly = my;
-      } else if (b.col > a.col) {
-        const sx = a._x + a._w, ex = b._x;
-        const mx = (sx + ex) / 2;
-        d = `M ${sx} ${acy} C ${mx} ${acy} ${mx} ${bcy} ${ex} ${bcy}`;
-        lx = mx; ly = (acy + bcy) / 2;
-      } else {
-        const sx = a._x, ex = b._x + b._w;
-        const mx = (sx + ex) / 2;
-        d = `M ${sx} ${acy} C ${mx} ${acy} ${mx} ${bcy} ${ex} ${bcy}`;
-        lx = mx; ly = (acy + bcy) / 2;
-      }
-      const tone = e.tone || "default";
-      const g = el("g", { class: "lv2" });
-      g.appendChild(el("path", {
-        d, fill: "none", stroke: EDGE[tone] || EDGE.default,
-        "stroke-width": 1.5, "stroke-opacity": 0.8, "marker-end": `url(#arr-${tone})`,
+      const nodes = s.nodes.map((n, i) => Object.assign({}, n, {
+        x: sl.x + 14, y: sl.y + 58 + i * RH, w: NODE_W, h: NODE_H, col: 0,
       }));
-      if (e.label) {
-        const fs = 11;
-        const tw = textWidth(e.label, fs);
-        g.appendChild(el("rect", {
-          x: lx - tw / 2 - 5, y: ly - 8, width: tw + 10, height: 16, rx: 8,
-          fill: "#ffffff", stroke: "#e5e7eb", "stroke-width": 1, opacity: 0.96,
-        }));
-        const t = el("text", { x: lx, y: ly + 3.6, "text-anchor": "middle", "font-size": fs, fill: "#64748b", "font-family": MONO });
-        t.textContent = e.label;
-        g.appendChild(t);
-      }
-      world.appendChild(g);
-    });
+      chainEdges(world, nodes, s.chains, [], "lv2");
+      nodes.forEach(n => drawOp(world, n, n.x, n.y, "lv2"));
 
-    // 细节点
-    ops.forEach(o => {
-      const g = drawNode(world, o, "lv2");
-      g.style.cursor = "zoom-in";
-      // 权重芯片
-      if (o.w && typeof o.w === "object") {
-        const chipX = o._x + o._w + 14, chipY = o._y + (NODE_H - CHIP_H) / 2;
-        const cg = drawChip(world, chipX, chipY, CHIP_W, o.w.name, o.w.shape, "lv2");
-        world.appendChild(cg);
-        const ag = el("g", { class: "lv2" });
-        ag.appendChild(el("path", {
-          d: `M ${chipX} ${chipY + CHIP_H / 2} L ${o._x + o._w} ${o._y + o._h / 2}`,
-          fill: "none", stroke: EDGE.weight, "stroke-width": 1.4, "marker-end": "url(#arr-weight)",
-        }));
-        world.appendChild(ag);
+      // 虚线连接
+      const cg = el("g", { class: "lv0" });
+      let d;
+      if (!bottom) {
+        const ttl = (s.title || "").toLowerCase();
+        if (ttl.includes("engram")) {
+          const src = preNodes[Math.min(1, preNodes.length - 1)];
+          d = `M ${src.x + NODE_W} ${src.y + NODE_H / 2} C ${src.x + NODE_W + 40} ${src.y + NODE_H / 2}, ${sl.x - 40} ${sl.y + 40}, ${sl.x} ${sl.y + 40}`;
+        } else {
+          // 框架/草稿链：从层容器顶部右侧连过来
+          d = `M ${layerX + layerW - 200} ${layerTop} C ${layerX + layerW - 200} ${sl.y + sl.h + 30}, ${sl.x + sl.w / 2} ${sl.y + sl.h + 30}, ${sl.x + sl.w / 2} ${sl.y + sl.h}`;
+        }
+      } else {
+        const src = postNodes[postNodes.length - 1];
+        d = `M ${src.x + NODE_W} ${src.y + NODE_H / 2} C ${src.x + NODE_W + 40} ${src.y + NODE_H / 2}, ${sl.x - 40} ${sl.y + 40}, ${sl.x} ${sl.y + 40}`;
       }
-    });
+      cg.appendChild(el("path", {
+        d, fill: "none", stroke: EDGE.special, "stroke-width": 1.5, "stroke-dasharray": "5 4",
+        "stroke-opacity": 0.7, "marker-end": "url(#arr-special)",
+      }));
+      world.appendChild(cg);
+    };
+    sideTopLayout.forEach(sl => drawSide(sl, false));
+    sideBottomLayout.forEach(sl => drawSide(sl, true));
 
     apply();
-    fit();
+    fitWidth();
   }
 
   // ---------------- 视图控制 ----------------
@@ -483,15 +531,16 @@
     world.setAttribute("transform", `translate(${state.tx},${state.ty}) scale(${state.k})`);
     const show1 = state.k >= LOD1;
     const show2 = state.k >= LOD2;
+    const showS = state.k >= SUMK;
     world.querySelectorAll(".lv1").forEach(e => { e.style.display = show1 ? "" : "none"; });
     world.querySelectorAll(".lv2").forEach(e => { e.style.display = show2 ? "" : "none"; });
-    world.querySelectorAll(".lv1only").forEach(e => { e.style.display = (show1 && !show2) ? "" : "none"; });
+    world.querySelectorAll(".lv1s").forEach(e => { e.style.display = showS ? "" : "none"; });
     world.querySelectorAll(".lv0only").forEach(e => { e.style.display = show1 ? "none" : ""; });
     const zl = document.getElementById("zoomLabel");
     if (zl) zl.textContent = Math.round(state.k * 100) + "%";
   }
-
   function fit() {
+    // 适应窗口：整张图都可见
     const vw = vp.clientWidth, vh = vp.clientHeight;
     const k = Math.min(vw / state.W, vh / state.H) * 0.98;
     state.k = k;
@@ -499,31 +548,37 @@
     state.ty = (vh - state.H * k) / 2;
     apply();
   }
-
+  function fitWidth() {
+    // 默认：按宽度适配、顶部对齐（可读），向下平移看剩余
+    const vw = vp.clientWidth;
+    const k = Math.min(vw / state.W, 0.85);
+    state.k = k;
+    state.tx = (vw - state.W * k) / 2;
+    state.ty = 8;
+    apply();
+  }
   function zoomAt(factor, cx, cy) {
-    const k2 = Math.max(0.15, Math.min(3.5, state.k * factor));
+    const k2 = Math.max(0.1, Math.min(4, state.k * factor));
     const f = k2 / state.k;
     state.tx = cx - (cx - state.tx) * f;
     state.ty = cy - (cy - state.ty) * f;
     state.k = k2;
     apply();
   }
-
   function zoomTo(bbox, pad) {
     pad = pad == null ? 30 : pad;
     const [bx, by, bw, bh] = bbox;
     const vw = vp.clientWidth, vh = vp.clientHeight;
-    const k = Math.max(0.15, Math.min(3.0, Math.min(vw / (bw + pad * 2), vh / (bh + pad * 2))));
+    const k = Math.max(0.1, Math.min(3, Math.min(vw / (bw + pad * 2), vh / (bh + pad * 2))));
     const tx = (vw - bw * k) / 2 - bx * k;
     const ty = (vh - bh * k) / 2 - by * k;
     animateTo(k, tx, ty);
   }
-
   let anim = null;
   function animateTo(k, tx, ty) {
     if (anim) cancelAnimationFrame(anim);
     const k0 = state.k, tx0 = state.tx, ty0 = state.ty;
-    const t0 = performance.now(), dur = 320;
+    const t0 = performance.now(), dur = 300;
     function step(t) {
       const p = Math.min(1, (t - t0) / dur);
       const e = 1 - Math.pow(1 - p, 3);
@@ -540,7 +595,6 @@
   function init() {
     vp = document.getElementById("vp");
     if (!vp || !window.MAP_DATA) return;
-
     const params = new URLSearchParams(location.search);
     const initFw = params.get("fw") || "vllm";
     state.fw = MAP_DATA[initFw] ? initFw : "vllm";
@@ -558,7 +612,6 @@
 
     build(state.fw);
 
-    // 调试：?zoom=0.7 强制缩放（便于验证 LOD 阈值）
     if (params.get("zoom")) {
       const z = parseFloat(params.get("zoom"));
       if (isFinite(z) && z > 0) {
@@ -577,10 +630,9 @@
     if (zout) zout.addEventListener("click", () => zoomAt(1 / 1.25, vp.clientWidth / 2, vp.clientHeight / 2));
     if (zfit) zfit.addEventListener("click", fit);
     if (z100) z100.addEventListener("click", () => {
-      const k = 1;
-      state.k = k;
-      state.tx = (vp.clientWidth - state.W * k) / 2;
-      state.ty = (vp.clientHeight - state.H * k) / 2;
+      state.k = 1;
+      state.tx = (vp.clientWidth - state.W) / 2;
+      state.ty = (vp.clientHeight - state.H) / 2;
       apply();
     });
 
@@ -622,7 +674,6 @@
       zoomAt(1.6, ev.clientX - r.left, ev.clientY - r.top);
     });
 
-    // 键盘
     window.addEventListener("keydown", ev => {
       if (ev.key === "+" || ev.key === "=") zoomAt(1.2, vp.clientWidth / 2, vp.clientHeight / 2);
       else if (ev.key === "-") zoomAt(1 / 1.2, vp.clientWidth / 2, vp.clientHeight / 2);
