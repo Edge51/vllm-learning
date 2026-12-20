@@ -138,6 +138,13 @@ LOOPS = {
     "deepinfer": ("s4_combine", "s2_mega_mhc"),
 }
 
+# 关键边标签：hidden_states（final norm 输出 / lm_head 输入）
+EDGE_LABELS = {
+    "vllm": {("model_final_norm", "model_lm_head"): "hidden_states [n,5120]"},
+    "sglang": {("m9", "m10"): "hidden_states [n,5120]"},
+    "deepinfer": {("s1_gather_sel", "s1_lm_gemm"): "hidden_states [n,5120]"},
+}
+
 
 def build_graph(fw):
     with open(os.path.join(BASE, "ops-data", fw + ".json"), encoding="utf-8") as f:
@@ -263,7 +270,13 @@ def build(fw):
         if n["id"].startswith("dp_") or n["id"].startswith("s5_"):
             n["spec"] = 1
     nodes.sort(key=lambda x: (x["row"], x["col"]))
-    edges = [{"from": a, "to": b, "tone": t} for a, b, t in r["fwd"]]
+    elab = EDGE_LABELS.get(fw, {})
+    edges = []
+    for a, b, t in r["fwd"]:
+        e = {"from": a, "to": b, "tone": t}
+        if (a, b) in elab:
+            e["label"] = elab[(a, b)]
+        edges.append(e)
     backs = [{"from": a, "to": b} for a, b in sorted(r["back"])]
     lo, li = LOOPS[fw]
     return {

@@ -252,22 +252,25 @@
     }
   }
 
-  function drawEdge(parent, a, b, tone, isSpineEdge) {
+  function drawEdge(parent, a, b, tone, isSpineEdge, label) {
     const acx = a.x + a.w / 2, acy = a.y + a.h / 2;
     const bcx = b.x + b.w / 2, bcy = b.y + b.h / 2;
-    let d;
+    let d, lx, ly;
     if (a.col === b.col) {
       const ay = a.y + a.h, by = b.y;
       const my = (ay + by) / 2;
       d = `M ${acx} ${ay} C ${acx} ${my} ${bcx} ${my} ${bcx} ${by}`;
+      lx = acx; ly = my;
     } else if (b.col > a.col) {
       const sx = a.x + a.w, ex = b.x;
       const mx = (sx + ex) / 2;
       d = `M ${sx} ${acy} C ${mx} ${acy} ${mx} ${bcy} ${ex} ${bcy}`;
+      lx = mx; ly = (acy + bcy) / 2;
     } else {
       const sx = a.x, ex = b.x + b.w;
       const mx = (sx + ex) / 2;
       d = `M ${sx} ${acy} C ${mx} ${acy} ${mx} ${bcy} ${ex} ${bcy}`;
+      lx = mx; ly = (acy + bcy) / 2;
     }
     const g = el("g", { class: isSpineEdge ? "sp" : "br" });
     g.appendChild(el("path", {
@@ -275,6 +278,20 @@
       "stroke-width": 1.5, "stroke-opacity": 0.78,
       "marker-end": `url(#arr-${tone || "default"})`,
     }));
+    if (label) {
+      const fs = 10;
+      const tw = textWidth(label, fs);
+      g.appendChild(el("rect", {
+        x: lx - tw / 2 - 5, y: ly - 9, width: tw + 10, height: 18, rx: 9,
+        fill: "#ffffff", stroke: "#cbd5e1", "stroke-width": 1,
+      }));
+      const tt = el("text", {
+        x: lx, y: ly + 3.6, "text-anchor": "middle", "font-size": fs,
+        fill: "#475569", "font-weight": "600", "font-family": MONO,
+      });
+      tt.textContent = label;
+      g.appendChild(tt);
+    }
     parent.appendChild(g);
   }
 
@@ -315,7 +332,7 @@
       const a = pos[e.from], b = pos[e.to];
       if (!a || !b) return;
       const isSpineEdge = !!a.sp && !!b.sp;
-      drawEdge(world, a, b, e.tone, isSpineEdge);
+      drawEdge(world, a, b, e.tone, isSpineEdge, e.label);
     });
     (d.back || []).forEach(e => {
       const a = pos[e.from], b = pos[e.to];
@@ -355,6 +372,7 @@
 
     apply();
     fitWidth();
+    drawMinimap();
   }
 
   // ---------------- 视图 ----------------
@@ -368,6 +386,7 @@
     world.querySelectorAll(".chip").forEach(e => { e.style.display = showChip ? "" : "none"; });
     const zl = document.getElementById("zoomLabel");
     if (zl) zl.textContent = Math.round(k * 100) + "%";
+    updateMinimap();
   }
   function fit() {
     const vw = vp.clientWidth, vh = vp.clientHeight;
@@ -420,6 +439,53 @@
   }
 
   // ---------------- 交互 ----------------
+  // ---------------- 缩略导航图 ----------------
+  function drawMinimap() {
+    const mm = document.getElementById("mm");
+    if (!mm) return;
+    mm.innerHTML = "";
+    const d = MAP_DATA[state.fw];
+    const box = document.getElementById("minimap");
+    const MW = box.clientWidth - 12, MH = box.clientHeight - 12;
+    const s = Math.min(MW / state.W, MH / state.H);
+    mm.setAttribute("width", Math.round(state.W * s));
+    mm.setAttribute("height", Math.round(state.H * s));
+    mm.setAttribute("viewBox", `0 0 ${state.W} ${state.H}`);
+    const ns = "http://www.w3.org/2000/svg";
+    d.nodes.forEach(n => {
+      const r = document.createElementNS(ns, "rect");
+      r.setAttribute("x", n.col * COLGAP + X0 - 6);
+      r.setAttribute("y", n.row * RH + Y0 - 8);
+      r.setAttribute("width", 64);
+      r.setAttribute("height", 24);
+      r.setAttribute("fill", n.sp ? "#1d4ed8" : "#cbd5e1");
+      r.setAttribute("opacity", n.sp ? "0.9" : "0.55");
+      mm.appendChild(r);
+    });
+    const vr = document.createElementNS(ns, "rect");
+    vr.id = "mmvp";
+    vr.setAttribute("fill", "rgba(37,99,235,.12)");
+    vr.setAttribute("stroke", "#2563eb");
+    mm.appendChild(vr);
+    mm.onclick = ev => {
+      const r = mm.getBoundingClientRect();
+      const wx = (ev.clientX - r.left) / r.width * state.W;
+      const wy = (ev.clientY - r.top) / r.height * state.H;
+      state.tx = vp.clientWidth / 2 - wx * state.k;
+      state.ty = vp.clientHeight / 2 - wy * state.k;
+      apply();
+    };
+  }
+  function updateMinimap() {
+    const vr = document.getElementById("mmvp");
+    if (!vr) return;
+    vr.setAttribute("x", -state.tx / state.k);
+    vr.setAttribute("y", -state.ty / state.k);
+    vr.setAttribute("width", vp.clientWidth / state.k);
+    vr.setAttribute("height", vp.clientHeight / state.k);
+    vr.setAttribute("stroke-width", 18 / state.k);
+  }
+
   function init() {
     vp = document.getElementById("vp");
     if (!vp || !window.MAP_DATA) return;
@@ -457,6 +523,12 @@
     if (zin) zin.addEventListener("click", () => zoomAt(1.25, vp.clientWidth / 2, vp.clientHeight / 2));
     if (zout) zout.addEventListener("click", () => zoomAt(1 / 1.25, vp.clientWidth / 2, vp.clientHeight / 2));
     if (zfit) zfit.addEventListener("click", fit);
+    const zoutNode = document.getElementById("zoutNode");
+    if (zoutNode) zoutNode.addEventListener("click", () => {
+      const d = MAP_DATA[state.fw];
+      const n = d.nodes.find(x => x.out);
+      if (n) zoomTo([n.col * COLGAP + X0 - 40, n.row * RH + Y0 - 40, NODE_W + 80, NODE_H + 80]);
+    });
     if (z100) z100.addEventListener("click", () => {
       state.k = 1;
       state.tx = (vp.clientWidth - state.W) / 2;

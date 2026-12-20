@@ -1149,7 +1149,8 @@ window.MAP_DATA = {
    {
     "from": "model_final_norm",
     "to": "model_lm_head",
-    "tone": "default"
+    "tone": "default",
+    "label": "hidden_states [n,5120]"
    },
    {
     "from": "model_lm_head",
@@ -2754,7 +2755,8 @@ window.MAP_DATA = {
    {
     "from": "m9",
     "to": "m10",
-    "tone": "default"
+    "tone": "default",
+    "label": "hidden_states [n,5120]"
    },
    {
     "from": "m10",
@@ -4515,7 +4517,8 @@ window.MAP_DATA = {
    {
     "from": "s1_gather_sel",
     "to": "s1_lm_gemm",
-    "tone": "default"
+    "tone": "default",
+    "label": "hidden_states [n,5120]"
    },
    {
     "from": "s1_lm_gemm",
