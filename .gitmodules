@@ -92,231 +92,308 @@
 [submodule "third_party/vllm-plugin-das"]
 	path = third_party/vllm-plugin-das
 	url = https://github.com/HYGON-AI/vllm-plugin-das.git
+	branch = v0.28.1-dev
 [submodule "third_party/vllm-gr-das"]
 	path = third_party/vllm-gr-das
 	url = https://github.com/HYGON-AI/vllm-gr-das.git
+	branch = hcu/vllm-0.33
 [submodule "third_party/vllm-omni-das"]
 	path = third_party/vllm-omni-das
 	url = https://github.com/HYGON-AI/vllm-omni-das.git
+	branch = main
 [submodule "third_party/sglang-das"]
 	path = third_party/sglang-das
 	url = https://github.com/HYGON-AI/sglang-das.git
+	branch = main
 [submodule "third_party/sglang-plugin-das"]
 	path = third_party/sglang-plugin-das
 	url = https://github.com/HYGON-AI/sglang-plugin-das.git
+	branch = main
 [submodule "third_party/sgl-amd-mono-das"]
 	path = third_party/sgl-amd-mono-das
 	url = https://github.com/HYGON-AI/sgl-amd-mono-das.git
+	branch = main
 [submodule "third_party/sgl-nvidia-mega-das"]
 	path = third_party/sgl-nvidia-mega-das
 	url = https://github.com/HYGON-AI/sgl-nvidia-mega-das.git
+	branch = hcu
 [submodule "third_party/deepinfer-das"]
 	path = third_party/deepinfer-das
 	url = https://github.com/HYGON-AI/deepinfer-das.git
+	branch = main
 [submodule "third_party/deepinfer-plugin-das"]
 	path = third_party/deepinfer-plugin-das
 	url = https://github.com/HYGON-AI/deepinfer-plugin-das.git
+	branch = main
 [submodule "third_party/adapter-das"]
 	path = third_party/adapter-das
 	url = https://github.com/HYGON-AI/adapter-das.git
+	branch = main
 [submodule "third_party/inference-cookbook-das"]
 	path = third_party/inference-cookbook-das
 	url = https://github.com/HYGON-AI/inference-cookbook-das.git
+	branch = main
 [submodule "third_party/Megatron-LM-das"]
 	path = third_party/Megatron-LM-das
 	url = https://github.com/HYGON-AI/Megatron-LM-das.git
+	branch = core_v0.19.2
 [submodule "third_party/Megatron-bridge-das"]
 	path = third_party/Megatron-bridge-das
 	url = https://github.com/HYGON-AI/Megatron-bridge-das.git
+	branch = main
 [submodule "third_party/Deepspeed-das"]
 	path = third_party/Deepspeed-das
 	url = https://github.com/HYGON-AI/Deepspeed-das.git
+	branch = master
 [submodule "third_party/TransformerEngine-das"]
 	path = third_party/TransformerEngine-das
 	url = https://github.com/HYGON-AI/TransformerEngine-das.git
+	branch = main
 [submodule "third_party/apex-das"]
 	path = third_party/apex-das
 	url = https://github.com/HYGON-AI/apex-das.git
+	branch = main
 [submodule "third_party/verl-das"]
 	path = third_party/verl-das
 	url = https://github.com/HYGON-AI/verl-das.git
+	branch = main
 [submodule "third_party/slime-das"]
 	path = third_party/slime-das
 	url = https://github.com/HYGON-AI/slime-das.git
+	branch = main
 [submodule "third_party/TurboPhysAI"]
 	path = third_party/TurboPhysAI
 	url = https://github.com/HYGON-AI/TurboPhysAI.git
+	branch = main
 [submodule "third_party/train-cookbook-das"]
 	path = third_party/train-cookbook-das
 	url = https://github.com/HYGON-AI/train-cookbook-das.git
+	branch = main
 [submodule "third_party/DiffSynth-Studio-das"]
 	path = third_party/DiffSynth-Studio-das
 	url = https://github.com/HYGON-AI/DiffSynth-Studio-das.git
+	branch = feat/hcu
 [submodule "third_party/AReal-das"]
 	path = third_party/AReal-das
 	url = https://github.com/HYGON-AI/AReal-das.git
+	branch = v2.1.0
 [submodule "third_party/Torchrec-das"]
 	path = third_party/Torchrec-das
 	url = https://github.com/HYGON-AI/Torchrec-das.git
+	branch = v1.9.0-hcu
 [submodule "third_party/FBGEMM-das"]
 	path = third_party/FBGEMM-das
 	url = https://github.com/HYGON-AI/FBGEMM-das.git
+	branch = v1.9.0-hcu
 [submodule "third_party/HierarchicalKV-das"]
 	path = third_party/HierarchicalKV-das
 	url = https://github.com/HYGON-AI/HierarchicalKV-das.git
+	branch = master
 [submodule "third_party/ao-das"]
 	path = third_party/ao-das
 	url = https://github.com/HYGON-AI/ao-das.git
+	branch = v0.18.0-dev
 [submodule "third_party/FastPT"]
 	path = third_party/FastPT
 	url = https://github.com/HYGON-AI/FastPT.git
+	branch = v2.12
 [submodule "third_party/flash-train"]
 	path = third_party/flash-train
 	url = https://github.com/HYGON-AI/flash-train.git
+	branch = develop
 [submodule "third_party/hcu_probe-das"]
 	path = third_party/hcu_probe-das
 	url = https://github.com/HYGON-AI/hcu_probe-das.git
+	branch = 26.2.0-dev
 [submodule "third_party/hcu-train-simulator"]
 	path = third_party/hcu-train-simulator
 	url = https://github.com/HYGON-AI/hcu-train-simulator.git
+	branch = main
 [submodule "third_party/cluster-manager-das"]
 	path = third_party/cluster-manager-das
 	url = https://github.com/HYGON-AI/cluster-manager-das.git
+	branch = main
 [submodule "third_party/ExaFT-das"]
 	path = third_party/ExaFT-das
 	url = https://github.com/HYGON-AI/ExaFT-das.git
+	branch = main
 [submodule "third_party/FlashMLA-das"]
 	path = third_party/FlashMLA-das
 	url = https://github.com/HYGON-AI/FlashMLA-das.git
+	branch = main
 [submodule "third_party/flash-attention-das"]
 	path = third_party/flash-attention-das
 	url = https://github.com/HYGON-AI/flash-attention-das.git
+	branch = main
 [submodule "third_party/SpargeAttn-das"]
 	path = third_party/SpargeAttn-das
 	url = https://github.com/HYGON-AI/SpargeAttn-das.git
+	branch = main
 [submodule "third_party/DeepSelect-das"]
 	path = third_party/DeepSelect-das
 	url = https://github.com/HYGON-AI/DeepSelect-das.git
+	branch = main
 [submodule "third_party/deepgemm-das"]
 	path = third_party/deepgemm-das
 	url = https://github.com/HYGON-AI/deepgemm-das.git
+	branch = main
 [submodule "third_party/TileKernels-das"]
 	path = third_party/TileKernels-das
 	url = https://github.com/HYGON-AI/TileKernels-das.git
+	branch = staging
 [submodule "third_party/lightop"]
 	path = third_party/lightop
 	url = https://github.com/HYGON-AI/lightop.git
+	branch = master
 [submodule "third_party/aiter-das"]
 	path = third_party/aiter-das
 	url = https://github.com/HYGON-AI/aiter-das.git
+	branch = main
 [submodule "third_party/BoltOPs"]
 	path = third_party/BoltOPs
 	url = https://github.com/HYGON-AI/BoltOPs.git
+	branch = release/0.1.0
 [submodule "third_party/Moe"]
 	path = third_party/Moe
 	url = https://github.com/HYGON-AI/Moe.git
+	branch = main
 [submodule "third_party/hytlass"]
 	path = third_party/hytlass
 	url = https://github.com/HYGON-AI/hytlass.git
+	branch = release
 [submodule "third_party/composable_kernel-das"]
 	path = third_party/composable_kernel-das
 	url = https://github.com/HYGON-AI/composable_kernel-das.git
+	branch = main
 [submodule "third_party/HipKittens-das"]
 	path = third_party/HipKittens-das
 	url = https://github.com/HYGON-AI/HipKittens-das.git
+	branch = main
 [submodule "third_party/triton-das"]
 	path = third_party/triton-das
 	url = https://github.com/HYGON-AI/triton-das.git
+	branch = release/3.6.x
 [submodule "third_party/tilelang-das"]
 	path = third_party/tilelang-das
 	url = https://github.com/HYGON-AI/tilelang-das.git
+	branch = main
 [submodule "third_party/MSA-das"]
 	path = third_party/MSA-das
 	url = https://github.com/HYGON-AI/MSA-das.git
+	branch = main
 [submodule "third_party/MFlashKV-das"]
 	path = third_party/MFlashKV-das
 	url = https://github.com/HYGON-AI/MFlashKV-das.git
+	branch = main
 [submodule "third_party/hcu-linear-attention"]
 	path = third_party/hcu-linear-attention
 	url = https://github.com/HYGON-AI/hcu-linear-attention.git
+	branch = main
 [submodule "third_party/gc-moe-das"]
 	path = third_party/gc-moe-das
 	url = https://github.com/HYGON-AI/gc-moe-das.git
+	branch = feat/hcu-gfx938-gc-moe
 [submodule "third_party/atom-das"]
 	path = third_party/atom-das
 	url = https://github.com/HYGON-AI/atom-das.git
+	branch = main
 [submodule "third_party/causal-conv1d-das"]
 	path = third_party/causal-conv1d-das
 	url = https://github.com/HYGON-AI/causal-conv1d-das.git
+	branch = main
 [submodule "third_party/DeepEP-das"]
 	path = third_party/DeepEP-das
 	url = https://github.com/HYGON-AI/DeepEP-das.git
+	branch = main
 [submodule "third_party/UltraEP-das"]
 	path = third_party/UltraEP-das
 	url = https://github.com/HYGON-AI/UltraEP-das.git
+	branch = main
 [submodule "third_party/stepMesh-das"]
 	path = third_party/stepMesh-das
 	url = https://github.com/HYGON-AI/stepMesh-das.git
+	branch = main
 [submodule "third_party/mscclpp-das"]
 	path = third_party/mscclpp-das
 	url = https://github.com/HYGON-AI/mscclpp-das.git
+	branch = hcu
 [submodule "third_party/R-COCCL-das"]
 	path = third_party/R-COCCL-das
 	url = https://github.com/HYGON-AI/R-COCCL-das.git
+	branch = main
 [submodule "third_party/rccl-dtk"]
 	path = third_party/rccl-dtk
 	url = https://github.com/HYGON-AI/rccl-dtk.git
+	branch = dtk-26.10.1
 [submodule "third_party/rocSHMEM-das"]
 	path = third_party/rocSHMEM-das
 	url = https://github.com/HYGON-AI/rocSHMEM-das.git
+	branch = develop
 [submodule "third_party/mori-das"]
 	path = third_party/mori-das
 	url = https://github.com/HYGON-AI/mori-das.git
+	branch = main
 [submodule "third_party/one-click-quant"]
 	path = third_party/one-click-quant
 	url = https://github.com/HYGON-AI/one-click-quant.git
+	branch = main
 [submodule "third_party/KVServe-das"]
 	path = third_party/KVServe-das
 	url = https://github.com/HYGON-AI/KVServe-das.git
+	branch = main
 [submodule "third_party/LMCache-das"]
 	path = third_party/LMCache-das
 	url = https://github.com/HYGON-AI/LMCache-das.git
+	branch = main
 [submodule "third_party/mooncake-das"]
 	path = third_party/mooncake-das
 	url = https://github.com/HYGON-AI/mooncake-das.git
+	branch = v0.3.14
 [submodule "third_party/fastsafetensors-das"]
 	path = third_party/fastsafetensors-das
 	url = https://github.com/HYGON-AI/fastsafetensors-das.git
+	branch = main
 [submodule "third_party/humming-das"]
 	path = third_party/humming-das
 	url = https://github.com/HYGON-AI/humming-das.git
+	branch = main
 [submodule "third_party/triton-inference-server-backend-das"]
 	path = third_party/triton-inference-server-backend-das
 	url = https://github.com/HYGON-AI/triton-inference-server-backend-das.git
+	branch = main
 [submodule "third_party/triton-inference-server-common-das"]
 	path = third_party/triton-inference-server-common-das
 	url = https://github.com/HYGON-AI/triton-inference-server-common-das.git
+	branch = main
 [submodule "third_party/triton-inference-server-core-das"]
 	path = third_party/triton-inference-server-core-das
 	url = https://github.com/HYGON-AI/triton-inference-server-core-das.git
+	branch = main
 [submodule "third_party/triton-inference-server-migraphx-backend"]
 	path = third_party/triton-inference-server-migraphx-backend
 	url = https://github.com/HYGON-AI/triton-inference-server-migraphx-backend.git
+	branch = main
 [submodule "third_party/triton-inference-server-onnxruntime-backend"]
 	path = third_party/triton-inference-server-onnxruntime-backend
 	url = https://github.com/HYGON-AI/triton-inference-server-onnxruntime-backend.git
+	branch = main
 [submodule "third_party/triton-inference-server-pytorch-backend-das"]
 	path = third_party/triton-inference-server-pytorch-backend-das
 	url = https://github.com/HYGON-AI/triton-inference-server-pytorch-backend-das.git
+	branch = main
 [submodule "third_party/triton-inference-server-server-das"]
 	path = third_party/triton-inference-server-server-das
 	url = https://github.com/HYGON-AI/triton-inference-server-server-das.git
+	branch = main
 [submodule "third_party/triton-inference-server-test"]
 	path = third_party/triton-inference-server-test
 	url = https://github.com/HYGON-AI/triton-inference-server-test.git
+	branch = main
 [submodule "third_party/xDiT-das"]
 	path = third_party/xDiT-das
 	url = https://github.com/HYGON-AI/xDiT-das.git
+	branch = main
 [submodule "third_party/lightx2v-das"]
 	path = third_party/lightx2v-das
 	url = https://github.com/HYGON-AI/lightx2v-das.git
+	branch = main
